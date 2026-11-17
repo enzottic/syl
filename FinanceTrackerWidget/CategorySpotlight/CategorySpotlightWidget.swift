@@ -22,12 +22,11 @@ struct CategorySpotlightEntryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 6) {
-                Circle().fill(color).frame(width: 8, height: 8).widgetAccentable()
-                Text(entry.category.rawValue)
-                    .font(.headline)
-            }
+            Text(entry.category.rawValue)
+                .font(.headline)
+            
             Spacer(minLength: 6)
+            
             VStack(alignment: .leading, spacing: 1) {
                 Text(isSavings ? "Saved" : "Spent")
                     .font(.caption2).foregroundStyle(.secondary)
@@ -56,6 +55,7 @@ struct CategorySpotlightEntryView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.category.rawValue)
         .accessibilityValue("\(entry.currencyString(entry.spent)) spent, budget \(entry.currencyString(entry.budget)), \(entry.description(of: status))")
+        .widgetAccentable(true)
     }
 
     private var remainingText: some View {

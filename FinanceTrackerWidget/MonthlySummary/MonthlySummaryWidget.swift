@@ -48,8 +48,6 @@ struct MonthlySummaryEntryView: View {
                 }
             }
 
-            Divider()
-
             VStack(spacing: 6) {
                 compactCategoryRow(.needs, spent: entry.needsSpent, budget: entry.needsBudget)
                 compactCategoryRow(.wants, spent: entry.wantsSpent, budget: entry.wantsBudget)
@@ -64,11 +62,9 @@ struct MonthlySummaryEntryView: View {
         let utilization = budget > 0 ? spent / budget : 0
         let status = BudgetStatus(spent: spent, budget: budget, goal: category.budgetGoal)
         let isOverBudget = status.isOverBudget
+        
         return VStack(spacing: 3) {
             HStack {
-                Circle()
-                    .frame(width: 6, height: 6)
-                    .foregroundStyle(color)
                 Text(name)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -157,30 +153,13 @@ struct MonthlySummaryEntryView: View {
             
             Spacer()
             
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Recent Expenses")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                ForEach(entry.recentExpenses.prefix(5)) { expense in
-                    HStack(spacing: 6) {
-                        Circle()
-                            .frame(width: 8, height: 8)
-                            .foregroundStyle(expense.category.color(in: categoryColors))
-                        Text(expense.name)
-                            .font(.caption)
-                            .lineLimit(1)
-                            .layoutPriority(-1)
-                        Spacer()
-                        Text(entry.currencyString(expense.amount))
-                            .font(.caption)
-                            .fontWeight(.medium)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("\(expense.name), \(entry.currencyString(expense.amount)), \(expense.category.rawValue), \(expense.date.formatted(date: .abbreviated, time: .omitted))")
+                ForEach(entry.recentExpenses.prefix(3)) { expense in
+                    RecentExpenseRow(expense: expense, entry: entry)
                 }
-
             }
         }
     }
