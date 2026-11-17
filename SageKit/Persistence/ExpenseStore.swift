@@ -204,6 +204,11 @@ final public class ExpenseStore {
         return try context.fetch(ExpenseFetchDescriptors.range(start: startDate, end: endDate))
     }
 
+    public func earliestExpenseDate() throws -> Date? {
+        try requireAvailable()
+        return try context.fetch(StatsExpenseFetchDescriptors.earliest(category: nil, tagID: nil)).first?.date
+    }
+
     public func monthlyTotal(for month: Date = .now) throws -> Double {
         try fetchExpenses(for: month).total
     }

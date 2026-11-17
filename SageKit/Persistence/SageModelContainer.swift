@@ -65,7 +65,8 @@ public enum SageModelContainer {
             }
         }
 
-        if case .app = purpose {
+        // Extensions skip the full-table scan to stay within their memory limit; the app runs it on launch.
+        if case .app = purpose, Bundle.main.bundleURL.pathExtension != "appex" {
             do {
                 try backfillMultiTags(container)
             } catch {
@@ -163,11 +164,6 @@ public enum SageModelContainer {
             }
         }
 
-        // Conversion and consumption are one transaction. An explicit modern selection
-        // wins; consuming its stale legacy value also prevents later tag resurrection.
-        // No global flag: legacy-only records arriving later still need conversion.
-        // Older clients can write `tag` again via CloudKit; without a per-record
-        // synchronized tombstone we cannot distinguish that from a late legacy record.
         if context.hasChanges {
             try context.save()
         }

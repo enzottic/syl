@@ -59,10 +59,17 @@ struct DailyChartProvider: TimelineProvider {
             return .preview
         }
         let date = Date.now
-        guard let store = ExpenseStore.shared else { return .empty(at: date, isUnavailable: true) }
+        let calendar = Calendar.current
+        guard let store = ExpenseStore.shared,
+              let monthStart = calendar.dateInterval(of: .month, for: date)?.start,
+              let historyStart = calendar.date(byAdding: .month, value: -6, to: monthStart) else {
+            return .empty(at: date, isUnavailable: true)
+        }
         do {
-            // Keep SwiftData models on the main actor; the timeline receives only chart values.
-            let summary = SpendingMonthSummary(month: date, expenses: try store.fetchExpenses(), now: date)
+            let expenses = try store.fetchExpenses(from: historyStart, to: date)
+            let summary = SpendingMonthSummary(month: date, expenses: expenses,
+                                               firstRecordedDate: try store.earliestExpenseDate(),
+                                               now: date, calendar: calendar)
             return DailyChartEntry(date: date, total: summary.total, days: summary.days,
                                    averageDays: summary.averageDays, historicalMonthCount: summary.historicalMonthCount,
                                    daysInMonth: Calendar.current.range(of: .day, in: .month, for: date)?.count ?? 31,
