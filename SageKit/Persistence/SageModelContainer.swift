@@ -6,7 +6,6 @@
 //
 
 import Foundation
-import OSLog
 import SwiftData
 import Synchronization
 
@@ -65,15 +64,6 @@ public enum SageModelContainer {
             }
         }
 
-        // Extensions skip the full-table scan to stay within their memory limit; the app runs it on launch.
-        if case .app = purpose, Bundle.main.bundleURL.pathExtension != "appex" {
-            do {
-                try backfillMultiTags(container)
-            } catch {
-                logger.error("Legacy tag backfill failed: \(error.localizedDescription, privacy: .public)")
-            }
-        }
-
         return container
     }
 
@@ -92,7 +82,6 @@ public enum SageModelContainer {
 
     private nonisolated static let openedWithoutCloudSync = Mutex(false)
     private nonisolated static let cloudSyncPausedKey = "cloudSyncPausedAfterStoreFailure"
-    private nonisolated static let logger = Logger(subsystem: "me.enzottic.FinanceTracker", category: "Persistence")
 
     private static nonisolated func openContainer(schema: Schema, configuration: ModelConfiguration) throws -> ModelContainer {
         try ModelContainer(for: schema, migrationPlan: SageSchemaMigrationPlan.self, configurations: [configuration])
@@ -138,34 +127,5 @@ public enum SageModelContainer {
             cloudKitDatabase: cloudKit ? .automatic : .none
         )
         #endif
-    }
-
-    // Migrates legacy single-tag data into the V3 `tags` array.
-    static nonisolated func backfillMultiTags(_ container: ModelContainer) throws {
-        let context = ModelContext(container)
-        context.autosaveEnabled = false
-        let expenses = try context.fetch(FetchDescriptor<Expense>())
-        for expense in expenses {
-            if let legacyTag = expense.tag {
-                if (expense.tags ?? []).isEmpty {
-                    expense.tags = [legacyTag]
-                }
-                expense.tag = nil
-            }
-        }
-
-        let rules = try context.fetch(FetchDescriptor<RecurringExpenseRule>())
-        for rule in rules {
-            if let legacyTag = rule.tag {
-                if (rule.tags ?? []).isEmpty {
-                    rule.tags = [legacyTag]
-                }
-                rule.tag = nil
-            }
-        }
-
-        if context.hasChanges {
-            try context.save()
-        }
     }
 }
