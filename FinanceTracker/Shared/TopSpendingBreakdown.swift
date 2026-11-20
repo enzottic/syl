@@ -20,6 +20,8 @@ struct TopSpendingBreakdown: View {
     /// The Stats screen presents this breakdown as a standalone card, while
     /// dashboard widgets supply their own container surface.
     var showsCardBackground: Bool = true
+    /// Adds each row's share of all spending, as a bar and a percentage.
+    var showsShare: Bool = false
 
     private struct Row: Identifiable {
         let id: String
@@ -80,30 +82,68 @@ struct TopSpendingBreakdown: View {
 
     @ViewBuilder
     private func rowView(_ row: Row) -> some View {
-        HStack(spacing: 8) {
-            if let glyph = row.glyph {
-                TagGlyphView(glyph)
-                    .foregroundStyle(row.tintColor ?? accentColor)
-                    .frame(width: 24, alignment: .center)
-            } else {
-                Circle()
-                    .fill(accentColor)
-                    .frame(width: 10, height: 10)
-                    .frame(width: 24, alignment: .center)
+        if showsShare {
+            shareRowView(row)
+        } else {
+            HStack(spacing: 8) {
+                glyph(for: row)
+
+                Text(row.label)
+                    .font(.subheadline)
+                    .lineLimit(1)
+
+                Spacer(minLength: 8)
+
+                Text(row.amount.currencyString(code: config.ledgerCurrencyCode))
+                    .font(.subheadline)
+                    .fontWeight(.medium)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(row.label)
+            .accessibilityValue(row.amount.currencyString(code: config.ledgerCurrencyCode))
+        }
+    }
+
+    private func shareRowView(_ row: Row) -> some View {
+        let total = expenses.total
+        let share = total > 0 ? row.amount / total : 0
+        let percent = share.formatted(.percent.precision(.fractionLength(0)))
+        let amount = row.amount.currencyString(code: config.ledgerCurrencyCode)
+        return HStack(alignment: .top, spacing: 12) {
+            glyph(for: row)
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text(row.label)
+                    .lineLimit(1)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.secondary.opacity(0.2))
+                    Capsule().fill(accentColor)
+                        .scaleEffect(x: min(max(share, 0), 1), anchor: .leading)
+                }
+                .frame(height: 4)
             }
 
-            Text(row.label)
-                .font(.subheadline)
-                .lineLimit(1)
-
-            Spacer(minLength: 8)
-
-            Text(row.amount.currencyString(code: config.ledgerCurrencyCode))
-                .font(.subheadline)
-                .fontWeight(.medium)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(amount).fontWeight(.semibold).monospacedDigit()
+                Text(percent).font(.caption).foregroundStyle(.secondary)
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.label)
-        .accessibilityValue(row.amount.currencyString(code: config.ledgerCurrencyCode))
+        .accessibilityValue("\(amount), \(percent)")
+    }
+
+    @ViewBuilder
+    private func glyph(for row: Row) -> some View {
+        if let glyph = row.glyph {
+            TagGlyphView(glyph)
+                .foregroundStyle(row.tintColor ?? accentColor)
+                .frame(width: 24, alignment: .center)
+        } else {
+            Circle()
+                .fill(accentColor)
+                .frame(width: 10, height: 10)
+                .frame(width: 24, alignment: .center)
+        }
     }
 }

@@ -40,12 +40,7 @@ struct StatsActiveFilters: View {
             FilterChip(tint: category.color(in: categoryColors)) {
                 removeFilter { selectedCategory = nil }
             } label: {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(category.color(in: categoryColors))
-                        .frame(width: 8, height: 8)
-                    Text(category.rawValue)
-                }
+                Text(category.rawValue)
             }
             .accessibilityLabel("Filtered by category: \(category.rawValue)")
             .accessibilityHint("Remove category filter")
