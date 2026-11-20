@@ -23,16 +23,4 @@ extension DashboardWidgetID {
         case .recentExpenses: "list.bullet.rectangle"
         }
     }
-
-    var widget: DashboardWidget {
-        switch self {
-        case .monthlyOverview: .monthlyOverview
-        case .categories: .categoryUtilization
-        case .expenseCalendar: .expenseCalendar
-        case .mostSpentTags: .mostSpentTags
-        case .upcomingRecurring: .upcomingRecurring
-        case .recentExpenses: .recentExpenses(.regular)
-        }
-    }
-
 }

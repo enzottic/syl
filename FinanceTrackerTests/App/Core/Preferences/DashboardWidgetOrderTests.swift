@@ -6,9 +6,9 @@ struct DashboardWidgetOrderTests {
     @Test
     func repairsSavedOrderWithoutLosingUserPositions() {
         let saved = ["recentExpenses", "removedWidget", "needs", "recentExpenses", "savings"]
-        let resolved = DashboardWidgetID.resolvedOrder(saved, defaultOrder: DashboardWidgetID.defaultOrder(isPad: false))
+        let resolved = DashboardWidgetID.resolvedOrder(saved)
         #expect(resolved == [.recentExpenses, .categories, .monthlyOverview,
-                             .expenseCalendar, .mostSpentTags, .upcomingRecurring])
+                             .upcomingRecurring, .expenseCalendar, .mostSpentTags])
         #expect(Set(resolved) == Set(DashboardWidgetID.allCases))
     }
 
@@ -21,9 +21,9 @@ struct DashboardWidgetOrderTests {
         #expect(DashboardWidgetID.resolvedOrder(resolved.map(\.rawValue)) == resolved)
     }
 
-    @Test(arguments: [false, true])
-    func missingOrObsoletePreferencesUseDeviceDefault(isPad: Bool) {
-        #expect(DashboardWidgetID.resolvedOrder([], defaultOrder: DashboardWidgetID.defaultOrder(isPad: isPad)) == DashboardWidgetID.defaultOrder(isPad: isPad))
-        #expect(DashboardWidgetID.resolvedOrder(["obsolete"], defaultOrder: DashboardWidgetID.defaultOrder(isPad: isPad)) == DashboardWidgetID.defaultOrder(isPad: isPad))
+    @Test
+    func missingOrObsoletePreferencesUseDefault() {
+        #expect(DashboardWidgetID.resolvedOrder([]) == DashboardWidgetID.defaultOrder)
+        #expect(DashboardWidgetID.resolvedOrder(["obsolete"]) == DashboardWidgetID.defaultOrder)
     }
 }

@@ -11,12 +11,13 @@ import SageKit
 struct DashboardView: View {
     @Environment(AppRouter.self) var appRouter
     @Environment(AppConfiguration.self) var config
-    
-    @State private var selectedMonth: Date
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
-    init() {
-        _selectedMonth = State(initialValue: .now)
-    }
+    @State private var selectedMonth: Date = .now
+
+    /// Below this, two columns squeeze the overview's gauge and category list
+    /// side by side, so narrower regular-width windows keep one column.
+    private static let minimumTwoColumnWidth: CGFloat = 900
 
     private var isCurrentMonth: Bool {
         Calendar.current.isDate(selectedMonth, equalTo: .now, toGranularity: .month)
@@ -27,31 +28,24 @@ struct DashboardView: View {
         NavigationStack(path: $appRouter.homePath) {
             DashboardVisibleWidgets(selectedMonth: selectedMonth, order: config.dashboardWidgetOrder) { widgets in
                 GeometryReader { geometry in
-                    if geometry.size.width >= DashboardGridLayout.minimumGridWidth {
-                        ScrollView {
-                            DashboardGridLayout() {
-                                ForEach(widgets) { id in
-                                    composedWidget(id.widget, presentation: .full)
-                                        .accessibilityElement(children: .contain)
-                                        .accessibilityIdentifier("dashboard-widget-\(id.rawValue)")
-                                }
-                            }
-                            .buttonStyle(.borderless)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 12)
-                        }
-                    } else {
-                        List {
-                            ForEach(widgets) { id in
-                                widgetView(for: id.widget, layout: .full)
+                    let style: DashboardLayoutStyle =
+                        horizontalSizeClass == .regular && geometry.size.width >= Self.minimumTwoColumnWidth
+                            ? .twoColumn : .singleColumn
+                    ScrollView {
+                        Group {
+                            switch style {
+                            case .singleColumn: singleColumn(widgets)
+                            case .twoColumn: twoColumn(widgets)
                             }
                         }
-                        .listSectionSpacing(12)
+                        .padding(.horizontal, style == .twoColumn ? 20 : 16)
+                        .padding(.top, 8)
+                        .padding(.bottom, 24)
                     }
+                    .environment(\.dashboardLayoutStyle, style)
                 }
             }
             .navigationTitle(selectedMonth.formatted(.dateTime.month(.wide).year()))
-            .scrollContentBackground(.hidden)
             .background(.sageBackground)
             .gradientBackground()
             .toolbar {
@@ -70,107 +64,94 @@ struct DashboardView: View {
         }
     }
 
-    @ViewBuilder
-    func widgetView(for widget: DashboardWidget, layout: DashboardWidgetLayout, usesCards: Bool = false) -> some View {
-        switch widget {
-        case .monthlyOverview: MonthlyOverviewWidget(selectedMonth: selectedMonth)
-        case .expenseCalendar: ExpenseCalendarWidget(selectedMonth: selectedMonth)
-        case .mostSpentTags:
-            MostSpentTagsWidget(selectedMonth: selectedMonth, layout: layout)
-        case .categoryUtilization: CategoryUtilizationWidget(selectedMonth: selectedMonth, usesCards: usesCards)
-        case .upcomingRecurring: UpcomingRecurringWidget(layout: layout)
-        case .recentExpenses(let rowStyle):
-            RecentExpensesDashboardWidget(selectedMonth: selectedMonth, rowStyle: rowStyle, embedsList: usesCards)
-        }
-    }
-
-    @ViewBuilder
-    private func composedWidget(
-        _ widget: DashboardWidget,
-        presentation: DashboardWidgetLayout
-    ) -> some View {
-        if widget == .categoryUtilization {
-            widgetView(for: widget, layout: presentation, usesCards: true)
-        } else if presentation == .compact && (widget == .mostSpentTags || widget == .upcomingRecurring) {
-            // These widgets own their cards so empty content has no background.
-            widgetView(for: widget, layout: presentation, usesCards: true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        } else {
-            // Keep Section headers and rows in one card before applying sizing
-            // and backgrounds; otherwise SwiftUI styles each child separately.
-            VStack(alignment: .leading, spacing: 12) {
-                widgetView(for: widget, layout: presentation, usesCards: true)
+    private func singleColumn(_ widgets: [DashboardWidgetID]) -> some View {
+        LazyVStack(spacing: 24) {
+            ForEach(widgets) { id in
+                widget(id)
             }
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity,
-                       alignment: widget == .monthlyOverview ? .center : .topLeading)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                )
         }
     }
-}
 
-private struct DashboardGridLayout: Layout {
-    // Two 340-point columns, their spacing, and the dashboard’s horizontal padding.
-    static let minimumGridWidth: CGFloat = 340 * 2 + 16 + 40
+    /// Splits the user's order into columns: summaries on the left, lists on
+    /// the right. The overview and categories share one card.
+    private func twoColumn(_ widgets: [DashboardWidgetID]) -> some View {
+        let leading: Set<DashboardWidgetID> = [.monthlyOverview, .categories, .expenseCalendar]
+        let combinesOverview = widgets.contains(.monthlyOverview) && widgets.contains(.categories)
+        let leadingWidgets = widgets.filter {
+            leading.contains($0) && !(combinesOverview && $0 == .categories)
+        }
 
-    private let minimumColumnWidth: CGFloat = 340
-    private let spacing: CGFloat = 16
-
-    func sizeThatFits(
-        proposal: ProposedViewSize,
-        subviews: Subviews,
-        cache: inout ()
-    ) -> CGSize {
-        guard !subviews.isEmpty else { return .zero }
-
-        let width = proposal.width ?? minimumColumnWidth
-        let metrics = rowMetrics(width: width, subviews: subviews)
-        return CGSize(width: width, height: metrics.heights.reduce(0, +) + CGFloat(metrics.heights.count - 1) * spacing)
-    }
-
-    func placeSubviews(
-        in bounds: CGRect,
-        proposal: ProposedViewSize,
-        subviews: Subviews,
-        cache: inout ()
-    ) {
-        guard !subviews.isEmpty else { return }
-
-        let columns = columnCount(for: bounds.width)
-        let metrics = rowMetrics(width: bounds.width, subviews: subviews)
-        var y = bounds.minY
-        for (row, height) in metrics.heights.enumerated() {
-            for column in 0..<columns {
-                let index = row * columns + column
-                guard index < subviews.count else { break }
-                subviews[index].place(
-                    at: CGPoint(x: bounds.minX + CGFloat(column) * (metrics.width + spacing), y: y),
-                    anchor: .topLeading,
-                    proposal: .init(width: metrics.width, height: height)
-                )
+        return HStack(alignment: .top, spacing: 20) {
+            VStack(spacing: 20) {
+                ForEach(leadingWidgets) { id in
+                    if combinesOverview && id == .monthlyOverview {
+                        overviewWithCategories
+                    } else {
+                        widget(id)
+                    }
+                }
             }
-            y += height + spacing
+            .frame(maxWidth: .infinity)
+
+            VStack(spacing: 20) {
+                ForEach(widgets.filter { !leading.contains($0) }) { id in
+                    widget(id)
+                }
+            }
+            .frame(minWidth: 300, maxWidth: 400)
         }
     }
 
-    private func columnCount(for width: CGFloat) -> Int {
-        width >= minimumColumnWidth * 2 + spacing ? 2 : 1
+    private var overviewWithCategories: some View {
+        HStack(alignment: .center, spacing: 24) {
+            MonthlyOverviewWidget(selectedMonth: selectedMonth)
+                .frame(maxWidth: 240)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("dashboard-widget-\(DashboardWidgetID.monthlyOverview.rawValue)")
+            Divider()
+            CategoryUtilizationWidget(selectedMonth: selectedMonth)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("dashboard-widget-\(DashboardWidgetID.categories.rawValue)")
+        }
+        .dashboardCard(verticalPadding: 20)
     }
 
-    private func rowMetrics(width: CGFloat, subviews: Subviews) -> (width: CGFloat, heights: [CGFloat]) {
-        let columns = columnCount(for: width)
-        let cardWidth = max(0, (width - CGFloat(columns - 1) * spacing) / CGFloat(columns))
-        // Only neighbors share a height; taller content in another row must not
-        // add empty space to the overview or the category stack.
-        let heights = stride(from: 0, to: subviews.count, by: columns).map { start in
-            (start..<min(start + columns, subviews.count)).map {
-                subviews[$0].sizeThatFits(.init(width: cardWidth, height: nil)).height
-            }.max() ?? 0
+    @ViewBuilder
+    private func widget(_ id: DashboardWidgetID) -> some View {
+        Group {
+            switch id {
+            case .monthlyOverview:
+                MonthlyOverviewWidget(selectedMonth: selectedMonth)
+                    .dashboardCard(verticalPadding: 20)
+            case .categories:
+                DashboardSection(title: id.title, isRowList: true) {
+                    CategoryUtilizationWidget(selectedMonth: selectedMonth)
+                }
+            case .expenseCalendar:
+                DashboardSection(title: id.title) {
+                    ExpenseCalendarWidget(selectedMonth: selectedMonth)
+                }
+            case .mostSpentTags:
+                DashboardSection(title: id.title, isRowList: true) {
+                    MostSpentTagsWidget(selectedMonth: selectedMonth)
+                }
+            case .upcomingRecurring:
+                DashboardSection(title: id.title, isRowList: true) {
+                    UpcomingRecurringWidget()
+                }
+            case .recentExpenses:
+                DashboardSection(title: id.title, isRowList: true) {
+                    Button("Show All") {
+                        appRouter.showExpenses(for: selectedMonth)
+                    }
+                    .accessibilityIdentifier("show-all-expenses-button")
+                } content: {
+                    RecentExpensesDashboardWidget(selectedMonth: selectedMonth)
+                }
+            }
         }
-        return (cardWidth, heights)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("dashboard-widget-\(id.rawValue)")
     }
 }
 

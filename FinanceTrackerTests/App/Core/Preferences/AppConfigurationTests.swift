@@ -106,7 +106,7 @@ struct AppConfigurationTests {
         fixture.cloud.values[Key.ledgerCurrency.storageKey] = "USD"
         let config = fixture.config
         #expect(fixture.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidgetID.defaultOrder.map(\.rawValue))
-        let order = Array(DashboardWidgetID.defaultOrder(isPad: false).reversed())
+        let order = Array(DashboardWidgetID.defaultOrder.reversed())
         fixture.cloud.operations.removeAll()
         config.dashboardWidgetOrder = order
         #expect(fixture.cloud.operations.isEmpty)

@@ -22,29 +22,43 @@ struct ExpenseCalendarWidget: View {
     var body: some View {
         let month = SpendingCalendarMonth(month: selectedMonth, expenses: expenses, recurringRules: recurringRules,
                                           existingRecurringExpenses: existingRecurringExpenses, calendar: calendar)
+        let levels = HeatLevels(days: month.days, today: calendar.startOfDay(for: .now))
 
-        Section {
+        VStack(spacing: 12) {
             ViewThatFits(in: .horizontal) {
-                calendarGrid(month)
+                calendarGrid(month, levels: levels)
                     .frame(minWidth: minimumDayWidth * 7 + 24)
                 ScrollView(.horizontal) {
-                    calendarGrid(month)
+                    calendarGrid(month, levels: levels)
                         .frame(minWidth: minimumDayWidth * 7 + 24)
                 }
             }
-            .padding(.vertical, 8)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
-            .listRowSeparator(.hidden)
-        } header: {
-            Text("Expense Calendar")
-                .font(.subheadline)
-                .fontWeight(.semibold)
+            legend
         }
         .onChange(of: selectedMonth) { selectedDate = nil }
     }
 
-    private func calendarGrid(_ month: SpendingCalendarMonth) -> some View {
+    private var legend: some View {
+        HStack(spacing: 4) {
+            Text("Less")
+            ForEach(0..<HeatLevels.count, id: \.self) { level in
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(HeatLevels.fill(for: level))
+                    .frame(width: 11, height: 11)
+            }
+            Text("More")
+            Spacer()
+            RoundedRectangle(cornerRadius: 3)
+                .strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
+                .frame(width: 11, height: 11)
+            Text("Upcoming")
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+    }
+
+    private func calendarGrid(_ month: SpendingCalendarMonth, levels: HeatLevels) -> some View {
         VStack(spacing: 8) {
             HStack(spacing: 4) {
                 ForEach(0..<7) { weekday in
@@ -64,7 +78,7 @@ struct ExpenseCalendarWidget: View {
                     ForEach(0..<7) { weekday in
                         let index = week * 7 + weekday - month.leadingEmptyDays
                         if month.days.indices.contains(index) {
-                            dayCell(month.days[index])
+                            dayCell(month.days[index], level: levels.level(for: month.days[index]))
                         } else {
                             Color.clear
                                 .frame(maxWidth: .infinity, minHeight: 48)
@@ -78,7 +92,7 @@ struct ExpenseCalendarWidget: View {
         .environment(\.layoutDirection, .leftToRight)
     }
 
-    private func dayCell(_ day: SpendingCalendarMonth.Day) -> some View {
+    private func dayCell(_ day: SpendingCalendarMonth.Day, level: Int?) -> some View {
         let isToday = calendar.isDateInToday(day.date)
         let isFuture = day.date > calendar.startOfDay(for: .now)
         let dayNumber = calendar.component(.day, from: day.date)
@@ -86,14 +100,14 @@ struct ExpenseCalendarWidget: View {
         return Button {
             selectedDate = day.date
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 2) {
                 Text(dayNumber.formatted())
                     .font(.caption)
                     .fontWeight(isToday ? .bold : .medium)
                     .foregroundStyle(.primary)
-                Text(calendarAmount(day.amount))
+                Text(day.amount > 0 ? calendarAmount(day.amount) : " ")
                     .font(.caption2)
-                    .foregroundStyle(day.amount == 0 ? .secondary : .primary)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
@@ -102,14 +116,19 @@ struct ExpenseCalendarWidget: View {
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isToday ? Color.sage.opacity(0.12) : isFuture ? Color.clear : Color(.tertiarySystemGroupedBackground))
+                if let level {
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(HeatLevels.fill(for: level))
+                }
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isToday ? Color.sageTint : Color(.separator),
-                                  style: StrokeStyle(lineWidth: isToday ? 1.5 : 1,
-                                                     dash: day.upcomingExpenses.isEmpty ? [] : [3, 2]))
+                if isToday {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(Color.sageTint, lineWidth: 1.5)
+                } else if !day.upcomingExpenses.isEmpty {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                }
             }
         }
         .buttonStyle(.plain)
@@ -172,8 +191,39 @@ struct ExpenseCalendarWidget: View {
         return container
     }()
 
-    List {
-        ExpenseCalendarWidget(selectedMonth: .now)
+    ExpenseCalendarWidget(selectedMonth: .now)
+        .dashboardCard()
+        .padding()
+        .environmentInjection(container: container)
+}
+
+/// Buckets recorded spending by quartile among the month's spending days, so
+/// a single large bill like rent doesn't wash out every other day.
+private struct HeatLevels {
+    static let count = 5
+
+    private let thresholds: [Double]
+    private let today: Date
+
+    init(days: [SpendingCalendarMonth.Day], today: Date) {
+        self.today = today
+        let amounts = days
+            .filter { $0.date <= today }
+            .map { $0.amount - $0.upcomingAmount }
+            .filter { $0 > 0 }
+            .sorted()
+        thresholds = amounts.isEmpty ? [] : (1..<4).map { amounts[(amounts.count * $0) / 4] }
     }
-    .environmentInjection(container: container)
+
+    /// `nil` for future days, which stay unfilled.
+    func level(for day: SpendingCalendarMonth.Day) -> Int? {
+        guard day.date <= today else { return nil }
+        let amount = day.amount - day.upcomingAmount
+        guard amount > 0 else { return 0 }
+        return 1 + thresholds.filter { amount >= $0 }.count
+    }
+
+    static func fill(for level: Int) -> Color {
+        level == 0 ? Color(.tertiarySystemFill).opacity(0.6) : Color.sage.opacity(0.1 + 0.1 * Double(level))
+    }
 }

@@ -9,27 +9,16 @@ import SageKit
 
 struct CategoryUtilizationWidget: View {
     let selectedMonth: Date
-    var usesCards = false
+
+    private let categories: [ExpenseCategory] = [.needs, .wants, .savings]
 
     var body: some View {
-        if usesCards {
-            VStack(spacing: 12) {
-                ForEach([ExpenseCategory.needs, .wants, .savings], id: \.self) { category in
-                    SingleCategoryUtilizationWidget(category: category, layout: .full, selectedMonth: selectedMonth)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(
-                            Color(.secondarySystemGroupedBackground),
-                            in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                        )
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("dashboard-category-\(category.rawValue)")
-                }
-            }
-        } else {
-            ForEach([ExpenseCategory.needs, .wants, .savings], id: \.self) { category in
-                Section {
-                    SingleCategoryUtilizationWidget(category: category, layout: .full, selectedMonth: selectedMonth)
+        VStack(spacing: 0) {
+            ForEach(categories, id: \.self) { category in
+                SingleCategoryUtilizationWidget(category: category, selectedMonth: selectedMonth)
+                    .accessibilityIdentifier("dashboard-category-\(category.rawValue)")
+                if category != categories.last {
+                    Divider()
                 }
             }
         }
@@ -37,7 +26,8 @@ struct CategoryUtilizationWidget: View {
 }
 
 #Preview {
-    @Previewable @State var selectedMonth: Date = .now
-    CategoryUtilizationWidget(selectedMonth: selectedMonth)
+    CategoryUtilizationWidget(selectedMonth: .now)
+        .dashboardCard(verticalPadding: 4)
+        .padding()
         .environmentInjection()
 }

@@ -1,5 +1,4 @@
 import Foundation
-import UIKit
 
 /// Stable preference identifiers, independent of a widget's rendering style.
 enum DashboardWidgetID: String, CaseIterable, Identifiable {
@@ -8,16 +7,12 @@ enum DashboardWidgetID: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    static var defaultOrder: [Self] {
-        defaultOrder(isPad: UIDevice.current.userInterfaceIdiom == .pad)
-    }
-
-    static func defaultOrder(isPad: Bool) -> [Self] {
-        isPad
-            ? [.monthlyOverview, .categories, .expenseCalendar,
-               .recentExpenses, .mostSpentTags, .upcomingRecurring]
-            : allCases
-    }
+    /// The two-column dashboard splits this same order into its columns,
+    /// so one default serves both the single- and two-column layouts.
+    static let defaultOrder: [Self] = [
+        .monthlyOverview, .categories, .upcomingRecurring,
+        .recentExpenses, .expenseCalendar, .mostSpentTags,
+    ]
 
     static func resolvedOrder(_ saved: [String], defaultOrder: [Self] = Self.defaultOrder) -> [Self] {
         var seen = Set<Self>()

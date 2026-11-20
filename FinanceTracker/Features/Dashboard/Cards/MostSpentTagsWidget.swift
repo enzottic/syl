@@ -9,72 +9,75 @@ import SwiftData
 import SageKit
 
 struct MostSpentTagsWidget: View {
+    @Environment(AppConfiguration.self) private var config
     @Query private var monthlyExpenses: [Expense]
 
-    let layout: DashboardWidgetLayout
+    private let maximumRows = 3
 
-    private var hasTaggedExpenses: Bool {
-        monthlyExpenses.contains { expense in
-            (expense.tags ?? []).contains { !$0.isDeleted }
-        }
+    private struct Row: Identifiable {
+        let tag: ExpenseTag
+        var amount: Double
+        var id: UUID { tag.id }
     }
 
-    init(
-        selectedMonth: Date,
-        layout: DashboardWidgetLayout = .full
-    ) {
+    private var rows: [Row] {
+        var totals: [UUID: Row] = [:]
+        for expense in monthlyExpenses {
+            for tag in expense.tags ?? [] where !tag.isDeleted {
+                totals[tag.id, default: Row(tag: tag, amount: 0)].amount += expense.amount
+            }
+        }
+        return totals.values
+            .sorted { $0.amount > $1.amount }
+            .prefix(maximumRows)
+            .map { $0 }
+    }
+
+    init(selectedMonth: Date) {
         _monthlyExpenses = expenseQuery(for: selectedMonth)
-        self.layout = layout
     }
 
     var body: some View {
-        if hasTaggedExpenses {
-            if layout == .compact {
-                VStack(alignment: .leading, spacing: 8) {
-                    header
-                        .padding(.horizontal, 16)
-                    breakdown
-                }
-                .padding(.top, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                )
-            } else {
-                Section {
-                    breakdown
-                } header: {
-                    header
+        let rows = rows
+        let largest = rows.first?.amount ?? 0
+        VStack(spacing: 0) {
+            ForEach(rows) { row in
+                rowView(row, progress: largest > 0 ? row.amount / largest : 0)
+                if row.id != rows.last?.id {
+                    Divider()
                 }
             }
         }
     }
 
-    private var header: some View {
-        Text("Top Tags")
+    private func rowView(_ row: Row, progress: Double) -> some View {
+        let amount = row.amount.currencyString(code: config.ledgerCurrencyCode)
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                TagGlyphView(tag: row.tag)
+                    .frame(width: 22)
+                Text(row.tag.name)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Text(amount)
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
+            }
             .font(.subheadline)
-            .fontWeight(.semibold)
-    }
 
-    private var breakdown: some View {
-        TopSpendingBreakdown(
-            expenses: monthlyExpenses,
-            accentColor: .sage,
-            maximumRows: 3,
-            includesUntaggedExpenses: false,
-            contentPadding: layout == .compact ? 16 : 0,
-            showsCardBackground: false
-        )
+            DashboardProgressBar(progress: progress, tint: .sage, height: 5)
+                .padding(.leading, 32)
+        }
+        .padding(.vertical, 12)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.tag.name)
+        .accessibilityValue(amount)
     }
 }
 
 #Preview {
     MostSpentTagsWidget(selectedMonth: .now)
+        .dashboardCard(verticalPadding: 4)
+        .padding()
         .environmentInjection()
-}
-
-#Preview("Empty State") {
-    MostSpentTagsWidget(selectedMonth: .now)
-        .environmentInjection(empty: true)
 }

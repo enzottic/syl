@@ -12,20 +12,15 @@ struct SingleCategoryUtilizationWidget: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(AppRouter.self) private var appRouter
     @Environment(\.categoryColors) private var categoryColors
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let category: ExpenseCategory
-    let layout: DashboardWidgetLayout
-    let isNavigable: Bool
     private let selectedMonth: Date
 
     @Query var monthlyExpenses: [Expense]
 
-    init(category: ExpenseCategory, layout: DashboardWidgetLayout, selectedMonth: Date, isNavigable: Bool = true) {
+    init(category: ExpenseCategory, selectedMonth: Date) {
         self.category = category
-        self.layout = layout
         self.selectedMonth = selectedMonth
-        self.isNavigable = isNavigable
         _monthlyExpenses = expenseQuery(for: selectedMonth)
     }
 
@@ -51,86 +46,54 @@ struct SingleCategoryUtilizationWidget: View {
         budget == 0 ? 0 : spent / budget
     }
 
-    private var clampedUtilization: Double {
-        min(max(utilization, 0), 1)
-    }
-
     private var status: BudgetStatus { BudgetStatus(spent: spent, budget: budget, goal: category.budgetGoal) }
     private var isOverBudget: Bool { status.isOverBudget }
     private var tint: Color { isOverBudget ? .red : category.color(in: categoryColors) }
 
     var body: some View {
-        switch layout {
-        case .full:
-            Group {
-                if isNavigable {
-                    Button {
-                        appRouter.push(.categoryDetail(category, selectedMonth))
-                    } label: {
-                        fullContent
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .listRowSeparator(.hidden)
-                } else {
-                    fullContent
-                        .listRowSeparator(.hidden)
-                }
-            }
-        case .compact:
-            if isNavigable {
-                Button {
-                    appRouter.push(.categoryDetail(category, selectedMonth))
-                } label: {
-                    compactContent
-                        .padding()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            } else {
-                compactContent
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+        Button {
+            appRouter.push(.categoryDetail(category, selectedMonth))
+        } label: {
+            content
+                .padding(.vertical, 14)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 
-    private var fullContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(category.rawValue)
-                    .fontWeight(.bold)
-
-                Spacer()
-
-                Text(utilization.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            DashboardLinearProgressBar(
-                progress: clampedUtilization,
-                tint: tint,
-                animation: reduceMotion ? nil : .dashboardProgress
-            )
-                .accessibilityHidden(true)
-
-            HStack {
-                HStack(spacing: 5) {
-                    Text(spent.currencyString(code: config.ledgerCurrencyCode))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(isOverBudget ? .red : .primary)
-                    Text("of \(budget.currencyString(code: config.ledgerCurrencyCode))")
+    private var content: some View {
+        let code = config.ledgerCurrencyCode
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(category.rawValue)
+                        .font(.headline)
+                    Text("\(Text(spent.currencyString(code: code)).foregroundStyle(isOverBudget ? .red : .primary)) of \(budget.currencyStringRounded(code: code))")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
-                Spacer()
+                Spacer(minLength: 8)
 
-                statusText
-                    .font(.caption)
-                    .foregroundStyle(isOverBudget ? .red : .secondary)
+                VStack(alignment: .trailing, spacing: 3) {
+                    Text(utilization.formatted(.percent.precision(.fractionLength(0))))
+                        .font(.headline)
+                        .foregroundStyle(isOverBudget ? .red : .primary)
+                    statusText
+                        .font(.caption)
+                        .foregroundStyle(isOverBudget ? .red : .secondary)
+                }
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+
+            DashboardProgressBar(progress: utilization, tint: tint)
         }
     }
 
@@ -145,50 +108,10 @@ struct SingleCategoryUtilizationWidget: View {
         case .targetReached: Text("Target reached")
         }
     }
-
-    private var compactContent: some View {
-        VStack(spacing: 8) {
-            Text(category.rawValue)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-
-            CircularProgressBar(progress: utilization, tint: tint, lineWidth: 10)
-                .frame(width: 64, height: 64)
-
-            Text("\(spent.currencyString(code: config.ledgerCurrencyCode)) of \(budget.currencyString(code: config.ledgerCurrencyCode))")
-                .font(.subheadline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity)
-    }
 }
 
-private struct DashboardLinearProgressBar: View {
-    let progress: Double
-    let tint: Color
-    let animation: Animation?
-
-    var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(.secondary.opacity(0.2))
-
-            Capsule()
-                .fill(tint)
-                .scaleEffect(x: CGFloat(progress), anchor: .leading)
-                .animation(animation, value: progress)
-        }
-        .frame(height: 4)
-    }
-}
-
-#Preview("Full") {
-    SingleCategoryUtilizationWidget(category: .wants, layout: .full, selectedMonth: .now)
-        .environmentInjection()
-}
-
-#Preview("Compact") {
-    SingleCategoryUtilizationWidget(category: .wants, layout: .compact, selectedMonth: .now)
+#Preview {
+    SingleCategoryUtilizationWidget(category: .wants, selectedMonth: .now)
+        .padding()
         .environmentInjection()
 }

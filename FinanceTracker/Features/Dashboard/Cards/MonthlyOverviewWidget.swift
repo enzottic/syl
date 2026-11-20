@@ -11,9 +11,11 @@ import SageKit
 struct MonthlyOverviewWidget: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.categoryColors) private var categoryColors
+    @Environment(\.dashboardLayoutStyle) private var style
 
     private let calendar = Calendar.current
     private let selectedMonth: Date
+    private let categories: [ExpenseCategory] = [.needs, .wants, .savings]
 
     @Query var monthlyExpenses: [Expense]
     @Query var comparisonExpenses: [Expense]
@@ -22,15 +24,9 @@ struct MonthlyOverviewWidget: View {
 
     private var totalBudget: Double { Double(config.totalMonthlyIncome) }
 
-    private var totalUtilization: Double {
-        totalBudget == 0 ? 0 : totalSpent / totalBudget
-    }
-
     private var status: BudgetStatus { BudgetStatus(spent: totalSpent, budget: totalBudget) }
 
     private var isOverBudget: Bool { status.isOverBudget }
-
-    private var tint: Color { isOverBudget ? .red : .sage }
 
     init(selectedMonth: Date) {
         self.selectedMonth = selectedMonth
@@ -41,57 +37,108 @@ struct MonthlyOverviewWidget: View {
         _monthlyExpenses = expenseQuery(for: selectedMonth)
         _comparisonExpenses = expenseQuery(start: startOfLastMonth, end: endOfSelectedMonth)
     }
-    
+
     var body: some View {
         let summary = SpendingMonthSummary(month: selectedMonth, expenses: comparisonExpenses)
-        Section {
-            VStack(spacing: 12) {
-                ArcProgressGauge(progress: totalUtilization, tint: tint) {
-                    gaugeLabel
-                }
-                .frame(maxWidth: 420)
-                .frame(maxWidth: .infinity)
-                .padding(.top, 12)
+        let change = summary.previousTotal > 0 ? (summary.total - summary.previousTotal) / summary.previousTotal : nil
 
+        VStack(spacing: 12) {
+            gauge
+                .frame(maxWidth: style == .twoColumn ? 220 : 250)
+                .frame(maxWidth: .infinity)
+
+            switch style {
+            case .singleColumn:
+                legend
                 HStack {
                     statusText
-                        .font(.subheadline)
-                        .foregroundStyle(isOverBudget ? .red : .secondary)
-
                     Spacer()
-
-                    if summary.previousTotal > 0 {
-                        trendPill(change: (summary.total - summary.previousTotal) / summary.previousTotal)
-                    }
+                    if let change { trendPill(change: change) }
                 }
+                .padding(.top, 8)
+            case .twoColumn:
+                statusText
+                if let change { trendPill(change: change) }
             }
         }
     }
 
-    private var statusText: Text {
-        let code = config.ledgerCurrencyCode
-        return switch status {
-        case .overBudget(let amount): Text("\(amount.currencyString(code: code)) over")
-        case .underBudget(let remaining): Text("\(remaining.currencyString(code: code)) remaining")
-        // The total is a spending limit, so the savings-target statuses don't occur.
-        case .noBudget, .noTarget, .belowTarget, .targetReached: Text("No budget set")
+    private var segments: [ArcGaugeSegment] {
+        // Overspending fills the arc, keeping each category's share visible.
+        let scale = max(totalBudget, totalSpent)
+        guard scale > 0 else { return [] }
+        return categories.map { category in
+            .init(id: category.rawValue,
+                  fraction: spent(on: category) / scale,
+                  color: category.color(in: categoryColors))
         }
     }
 
-    private var gaugeLabel: some View {
-        VStack(spacing: 2) {
-            Text("Total Spent")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            
-            Text(totalSpent.currencyString(code: config.ledgerCurrencyCode))
-                .font(.largeTitle)
-                .fontWeight(.bold)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
+    private func spent(on category: ExpenseCategory) -> Double {
+        switch category {
+        case .needs: monthlyExpenses.needsUsed
+        case .wants: monthlyExpenses.wantsUsed
+        case .savings: monthlyExpenses.savingsUsed
+        @unknown default: 0
         }
+    }
+
+    private var gauge: some View {
+        SegmentedArcGauge(segments: segments) {
+            VStack(spacing: 2) {
+                Text("Total Spent")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Text(totalSpent.currencyString(code: config.ledgerCurrencyCode))
+                    .font(.largeTitle)
+                    .fontWeight(.bold)
+                    .foregroundStyle(isOverBudget ? .red : .primary)
+                if totalBudget > 0 {
+                    Text("\((totalSpent / totalBudget).formatted(.percent.precision(.fractionLength(0)))) of \(totalBudget.currencyStringRounded(code: config.ledgerCurrencyCode))")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var legend: some View {
+        HStack(spacing: 14) {
+            ForEach(categories, id: \.self) { category in
+                HStack(spacing: 5) {
+                    Circle()
+                        .fill(category.color(in: categoryColors))
+                        .frame(width: 7, height: 7)
+                    Text(category.rawValue)
+                }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .accessibilityHidden(true)
+    }
+
+    private var statusText: some View {
+        let code = config.ledgerCurrencyCode
+        return Group {
+            switch status {
+            case .overBudget(let amount):
+                Text("\(Text(amount.currencyString(code: code)).fontWeight(.semibold)) over")
+                    .foregroundStyle(.red)
+            case .underBudget(let remaining):
+                Text("\(Text(remaining.currencyString(code: code)).fontWeight(.semibold).foregroundStyle(.primary)) remaining")
+                    .foregroundStyle(.secondary)
+            // The total is a spending limit, so the savings-target statuses don't occur.
+            case .noBudget, .noTarget, .belowTarget, .targetReached:
+                Text("No budget set")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .font(.subheadline)
     }
 
     private func trendPill(change: Double) -> some View {
@@ -113,5 +160,7 @@ struct MonthlyOverviewWidget: View {
 
 #Preview {
     MonthlyOverviewWidget(selectedMonth: .now)
+        .dashboardCard()
+        .padding()
         .environmentInjection()
 }

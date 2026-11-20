@@ -19,96 +19,38 @@ struct UpcomingRecurringWidget: View {
 
     @Query private var recurringRules: [RecurringExpenseRule]
 
-    let layout: DashboardWidgetLayout
-
     private let calendar = Calendar.current
+    private let maximumRows = 4
 
-    private var upcomingRules: [UpcomingRule] {
+    private var visibleRules: [UpcomingRule] {
         recurringRules
             .compactMap { rule in
                 guard let date = rule.nextOccurrence(calendar: calendar) else { return nil }
                 return UpcomingRule(rule: rule, date: date)
             }
             .sorted { $0.date < $1.date }
-    }
-
-    private var visibleRules: [UpcomingRule] {
-        Array(upcomingRules.prefix(layout == .compact ? 4 : 5))
-    }
-
-    init(layout: DashboardWidgetLayout = .full) {
-        self.layout = layout
+            .prefix(maximumRows)
+            .map { $0 }
     }
 
     var body: some View {
-        if !visibleRules.isEmpty {
-            if layout == .compact {
-                VStack(alignment: .leading, spacing: 12) {
-                    section
+        let rules = visibleRules
+        VStack(spacing: 0) {
+            ForEach(rules) { upcoming in
+                UpcomingRecurringRow(rule: upcoming.rule, nextDate: upcoming.date)
+                if upcoming.id != rules.last?.id {
+                    Divider()
+                        .padding(.leading, 48)
                 }
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                )
-            } else {
-                section
             }
         }
     }
-
-    private var section: some View {
-        Section {
-            Group {
-                if layout == .compact {
-                    LazyVGrid(
-                        columns: [
-                            GridItem(.flexible(), spacing: 12),
-                            GridItem(.flexible()),
-                        ],
-                        spacing: 12
-                    ) {
-                        ForEach(visibleRules) { upcoming in
-                            UpcomingRecurringCard(
-                                rule: upcoming.rule,
-                                nextDate: upcoming.date
-                            )
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(visibleRules) { upcoming in
-                                UpcomingRecurringCard(
-                                    rule: upcoming.rule,
-                                    nextDate: upcoming.date
-                                )
-                                .frame(width: 150)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                    }
-                }
-            }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        } header: {
-            Text("Upcoming Expenses")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .padding(.horizontal, layout == .compact ? 16 : 0)
-        }
-    }
-
 }
 
-private struct UpcomingRecurringCard: View {
+private struct UpcomingRecurringRow: View {
     @Environment(AppConfiguration.self) private var config
+    @Environment(\.categoryColors) private var categoryColors
+
     let rule: RecurringExpenseRule
     let nextDate: Date
 
@@ -122,69 +64,71 @@ private struct UpcomingRecurringCard: View {
         rule.tags?.first ?? rule.tag
     }
 
-    private var relativeDateDescription: String {
+    private var tileColor: Color {
+        if config.expenseColorSource == .tag, let tag { return tag.color }
+        return rule.category.color(in: categoryColors)
+    }
+
+    private var relativeDateDescription: LocalizedStringKey {
         switch daysAway {
         case 0: "Today"
         case 1: "Tomorrow"
-        default: "\(daysAway) days away"
+        default: "In \(daysAway) days"
         }
-    }
-
-    private var accessibilityDescription: String {
-        [
-            rule.name,
-            tag?.name,
-            rule.amount.currencyString(code: config.ledgerCurrencyCode),
-            relativeDateDescription
-        ]
-        .compactMap { $0 }
-        .joined(separator: ". ")
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        HStack(spacing: 12) {
+            DashboardIconTile(color: tileColor) {
                 if let tag {
                     TagGlyphView(tag: tag)
-                        .font(.title2)
-                        .foregroundStyle(tag.color)
+                } else {
+                    Image(systemName: "arrow.trianglehead.2.clockwise")
                 }
-
-                Spacer()
-
-                Text(daysAway == 0 ? "today" : daysAway == 1 ? "1 day" : "\(daysAway)d")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(isImminent ? .black : .secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(isImminent ? Color.orange : Color.secondary.opacity(0.15))
-                    .clipShape(Capsule())
             }
 
-            Text(rule.name)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(rule.name)
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .lineLimit(1)
+                Label {
+                    Text(nextDate, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
+                } icon: {
+                    Image(systemName: "arrow.trianglehead.2.clockwise")
+                }
+                .labelStyle(.titleAndIcon)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .imageScale(.small)
+            }
 
-            Text(rule.amount.currencyString(code: config.ledgerCurrencyCode))
-                .font(.headline)
-                .fontWeight(.bold)
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 4) {
+                Text(rule.amount.currencyString(code: config.ledgerCurrencyCode))
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
+                Text(relativeDateDescription)
+                    .font(.caption2)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(isImminent ? .black : .secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(isImminent ? Color.orange : Color.secondary.opacity(0.15), in: .capsule)
+            }
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityDescription)
+        .padding(.vertical, 10)
+        .accessibilityElement(children: .combine)
     }
 }
 
 #Preview {
     @Previewable @State var container = try! SageModelContainer.makeRecurringPreview()
 
-    List {
-        UpcomingRecurringWidget()
-    }
-    .environmentInjection(container: container)
+    UpcomingRecurringWidget()
+        .dashboardCard(verticalPadding: 4)
+        .padding()
+        .environmentInjection(container: container)
 }
