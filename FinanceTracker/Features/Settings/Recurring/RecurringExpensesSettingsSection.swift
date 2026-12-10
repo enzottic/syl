@@ -1,7 +1,3 @@
-//
-//  RecurringExpensesSettingsSection.swift
-//  FinanceTracker
-//
 import SwiftUI
 import SwiftData
 import SageKit
@@ -14,11 +10,7 @@ struct RecurringExpensesSettingsSection: View {
     @Query private var rules: [RecurringExpenseRule]
 
     private var sortedRules: [RecurringExpenseRule] {
-        rules.sorted {
-            let a = $0.nextOccurrence() ?? .distantFuture
-            let b = $1.nextOccurrence() ?? .distantFuture
-            return a < b
-        }
+        rules.sorted { ($0.nextOccurrence() ?? .distantFuture) < ($1.nextOccurrence() ?? .distantFuture) }
     }
 
     @State private var ruleToEdit: RecurringExpenseRule? = nil
@@ -40,18 +32,12 @@ struct RecurringExpensesSettingsSection: View {
                             .contentShape(Rectangle())
                             .onTapGesture { ruleToEdit = rule }
                             .swipeActions {
-                                Button("Delete") {
-                                    ruleToDelete = rule
-                                    showDeleteConfirmation = true
-                                }
-                                .tint(.red)
+                                Button("Delete") { confirmDeletion(of: rule) }
+                                    .tint(.red)
                             }
                             .contextMenu {
                                 Button("Edit") { ruleToEdit = rule }
-                                Button("Delete", role: .destructive) {
-                                    ruleToDelete = rule
-                                    showDeleteConfirmation = true
-                                }
+                                Button("Delete", role: .destructive) { confirmDeletion(of: rule) }
                             }
                     }
                 } header: {
@@ -84,6 +70,11 @@ struct RecurringExpensesSettingsSection: View {
         } message: { rule in
             Text("'\(rule.name)' will stop generating future expenses. Past expenses will not be deleted.")
         }
+    }
+
+    private func confirmDeletion(of rule: RecurringExpenseRule) {
+        ruleToDelete = rule
+        showDeleteConfirmation = true
     }
 }
 
@@ -144,8 +135,7 @@ private struct RecurringRuleRow: View {
     }
 
     private func isImminent(_ date: Date) -> Bool {
-        let days = UpcomingExpenseDays.count(until: date)
-        return days <= 3
+        UpcomingExpenseDays.count(until: date) <= 3
     }
 }
 

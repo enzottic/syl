@@ -69,8 +69,6 @@ final class ExpenseEntrySheetViewController: UIViewController {
     private var pageGeneration = 0
     private var layoutGeneration = 0
     private var stagedPage: Int?
-    private var revealingPage: Int?
-    private var outgoingSnapshot: UIView?
     private var resizeGeneration = 0
     private var activeResizes = Set<Int>()
     private var revealScheduled = false
@@ -158,8 +156,7 @@ final class ExpenseEntrySheetViewController: UIViewController {
                 animatesHeightChanges: Bool, transaction: Transaction) {
         pendingUpdate = HostedUpdate(header: header, content: content, footer: footer, step: step,
                                      animatesHeightChanges: animatesHeightChanges, transaction: transaction)
-        // Lock synchronously, before the deferred fade can leave an old Next
-        // action targeting the wizard's already-advanced step. Hide it from AX too.
+        // Lock synchronously so an old Next tap cannot target the wizard's already-advanced step.
         updateFooterInteraction()
         // Invalidate any reveal already waiting for a layout/commit barrier.
         layoutGeneration += 1
@@ -167,28 +164,20 @@ final class ExpenseEntrySheetViewController: UIViewController {
     }
 
     private func schedulePendingUpdate() {
-        guard pendingUpdate != nil, outgoingSnapshot == nil, !updateScheduled else { return }
+        guard pendingUpdate != nil, !updateScheduled else { return }
         updateScheduled = true
-        // A snapshot or rootView assignment can synchronously lay out a hosted
-        // SwiftUI tree and run its state/focus callbacks. Exit the representable's
-        // graph update before doing either; only apply the latest complete input.
+        // Assigning rootView can synchronously lay out a hosted SwiftUI tree and
+        // run its state/focus callbacks. Exit the representable's graph update
+        // first, then apply only the latest complete input.
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.updateScheduled = false
-            guard self.outgoingSnapshot == nil, let candidate = self.pendingUpdate else { return }
-            self.animatesHeightChanges = candidate.animatesHeightChanges
-            if self.step != candidate.step, self.step != nil, self.stagedPage == nil,
+            guard let update = self.pendingUpdate else { return }
+            self.animatesHeightChanges = update.animatesHeightChanges
+            if self.step != update.step, self.step != nil, self.stagedPage == nil,
                self.hasAppeared, self.view.window != nil {
-                var transaction = candidate.transaction
-                transaction.animation = nil
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    self.stageStepChange()
-                }
+                self.stageStepChange()
             }
-            // Keep the old roots and detent until the outgoing fade completes.
-            // Re-read the payload: snapshot layout may have enqueued newer inputs.
-            guard self.outgoingSnapshot == nil, let update = self.pendingUpdate else { return }
             // Clear before applying so reentrant updates schedule a new turn.
             self.pendingUpdate = nil
             self.apply(update)
@@ -230,7 +219,7 @@ final class ExpenseEntrySheetViewController: UIViewController {
     }
 
     private func updateFooterInteraction() {
-        let enabled = stagedPage == nil && revealingPage == nil && !overlayActive
+        let enabled = stagedPage == nil && !overlayActive
             && (pendingUpdate == nil || pendingUpdate?.step == step)
         footerHost.view.isUserInteractionEnabled = enabled
         footerHost.view.accessibilityElementsHidden = !enabled
@@ -296,8 +285,7 @@ final class ExpenseEntrySheetViewController: UIViewController {
         super.viewDidDisappear(animated)
         hasAppeared = false
         cancelStagedPage()
-        // A covering presentation may interrupt the fade. Apply retained inputs
-        // off this lifecycle callback even if its animation completion is stale.
+        // Apply any retained inputs off this lifecycle callback after interruption.
         schedulePendingUpdate()
     }
 
@@ -339,8 +327,7 @@ final class ExpenseEntrySheetViewController: UIViewController {
     private var pixelTolerance: CGFloat { 1 / max(traitCollection.displayScale, 1) }
 
     private func measureAndResize() {
-        guard pendingUpdate == nil, outgoingSnapshot == nil,
-              !isMeasuring, isViewLoaded, view.window != nil else { return }
+        guard pendingUpdate == nil, !isMeasuring, isViewLoaded, view.window != nil else { return }
         let width = scrollView.bounds.width
         guard width > 0 else { return }
         isMeasuring = true
@@ -521,20 +508,16 @@ final class ExpenseEntrySheetViewController: UIViewController {
     private func stageStepChange() {
         pageGeneration += 1
         stagedPage = pageGeneration
-        revealingPage = nil
         updateFooterInteraction()
-        outgoingSnapshot?.removeFromSuperview()
-        outgoingSnapshot = nil
         // Install the next page immediately and keep it visible throughout the
         // native sheet resize. Only interaction waits for the layout to settle.
-        contentHost.view.alpha = 1
         contentHost.view.isUserInteractionEnabled = false
         contentHost.view.accessibilityElementsHidden = true
     }
 
     private func scheduleStagedReveal() {
         guard let page = stagedPage, hasAppeared, activeResizes.isEmpty,
-              ownsInstalledDetent, pendingUpdate == nil, outgoingSnapshot == nil,
+              ownsInstalledDetent, pendingUpdate == nil,
               !measurementScheduled, !revealScheduled else { return }
         revealScheduled = true
         let layout = layoutGeneration
@@ -567,14 +550,13 @@ final class ExpenseEntrySheetViewController: UIViewController {
     private func canReveal(page: Int, layout: Int) -> Bool {
         stagedPage == page && pageGeneration == page && layoutGeneration == layout
             && hasAppeared && view.window != nil && ownsInstalledDetent
-            && activeResizes.isEmpty && pendingUpdate == nil && outgoingSnapshot == nil
+            && activeResizes.isEmpty && pendingUpdate == nil
             && !measurementScheduled
     }
 
     private func revealStagedPage(_ page: Int) {
         guard pageGeneration == page else { return }
         stagedPage = nil
-        revealingPage = nil
         contentHost.view.isUserInteractionEnabled = true
         contentHost.view.accessibilityElementsHidden = false
         updateFooterInteraction()
@@ -583,11 +565,6 @@ final class ExpenseEntrySheetViewController: UIViewController {
     private func cancelStagedPage() {
         pageGeneration += 1
         stagedPage = nil
-        revealingPage = nil
-        outgoingSnapshot?.removeFromSuperview()
-        outgoingSnapshot = nil
-        contentHost.view.layer.removeAllAnimations()
-        contentHost.view.alpha = 1
         contentHost.view.isUserInteractionEnabled = true
         contentHost.view.accessibilityElementsHidden = false
         updateFooterInteraction()

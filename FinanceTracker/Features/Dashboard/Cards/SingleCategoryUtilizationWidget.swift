@@ -1,9 +1,3 @@
-//
-//  SingleCategoryUtilizationWidget.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
 import SwiftData
 import SageKit
@@ -15,17 +9,13 @@ struct SingleCategoryUtilizationWidget: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let category: ExpenseCategory
-    let layout: DashboardWidgetLayout
-    let isNavigable: Bool
     private let selectedMonth: Date
 
     @Query var monthlyExpenses: [Expense]
 
-    init(category: ExpenseCategory, layout: DashboardWidgetLayout, selectedMonth: Date, isNavigable: Bool = true) {
+    init(category: ExpenseCategory, selectedMonth: Date) {
         self.category = category
-        self.layout = layout
         self.selectedMonth = selectedMonth
-        self.isNavigable = isNavigable
         _monthlyExpenses = expenseQuery(for: selectedMonth)
     }
 
@@ -60,78 +50,48 @@ struct SingleCategoryUtilizationWidget: View {
     private var tint: Color { isOverBudget ? .red : category.color(in: categoryColors) }
 
     var body: some View {
-        switch layout {
-        case .full:
-            Group {
-                if isNavigable {
-                    Button {
-                        appRouter.push(.categoryDetail(category, selectedMonth))
-                    } label: {
-                        fullContent
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .listRowSeparator(.hidden)
-                } else {
-                    fullContent
-                        .listRowSeparator(.hidden)
-                }
-            }
-        case .compact:
-            if isNavigable {
-                Button {
-                    appRouter.push(.categoryDetail(category, selectedMonth))
-                } label: {
-                    compactContent
-                        .padding()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            } else {
-                compactContent
-                    .padding()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-    }
+        Button {
+            appRouter.push(.categoryDetail(category, selectedMonth))
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(category.rawValue)
+                        .fontWeight(.bold)
 
-    private var fullContent: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(category.rawValue)
-                    .fontWeight(.bold)
+                    Spacer()
 
-                Spacer()
-
-                Text(utilization.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-
-            DashboardLinearProgressBar(
-                progress: clampedUtilization,
-                tint: tint,
-                animation: reduceMotion ? nil : .dashboardProgress
-            )
-                .accessibilityHidden(true)
-
-            HStack {
-                HStack(spacing: 5) {
-                    Text(spent.currencyString(code: config.ledgerCurrencyCode))
-                        .fontWeight(.semibold)
-                        .foregroundStyle(isOverBudget ? .red : .primary)
-                    Text("of \(budget.currencyString(code: config.ledgerCurrencyCode))")
+                    Text(utilization.formatted(.percent.precision(.fractionLength(0))))
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
-                Spacer()
+                DashboardLinearProgressBar(
+                    progress: clampedUtilization,
+                    tint: tint,
+                    animation: reduceMotion ? nil : .dashboardProgress
+                )
+                    .accessibilityHidden(true)
 
-                statusText
-                    .font(.caption)
-                    .foregroundStyle(isOverBudget ? .red : .secondary)
+                HStack {
+                    HStack(spacing: 5) {
+                        Text(spent.currencyString(code: config.ledgerCurrencyCode))
+                            .fontWeight(.semibold)
+                            .foregroundStyle(isOverBudget ? .red : .primary)
+                        Text("of \(budget.currencyString(code: config.ledgerCurrencyCode))")
+                            .foregroundStyle(.secondary)
+                    }
+
+                    Spacer()
+
+                    statusText
+                        .font(.caption)
+                        .foregroundStyle(isOverBudget ? .red : .secondary)
+                }
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .listRowSeparator(.hidden)
     }
 
     private var statusText: Text {
@@ -144,23 +104,6 @@ struct SingleCategoryUtilizationWidget: View {
         case .belowTarget(let remaining): Text("\(remaining.currencyString(code: code)) to target")
         case .targetReached: Text("Target reached")
         }
-    }
-
-    private var compactContent: some View {
-        VStack(spacing: 8) {
-            Text(category.rawValue)
-                .font(.subheadline)
-                .fontWeight(.semibold)
-
-            CircularProgressBar(progress: utilization, tint: tint, lineWidth: 10)
-                .frame(width: 64, height: 64)
-
-            Text("\(spent.currencyString(code: config.ledgerCurrencyCode)) of \(budget.currencyString(code: config.ledgerCurrencyCode))")
-                .font(.subheadline)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-        }
-        .frame(maxWidth: .infinity)
     }
 }
 
@@ -183,12 +126,7 @@ private struct DashboardLinearProgressBar: View {
     }
 }
 
-#Preview("Full") {
-    SingleCategoryUtilizationWidget(category: .wants, layout: .full, selectedMonth: .now)
-        .environmentInjection()
-}
-
-#Preview("Compact") {
-    SingleCategoryUtilizationWidget(category: .wants, layout: .compact, selectedMonth: .now)
+#Preview {
+    SingleCategoryUtilizationWidget(category: .wants, selectedMonth: .now)
         .environmentInjection()
 }

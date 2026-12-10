@@ -3,8 +3,6 @@ import SwiftData
 import Charts
 import SageKit
 
-
-
 struct StatsView: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.categoryColors) private var categoryColors
@@ -439,7 +437,7 @@ struct StatsView: View {
             Text("Top Tags").font(.headline)
             if summary.expenses.contains(where: { ($0.tags ?? []).contains { !$0.isDeleted } }) {
                 TopSpendingBreakdown(expenses: summary.expenses, accentColor: accentColor,
-                                     includesUntaggedExpenses: false, showsCardBackground: false)
+                                     includesUntaggedExpenses: false)
             } else {
                 Text("Add some expenses to see your top used tags")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -451,7 +449,6 @@ struct StatsView: View {
 
     private func historyChart(periods: [SpendingPeriodData]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            
             Text("Spending History").font(.headline)
             
             Picker("Breakdown", selection: $timeframe) {
@@ -493,7 +490,6 @@ struct StatsView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("stats-history-chart")
-            
         }
         .padding(16)
         .background(.cardBackground, in: .rect(cornerRadius: 15))

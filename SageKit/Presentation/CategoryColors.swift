@@ -1,8 +1,3 @@
-//
-//  CategoryColors.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
 public struct CategoryColors: Equatable {
@@ -25,9 +20,9 @@ public struct CategoryColors: Equatable {
     public static func load() -> CategoryColors {
         let defaults = SagePreferences.defaults
         return CategoryColors(
-            needs: defaults.sageColor(forKey: "categoryColorNeeds") ?? Color("NeedColor"),
-            wants: defaults.sageColor(forKey: "categoryColorWants") ?? Color("WantColor"),
-            savings: defaults.sageColor(forKey: "categoryColorSavings") ?? Color("SavingColor")
+            needs: defaults.sageColor(forKey: SagePreferences.Keys.needsColor) ?? Color("NeedColor"),
+            wants: defaults.sageColor(forKey: SagePreferences.Keys.wantsColor) ?? Color("WantColor"),
+            savings: defaults.sageColor(forKey: SagePreferences.Keys.savingsColor) ?? Color("SavingColor")
         )
     }
 

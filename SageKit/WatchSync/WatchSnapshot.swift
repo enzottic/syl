@@ -1,9 +1,3 @@
-//
-//  WatchSnapshot.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/10/26.
-//
 import Foundation
 import SwiftUI
 
@@ -92,17 +86,16 @@ extension WatchSnapshot {
     public var recentDays: [WatchDailySpending] {
         if let recentDailySpending { return recentDailySpending }
         var previous = 0.0
-        return spendingPoints.map { point in
+        return Array(spendingPoints.map { point in
             let amount = point.cumulativeSpent - previous
             previous = point.cumulativeSpent
             return WatchDailySpending(
                 date: reportingCalendar.date(byAdding: .day, value: point.day - 1, to: monthStart) ?? monthStart,
                 amount: amount
             )
-        }.suffix(7).map { $0 }
+        }.suffix(7))
     }
 }
-
 
 public struct WatchCategorySnapshot: Codable, Identifiable {
     public let categoryName: String
@@ -133,13 +126,6 @@ public struct SnapshotColor: Codable, Equatable {
     public let green: Double
     public let blue: Double
     public let opacity: Double
-    
-    init(red: Double, green: Double, blue: Double, opacity: Double) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-        self.opacity = opacity
-    }
 }
 
 extension SnapshotColor {

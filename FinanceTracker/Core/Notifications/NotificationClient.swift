@@ -42,3 +42,15 @@ final class UNNotificationClient: NotificationClient {
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 }
+
+extension UNUserNotificationCenter {
+    /// Requests alert and sound permission if not yet determined, returning the resulting status.
+    @MainActor
+    static func requestReminderPermissionIfNeeded() async throws -> UNAuthorizationStatus {
+        let center = current()
+        if await center.notificationSettings().authorizationStatus == .notDetermined {
+            _ = try await center.requestAuthorization(options: [.alert, .sound])
+        }
+        return await center.notificationSettings().authorizationStatus
+    }
+}

@@ -1,13 +1,7 @@
-//
-//  MockDataSeeder.swift
-//  FinanceTracker
-//
-
 #if DEBUG
 import Foundation
 import SageKit
 import SwiftData
-import UIKit
 
 // Budget reference: $5,000/month, 50/30/20 split
 //   Needs:   $2,500
@@ -38,14 +32,14 @@ nonisolated enum MockDataSeeder {
             return cal.date(from: comps)!
         }
 
-        let shopping      = ExpenseTag(name: "Shopping",          uiColor: .systemYellow, emoji: "🛍️", symbolName: "bag.fill")
-        let dining        = ExpenseTag(name: "Dining",            uiColor: .systemOrange, emoji: "🍽️", symbolName: "fork.knife")
-        let entertainment = ExpenseTag(name: "Entertainment",     uiColor: .systemPink,   emoji: "🍿", symbolName: "film.fill")
-        let bills         = ExpenseTag(name: "Bills & Utilities", uiColor: .systemBlue,   emoji: "🏠", symbolName: "house.fill")
-        let groceries     = ExpenseTag(name: "Groceries",         uiColor: .systemGreen,  emoji: "🥗", symbolName: "basket.fill")
-        let subscriptions = ExpenseTag(name: "Subscriptions",     uiColor: .systemTeal,   emoji: "💻", symbolName: "play.rectangle.fill")
-        let travel        = ExpenseTag(name: "Travel",            uiColor: .systemPurple, emoji: "✈️", symbolName: "airplane")
-        let other         = ExpenseTag(name: "Other",             uiColor: .systemGray,   emoji: "🔖", symbolName: "ellipsis.circle.fill")
+        let shopping = ExpenseTag.shopping
+        let dining = ExpenseTag.dining
+        let entertainment = ExpenseTag.entertainment
+        let bills = ExpenseTag.billsAndUtils
+        let groceries = ExpenseTag.groceries
+        let subscriptions = ExpenseTag.subscriptions
+        let travel = ExpenseTag.travel
+        let other = ExpenseTag.other
 
         for tag in [shopping, dining, entertainment, bills, groceries, subscriptions, travel, other] {
             context.insert(tag)

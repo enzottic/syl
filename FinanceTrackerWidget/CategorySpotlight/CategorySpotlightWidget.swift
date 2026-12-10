@@ -1,10 +1,3 @@
-//
-//  CategorySpotlightWidget.swift
-//  FinanceTrackerWidgetExtension
-//
-//  Created by Enzo on 5/20/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit
@@ -16,8 +9,11 @@ struct CategorySpotlightEntryView: View {
     private var status: BudgetStatus { entry.status }
     private var isSavings: Bool { entry.category.budgetGoal == .target }
     private var color: Color { entry.category.color(in: categoryColors) }
+    private var currencyCode: String {
+        entry.currencyCode ?? LedgerCurrency.currentCode ?? "USD"
+    }
     private var wholeCurrency: FloatingPointFormatStyle<Double>.Currency {
-        .currency(code: entry.currencyCode ?? LedgerCurrency.currentCode ?? "USD").precision(.fractionLength(0))
+        .currency(code: currencyCode).precision(.fractionLength(0))
     }
 
     var body: some View {
@@ -59,17 +55,13 @@ struct CategorySpotlightEntryView: View {
     }
 
     private var remainingText: some View {
-        let text: Text
-        let style: Color
-        switch status {
-        case .noBudget: (text, style) = (Text("No budget set"), .primary)
-        case .noTarget: (text, style) = (Text("No savings target"), .primary)
-        case .underBudget(let remaining): (text, style) = (Text("\(remaining.formatted(wholeCurrency)) left"), .green)
-        case .overBudget(let amount): (text, style) = (Text("\(amount.formatted(wholeCurrency)) over"), .red)
-        case .belowTarget(let remaining): (text, style) = (Text("\(remaining.formatted(wholeCurrency)) to go"), .primary)
-        case .targetReached: (text, style) = (Text("Target reached"), .green)
+        let style: Color = switch status {
+        case .underBudget, .targetReached: .green
+        case .overBudget: .red
+        case .noBudget, .noTarget, .belowTarget: .primary
         }
-        return text.foregroundStyle(style)
+        return Text(status.compactSummary(currencyCode: currencyCode))
+            .foregroundStyle(style)
     }
 }
 
@@ -104,33 +96,9 @@ struct CategorySpotlightWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: CategorySpotlightAppIntent.self, provider: CategorySpotlightProvider()) { entry in
-            Group {
-                if entry.isUnavailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .accessibilityHidden(true)
-                        Text("Spending unavailable")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to reload your data.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if entry.currencyCode == nil {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Confirm currency")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to confirm your currency.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    CategorySpotlightEntryView(entry: entry)
-                        .privacySensitive()
-                }
+            WidgetEntryContainer(entry: entry) {
+                CategorySpotlightEntryView(entry: entry)
             }
-            .fontDesign(.rounded)
-            .environment(\.categoryColors, CategoryColors.load())
-            .containerBackground(.sageBackground, for: .widget)
         }
         .configurationDisplayName("Category Spotlight")
         .description(Text("Track spending for a specific budget category"))

@@ -1,8 +1,3 @@
-//
-//  TagGlyphPickerSheet.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 import SageKit
 

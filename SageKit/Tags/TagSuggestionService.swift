@@ -1,10 +1,3 @@
-//
-//  TagSuggestionService.swift
-//  SageKit
-//
-//  Created by enzo ! on 5/16/26.
-//
-
 import Foundation
 import SwiftData
 #if canImport(FoundationModels)

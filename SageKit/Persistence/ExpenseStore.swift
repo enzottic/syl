@@ -1,10 +1,3 @@
-//
-//  ExpenseStore.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/5/25.
-//
-
 import Foundation
 import SwiftData
 
@@ -220,14 +213,14 @@ final public class ExpenseStore {
     // MARK: - Budget
 
     public func budget(for category: ExpenseCategory) -> Double {
-        let income = Double(preferences.integer(forKey: "totalMonthlyIncome"))
+        let income = Double(totalMonthlyIncome)
         switch category {
         case .needs:
-            return income * (preferences.object(forKey: "needsPercent") as? Double ?? 0.5)
+            return income * (preferences.object(forKey: SagePreferences.Keys.needsPercent) as? Double ?? 0.5)
         case .wants:
-            return income * (preferences.object(forKey: "wantsPercent") as? Double ?? 0.3)
+            return income * (preferences.object(forKey: SagePreferences.Keys.wantsPercent) as? Double ?? 0.3)
         case .savings:
-            return income * (preferences.object(forKey: "savingsPercent") as? Double ?? 0.2)
+            return income * (preferences.object(forKey: SagePreferences.Keys.savingsPercent) as? Double ?? 0.2)
         }
     }
 
@@ -249,7 +242,7 @@ final public class ExpenseStore {
     }
 
     public var totalMonthlyIncome: Int {
-        preferences.integer(forKey: "totalMonthlyIncome")
+        preferences.integer(forKey: SagePreferences.Keys.totalMonthlyIncome)
     }
 
     // MARK: - Widget snapshot

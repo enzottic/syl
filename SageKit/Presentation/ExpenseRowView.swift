@@ -1,18 +1,7 @@
-//
-//  ExpenseRowView.swift
-//  SageKit
-//
-
 import SwiftUI
 
 /// The expense row from Syl's lists, shared with Siri's result cards.
 public struct ExpenseRowView: View {
-    public enum Style: Codable, Sendable {
-        case regular
-        /// Single-line layout for tight spaces like dashboard cards.
-        case condensed
-    }
-
     @Environment(\.self) private var environment
 
     let name: String
@@ -24,7 +13,6 @@ public struct ExpenseRowView: View {
     let tagColor: Color?
     let extraTagCount: Int
     let isRecurring: Bool
-    let style: Style
 
     public init(
         name: String,
@@ -35,8 +23,7 @@ public struct ExpenseRowView: View {
         glyph: TagGlyph?,
         tagColor: Color? = nil,
         extraTagCount: Int = 0,
-        isRecurring: Bool,
-        style: Style = .regular
+        isRecurring: Bool
     ) {
         self.name = name
         self.amount = amount
@@ -47,7 +34,6 @@ public struct ExpenseRowView: View {
         self.tagColor = tagColor
         self.extraTagCount = extraTagCount
         self.isRecurring = isRecurring
-        self.style = style
     }
 
     private var badgeColor: Color { tagColor ?? categoryColor }
@@ -59,13 +45,6 @@ public struct ExpenseRowView: View {
     }
 
     public var body: some View {
-        switch style {
-        case .regular: regularContent
-        case .condensed: condensedContent
-        }
-    }
-
-    private var regularContent: some View {
         HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 10)
@@ -101,7 +80,9 @@ public struct ExpenseRowView: View {
                         .lineLimit(1)
 
                     if isRecurring {
-                        recurringMark
+                        Image(systemName: "arrow.trianglehead.2.clockwise")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -113,48 +94,5 @@ public struct ExpenseRowView: View {
                 .fontWeight(.medium)
         }
         .padding(.vertical, 4)
-    }
-
-    private var condensedContent: some View {
-        HStack(spacing: 8) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(badgeFill)
-                    .frame(width: 24, height: 24)
-                if let glyph {
-                    TagGlyphView(glyph)
-                        .font(.caption)
-                        .foregroundStyle(badgeColor)
-                }
-            }
-
-            Text(name)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .lineLimit(1)
-                .layoutPriority(-1)
-
-            if isRecurring {
-                recurringMark
-            }
-
-            Spacer()
-
-            Text(date)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize()
-
-            Text(amount)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .fixedSize()
-        }
-    }
-
-    private var recurringMark: some View {
-        Image(systemName: "arrow.trianglehead.2.clockwise")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
     }
 }

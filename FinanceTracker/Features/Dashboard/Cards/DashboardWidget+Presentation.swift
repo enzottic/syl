@@ -1,7 +1,10 @@
 import SwiftUI
-import SageKit
 
-extension DashboardWidgetID {
+enum DashboardCardStyle {
+    static let cornerRadius: CGFloat = 24
+}
+
+extension DashboardWidget {
     var title: LocalizedStringKey {
         switch self {
         case .monthlyOverview: "Monthly Overview"
@@ -23,16 +26,4 @@ extension DashboardWidgetID {
         case .recentExpenses: "list.bullet.rectangle"
         }
     }
-
-    var widget: DashboardWidget {
-        switch self {
-        case .monthlyOverview: .monthlyOverview
-        case .categories: .categoryUtilization
-        case .expenseCalendar: .expenseCalendar
-        case .mostSpentTags: .mostSpentTags
-        case .upcomingRecurring: .upcomingRecurring
-        case .recentExpenses: .recentExpenses(.regular)
-        }
-    }
-
 }

@@ -1,18 +1,8 @@
-//
-//  GradientBackgroundModifier.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/13/26.
-//
 import SwiftUI
 
 struct GradientBackgroundModifier: ViewModifier {
     var color: Color
-    
-    init(_ color: Color) {
-        self.color = color
-    }
-    
+
     func body(content: Content) -> some View {
         ZStack(alignment: .top) {
             content
@@ -31,7 +21,7 @@ struct GradientBackgroundModifier: ViewModifier {
 
 extension View {
     func gradientBackground(color: Color = .sage) -> some View {
-        modifier(GradientBackgroundModifier(color))
+        modifier(GradientBackgroundModifier(color: color))
     }
 
     /// Applies the Sage background treatment used by Settings tab lists.

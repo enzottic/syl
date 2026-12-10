@@ -1,9 +1,7 @@
 import Foundation
-import CoreFoundation
 import SwiftUI
 import WidgetKit
 import SageKit
-
 
 // Handles preserving settings for Sage, including wants/needs/savings percentages, smart tagging preferences, appearance, and more.
 // Saves settings locally and automatically syncs supported preferences through iCloud.
@@ -16,19 +14,12 @@ class AppConfiguration {
     private let defaults: UserDefaults
     private let preferenceSync: PreferenceSyncService
     
-    // Locks for cloud sync
     private var isApplyingRemote = false
     private var isRestoringValue = false
 
     var ledgerCurrencyCode: String {
         didSet {
-            guard !isRestoringValue else { return }
-            guard LedgerCurrency.validatedCode(ledgerCurrencyCode) != nil else {
-                isRestoringValue = true
-                ledgerCurrencyCode = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.ledgerCurrencyCode, oldValue: oldValue, isValid: LedgerCurrency.validatedCode(ledgerCurrencyCode) != nil) else { return }
             persist(ledgerCurrencyCode, key: .ledgerCurrency)
             if !isPreview { WidgetCenter.shared.reloadAllTimelines() }
         }
@@ -39,7 +30,7 @@ class AppConfiguration {
     func recheckPreferences() { preferenceSync.recheck() }
 
     // Deliberately excluded from PreferenceSyncService.Key and all cloud snapshots.
-    var dashboardWidgetOrder: [DashboardWidgetID] = DashboardWidgetID.defaultOrder {
+    var dashboardWidgetOrder: [DashboardWidget] = DashboardWidget.defaultOrder {
         didSet {
             if !isPreview {
                 defaults.set(dashboardWidgetOrder.map(\.rawValue), forKey: Keys.dashboardWidgetOrder)
@@ -53,52 +44,28 @@ class AppConfiguration {
     
     var totalMonthlyIncome: Int = 0 {
         didSet {
-            guard !isRestoringValue else { return }
-            guard totalMonthlyIncome >= 0 else {
-                isRestoringValue = true
-                totalMonthlyIncome = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.totalMonthlyIncome, oldValue: oldValue, isValid: totalMonthlyIncome >= 0) else { return }
             persist(totalMonthlyIncome, key: .totalMonthlyIncome)
         }
     }
     
     var needsPercent: Double = 0.5 {
         didSet {
-            guard !isRestoringValue else { return }
-            guard needsPercent.isFinite, (0...1).contains(needsPercent) else {
-                isRestoringValue = true
-                needsPercent = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.needsPercent, oldValue: oldValue, isValid: needsPercent.isFinite && (0...1).contains(needsPercent)) else { return }
             persist(needsPercent, key: .needsPercent)
         }
     }
     
     var wantsPercent: Double = 0.3 {
         didSet {
-            guard !isRestoringValue else { return }
-            guard wantsPercent.isFinite, (0...1).contains(wantsPercent) else {
-                isRestoringValue = true
-                wantsPercent = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.wantsPercent, oldValue: oldValue, isValid: wantsPercent.isFinite && (0...1).contains(wantsPercent)) else { return }
             persist(wantsPercent, key: .wantsPercent)
         }
     }
     
     var savingsPercent: Double = 0.2 {
         didSet {
-            guard !isRestoringValue else { return }
-            guard savingsPercent.isFinite, (0...1).contains(savingsPercent) else {
-                isRestoringValue = true
-                savingsPercent = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.savingsPercent, oldValue: oldValue, isValid: savingsPercent.isFinite && (0...1).contains(savingsPercent)) else { return }
             persist(savingsPercent, key: .savingsPercent)
         }
     }
@@ -148,13 +115,7 @@ class AppConfiguration {
 
     var billReminderDaysBefore: Int = 1 {
         didSet {
-            guard !isRestoringValue else { return }
-            guard (1...7).contains(billReminderDaysBefore) else {
-                isRestoringValue = true
-                billReminderDaysBefore = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.billReminderDaysBefore, oldValue: oldValue, isValid: (1...7).contains(billReminderDaysBefore)) else { return }
             if !isPreview { defaults.set(billReminderDaysBefore, forKey: Keys.billReminderDaysBefore) }
         }
     }
@@ -167,13 +128,7 @@ class AppConfiguration {
 
     var billReminderTimeMinutes: Int = 540 {
         didSet {
-            guard !isRestoringValue else { return }
-            guard (0..<1440).contains(billReminderTimeMinutes) else {
-                isRestoringValue = true
-                billReminderTimeMinutes = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.billReminderTimeMinutes, oldValue: oldValue, isValid: (0..<1440).contains(billReminderTimeMinutes)) else { return }
             if !isPreview { defaults.set(billReminderTimeMinutes, forKey: Keys.billReminderTimeMinutes) }
         }
     }
@@ -186,13 +141,7 @@ class AppConfiguration {
 
     var dailyExpenseReminderTimeMinutes: Int = 1200 {
         didSet {
-            guard !isRestoringValue else { return }
-            guard (0..<1440).contains(dailyExpenseReminderTimeMinutes) else {
-                isRestoringValue = true
-                dailyExpenseReminderTimeMinutes = oldValue
-                isRestoringValue = false
-                return
-            }
+            guard accept(\.dailyExpenseReminderTimeMinutes, oldValue: oldValue, isValid: (0..<1440).contains(dailyExpenseReminderTimeMinutes)) else { return }
             if !isPreview { defaults.set(dailyExpenseReminderTimeMinutes, forKey: Keys.dailyExpenseReminderTimeMinutes) }
         }
     }
@@ -213,13 +162,14 @@ class AppConfiguration {
         needsColor = Color("NeedColor")
         wantsColor = Color("WantColor")
         savingsColor = Color("SavingColor")
+        expenseColorSource = .category
         billRemindersEnabled = false
         billReminderDaysBefore = 1
         hideBillReminderDetails = true
         billReminderTimeMinutes = 540
         dailyExpenseReminderEnabled = false
         dailyExpenseReminderTimeMinutes = 1200
-        dashboardWidgetOrder = DashboardWidgetID.defaultOrder
+        dashboardWidgetOrder = DashboardWidget.defaultOrder
         ledgerCurrencyCode = isPreview ? "USD" : LedgerCurrency.suggestedCode()
         hasCompletedSetupOnAnotherDevice = false
         
@@ -280,7 +230,7 @@ class AppConfiguration {
         _ledgerCurrencyCode = LedgerCurrency.persistedCode(defaults: defaults)
             ?? LedgerCurrency.suggestedCode()
 
-        _dashboardWidgetOrder = DashboardWidgetID.resolvedOrder(
+        _dashboardWidgetOrder = DashboardWidget.resolvedOrder(
             defaults.stringArray(forKey: Keys.dashboardWidgetOrder) ?? []
         )
         
@@ -367,53 +317,62 @@ class AppConfiguration {
     }
 }
 
-// Wants/Needs updating clamping logic
 extension AppConfiguration {
     func updateNeeds(_ newNeeds: Double) {
-        guard newNeeds.isFinite else { return }
-        let needs = min(max(newNeeds, 0), 1)
-        let wants = needs + wantsPercent > 1
-            ? min(round((1 - needs) / 0.05) * 0.05, 1 - needs) : wantsPercent
-        needsPercent = needs
-        wantsPercent = wants
-        savingsPercent = max(1 - needs - wants, 0)
-        if !isPreview { WidgetCenter.shared.reloadAllTimelines() }
+        updateAllocation(primary: newNeeds, other: wantsPercent) { needs, wants in
+            needsPercent = needs
+            wantsPercent = wants
+        }
     }
 
     func updateWants(_ newWants: Double) {
-        guard newWants.isFinite else { return }
-        let wants = min(max(newWants, 0), 1)
-        let needs = needsPercent + wants > 1
-            ? min(round((1 - wants) / 0.05) * 0.05, 1 - wants) : needsPercent
-        needsPercent = needs
-        wantsPercent = wants
-        savingsPercent = max(1 - needs - wants, 0)
+        updateAllocation(primary: newWants, other: needsPercent) { wants, needs in
+            needsPercent = needs
+            wantsPercent = wants
+        }
+    }
+
+    private func updateAllocation(primary: Double, other: Double, assign: (Double, Double) -> Void) {
+        guard primary.isFinite else { return }
+        let clampedPrimary = min(max(primary, 0), 1)
+        let adjustedOther = clampedPrimary + other > 1
+            ? min(round((1 - clampedPrimary) / 0.05) * 0.05, 1 - clampedPrimary) : other
+        assign(clampedPrimary, adjustedOther)
+        savingsPercent = max(1 - clampedPrimary - adjustedOther, 0)
         if !isPreview { WidgetCenter.shared.reloadAllTimelines() }
     }
 }
 
-// Sync helper functions
 extension AppConfiguration {
-    
-    // Persist locally before publishing.
+    /// Restores `oldValue` when a new value is invalid. Returns whether the change should be persisted.
+    private func accept<Value>(
+        _ keyPath: ReferenceWritableKeyPath<AppConfiguration, Value>,
+        oldValue: Value,
+        isValid: @autoclosure () -> Bool
+    ) -> Bool {
+        guard !isRestoringValue else { return false }
+        guard isValid() else {
+            isRestoringValue = true
+            self[keyPath: keyPath] = oldValue
+            isRestoringValue = false
+            return false
+        }
+        return true
+    }
+
     private func persist(_ value: Any, key: Key) {
         guard !isPreview else { return }
-        
         defaults.set(value, forKey: key.storageKey)
-        
-        // If we're applying a change from elsewhere already, then skip publishing
         guard !isApplyingRemote else { return }
-        
+
         var values = [key: value]
         if Key.allocation.contains(key) {
             guard abs(needsPercent + wantsPercent + savingsPercent - 1) < 0.000001 else { return }
             values = [.needsPercent: needsPercent, .wantsPercent: wantsPercent, .savingsPercent: savingsPercent]
         }
-        
         preferenceSync.publish(values)
     }
 
-    // Apply changes from remote to the local config
     private func applyRemote(_ snapshot: PreferenceSyncService.Snapshot) {
         isApplyingRemote = true
         defer { isApplyingRemote = false }
@@ -445,7 +404,6 @@ extension AppConfiguration {
     }
 }
 
-// Computed properties
 extension AppConfiguration {
     var categoryColors: CategoryColors {
         CategoryColors(needs: needsColor, wants: wantsColor, savings: savingsColor)
@@ -456,13 +414,12 @@ extension AppConfiguration {
     var savingsBudget: Double { Double(totalMonthlyIncome) * savingsPercent }
 }
 
-// Enums
 extension AppConfiguration {
     enum Keys {
         static let dashboardWidgetOrder = "dashboardWidgetOrder"
-        static let needsColor = "categoryColorNeeds"
-        static let wantsColor = "categoryColorWants"
-        static let savingsColor = "categoryColorSavings"
+        static let needsColor = SagePreferences.Keys.needsColor
+        static let wantsColor = SagePreferences.Keys.wantsColor
+        static let savingsColor = SagePreferences.Keys.savingsColor
         static let billRemindersEnabled = "billRemindersEnabled"
         static let billReminderDaysBefore = "billReminderDaysBefore"
         static let hideBillReminderDetails = "hideBillReminderDetails"

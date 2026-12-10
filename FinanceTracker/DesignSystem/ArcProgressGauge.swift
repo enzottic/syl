@@ -1,10 +1,3 @@
-//
-//  ArcProgressGauge.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/14/26.
-//
-
 import SageKit
 import SwiftUI
 
@@ -55,7 +48,6 @@ struct ArcProgressGauge<Content: View>: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(clampedProgress, format: .percent.precision(.fractionLength(0))))
     }
-
 }
 
 private extension Comparable {

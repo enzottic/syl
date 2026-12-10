@@ -1,10 +1,3 @@
-//
-//  SageModelContainer.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/21/26.
-//
-
 import Foundation
 import SwiftData
 import Synchronization

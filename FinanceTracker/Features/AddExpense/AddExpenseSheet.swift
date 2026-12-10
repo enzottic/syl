@@ -132,7 +132,7 @@ struct AddExpenseSheet: View {
         }
         .task(id: draft.name) {
             suggestionTask?.cancel()
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
             withAnimation(pageAnimation) { debouncedName = draft.name }
         }
         .task(id: debouncedName) {
@@ -247,7 +247,7 @@ struct AddExpenseSheet: View {
         }
         if currentStep == .amount {
             guard let amount = draft.amount, MonetaryAmount.isValid(amount, currencyCode: config.ledgerCurrencyCode) else {
-                presentError(MonetaryAmount.validationMessage(currencyCode: config.ledgerCurrencyCode))
+                presentError(MonetaryAmount.validationMessage)
                 return
             }
         }

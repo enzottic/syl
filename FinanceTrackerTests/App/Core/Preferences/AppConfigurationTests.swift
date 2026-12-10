@@ -14,7 +14,7 @@ struct AppConfigurationTests {
         let storedValues = UserDefaults.standard.dictionaryRepresentation() as NSDictionary
         let config = AppConfiguration.preview
 
-        #expect(config.dashboardWidgetOrder == DashboardWidgetID.defaultOrder)
+        #expect(config.dashboardWidgetOrder == DashboardWidget.defaultOrder)
         #expect(config.selectedAppearance == .system)
         #expect(config.totalMonthlyIncome == 5_000)
         #expect(config.needsPercent == 0.5)
@@ -44,6 +44,7 @@ struct AppConfigurationTests {
         config.needsColor = .red
         config.wantsColor = .green
         config.savingsColor = .blue
+        config.expenseColorSource = .tag
         config.billRemindersEnabled = true
         config.billReminderDaysBefore = 7
         config.hideBillReminderDetails = false
@@ -63,6 +64,7 @@ struct AppConfigurationTests {
         config.resetAllSettings()
         #expect(config.totalMonthlyIncome == 0)
         #expect(config.smartTaggingMode == .history)
+        #expect(config.expenseColorSource == .category)
         #expect(config.ledgerCurrencyCode == "USD")
         #expect(storedValues.isEqual(to: UserDefaults.standard.dictionaryRepresentation()))
     }
@@ -105,8 +107,8 @@ struct AppConfigurationTests {
         let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
         fixture.cloud.values[Key.ledgerCurrency.storageKey] = "USD"
         let config = fixture.config
-        #expect(fixture.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidgetID.defaultOrder.map(\.rawValue))
-        let order = Array(DashboardWidgetID.defaultOrder(isPad: false).reversed())
+        #expect(fixture.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidget.defaultOrder.map(\.rawValue))
+        let order = Array(DashboardWidget.defaultOrder(isPad: false).reversed())
         fixture.cloud.operations.removeAll()
         config.dashboardWidgetOrder = order
         #expect(fixture.cloud.operations.isEmpty)
@@ -120,18 +122,18 @@ struct AppConfigurationTests {
         #expect(!fixture.cloud.writtenKeys.contains("dashboardWidgetOrder"))
 
         let otherDevice = try Fixture()
-        #expect(otherDevice.config.dashboardWidgetOrder == DashboardWidgetID.defaultOrder)
+        #expect(otherDevice.config.dashboardWidgetOrder == DashboardWidget.defaultOrder)
         otherDevice.defaults.set([], forKey: "dashboardWidgetOrder")
-        #expect(otherDevice.makeConfiguration().dashboardWidgetOrder == DashboardWidgetID.defaultOrder)
-        #expect(otherDevice.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidgetID.defaultOrder.map(\.rawValue))
-        config.dashboardWidgetOrder = DashboardWidgetID.defaultOrder
-        #expect(fixture.makeConfiguration().dashboardWidgetOrder == DashboardWidgetID.defaultOrder)
+        #expect(otherDevice.makeConfiguration().dashboardWidgetOrder == DashboardWidget.defaultOrder)
+        #expect(otherDevice.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidget.defaultOrder.map(\.rawValue))
+        config.dashboardWidgetOrder = DashboardWidget.defaultOrder
+        #expect(fixture.makeConfiguration().dashboardWidgetOrder == DashboardWidget.defaultOrder)
         #expect(!fixture.cloud.writtenKeys.contains("dashboardWidgetOrder"))
 
         config.dashboardWidgetOrder = order
         config.resetAllSettings()
-        #expect(config.dashboardWidgetOrder == DashboardWidgetID.defaultOrder)
-        #expect(fixture.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidgetID.defaultOrder.map(\.rawValue))
+        #expect(config.dashboardWidgetOrder == DashboardWidget.defaultOrder)
+        #expect(fixture.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidget.defaultOrder.map(\.rawValue))
     }
 
     @Test

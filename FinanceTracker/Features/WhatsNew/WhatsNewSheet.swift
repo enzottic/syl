@@ -1,8 +1,3 @@
-//
-//  WhatsNewSheet.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 import SageKit
 
@@ -32,7 +27,6 @@ struct WhatsNewSheet: View {
                             )
                         }
                     }
-                    
                 }
                 .padding(.horizontal, 32)
                 .padding(.top, 48)

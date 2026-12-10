@@ -1,10 +1,3 @@
-//
-//  ExpenseBackupSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/16/26.
-//
-
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
@@ -46,7 +39,6 @@ struct ExpenseBackupSettingsSection: View {
     var body: some View {
         List {
             Section {
-
                 Button {
                     exportExpenses(csv: false)
                 } label: {
@@ -136,7 +128,6 @@ struct ExpenseBackupSettingsSection: View {
         }
     }
 
-    @ViewBuilder
     private var operationProgress: some View {
         VStack(spacing: 6) {
             if isImporting {

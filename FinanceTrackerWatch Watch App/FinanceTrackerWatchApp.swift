@@ -1,10 +1,3 @@
-//
-//  FinanceTrackerWatchApp.swift
-//  FinanceTrackerWatch Watch App
-//
-//  Created by Enzo on 9/10/26.
-//
-
 import CoreText
 import SwiftUI
 

@@ -1,8 +1,3 @@
-//
-//  EmojiKeyboardField.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
 /// A `UITextField` that opens the system emoji keyboard instead of the standard one.

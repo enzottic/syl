@@ -1,10 +1,3 @@
-//
-//  RecentExpensesWidget.swift
-//  FinanceTrackerWidgetExtension
-//
-//  Created by Enzo on 5/20/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit
@@ -48,33 +41,9 @@ struct RecentExpensesWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: RecentExpensesProvider()) { entry in
-            Group {
-                if entry.isUnavailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .accessibilityHidden(true)
-                        Text("Spending unavailable")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to reload your data.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if entry.currencyCode == nil {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Confirm currency")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to confirm your currency.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    RecentExpensesEntryView(entry: entry)
-                        .privacySensitive()
-                }
+            WidgetEntryContainer(entry: entry) {
+                RecentExpensesEntryView(entry: entry)
             }
-            .fontDesign(.rounded)
-            .environment(\.categoryColors, CategoryColors.load())
-            .containerBackground(.sageBackground, for: .widget)
         }
         .configurationDisplayName("Recent Expenses")
         .description(Text("View your most recent expenses"))

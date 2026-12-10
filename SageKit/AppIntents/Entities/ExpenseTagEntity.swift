@@ -1,8 +1,3 @@
-//
-//  ExpenseTagEntity.swift
-//  FinanceTracker
-//
-
 import Foundation
 import AppIntents
 import CoreSpotlight

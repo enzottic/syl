@@ -1,8 +1,3 @@
-//
-//  ExpenseCardView.swift
-//  SageKit
-//
-
 import SwiftUI
 
 struct ExpenseCardView: View {

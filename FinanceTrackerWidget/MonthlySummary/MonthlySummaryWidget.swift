@@ -1,10 +1,3 @@
-//
-//  MonthlySummaryWidget.swift
-//  FinanceTrackerWidgetExtension
-//
-//  Created by Enzo on 5/20/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit
@@ -18,12 +11,10 @@ struct MonthlySummaryEntryView: View {
     var isOverBudget: Bool { BudgetStatus(spent: entry.totalSpent, budget: Double(entry.totalIncome)).isOverBudget }
 
     var body: some View {
-        Group {
-            switch family {
-            case .systemSmall: smallBody
-            case .systemMedium: mediumBody
-            default: largeBody
-            }
+        switch family {
+        case .systemSmall: smallBody
+        case .systemMedium: mediumBody
+        default: largeBody
         }
     }
 
@@ -31,22 +22,7 @@ struct MonthlySummaryEntryView: View {
 
     var smallBody: some View {
         VStack(alignment: .leading, spacing: 5) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(entry.date.formatted(.dateTime.month(.wide).year()))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline) {
-                    Text(entry.currencyString(entry.totalSpent))
-                        .font(.title3)
-                        .fontWeight(.black)
-                        .foregroundStyle(isOverBudget ? .red : .primary)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
-                    Text("spent")
-                        .font(.caption)
-                        .fixedSize()
-                }
-            }
+            spendingHeader(monthFont: .caption2, amountFont: .title3, spentFont: .caption, verticalSpacing: 1, horizontalSpacing: nil)
 
             VStack(spacing: 6) {
                 compactCategoryRow(.needs, spent: entry.needsSpent, budget: entry.needsBudget)
@@ -62,7 +38,7 @@ struct MonthlySummaryEntryView: View {
         let utilization = budget > 0 ? spent / budget : 0
         let status = BudgetStatus(spent: spent, budget: budget, goal: category.budgetGoal)
         let isOverBudget = status.isOverBudget
-        
+
         return VStack(spacing: 3) {
             HStack {
                 Text(name)
@@ -99,21 +75,7 @@ struct MonthlySummaryEntryView: View {
     var mediumBody: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.date.formatted(.dateTime.month(.wide).year()))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(entry.currencyString(entry.totalSpent))
-                            .font(.title2)
-                            .fontWeight(.black)
-                            .foregroundStyle(isOverBudget ? .red : .primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text("spent")
-                            .fixedSize()
-                    }
-                }
+                spendingHeader(monthFont: .caption, amountFont: .title2)
                 Spacer()
             }
 
@@ -127,22 +89,8 @@ struct MonthlySummaryEntryView: View {
 
     var largeBody: some View {
         VStack(alignment: .leading) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.date.formatted(.dateTime.month(.wide).year()))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(entry.currencyString(entry.totalSpent))
-                        .font(.title)
-                        .fontWeight(.black)
-                        .foregroundStyle(isOverBudget ? .red : .primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text("spent")
-                        .fixedSize()
-                }
-            }
-            
+            spendingHeader(monthFont: .subheadline, amountFont: .title)
+
             Spacer()
 
             VStack(spacing: 10) {
@@ -150,9 +98,9 @@ struct MonthlySummaryEntryView: View {
                 fullCategoryRow(.wants, spent: entry.wantsSpent, budget: entry.wantsBudget)
                 fullCategoryRow(.savings, spent: entry.savingsSpent, budget: entry.savingsBudget)
             }
-            
+
             Spacer()
-            
+
             VStack(alignment: .leading, spacing: 6) {
                 Text("Recent Expenses")
                     .font(.subheadline)
@@ -160,6 +108,31 @@ struct MonthlySummaryEntryView: View {
                 ForEach(entry.recentExpenses.prefix(3)) { expense in
                     RecentExpenseRow(expense: expense, entry: entry)
                 }
+            }
+        }
+    }
+
+    private func spendingHeader(
+        monthFont: Font,
+        amountFont: Font,
+        spentFont: Font? = nil,
+        verticalSpacing: CGFloat = 2,
+        horizontalSpacing: CGFloat? = 4
+    ) -> some View {
+        VStack(alignment: .leading, spacing: verticalSpacing) {
+            Text(entry.date.formatted(.dateTime.month(.wide).year()))
+                .font(monthFont)
+                .foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: horizontalSpacing) {
+                Text(entry.currencyString(entry.totalSpent))
+                    .font(amountFont)
+                    .fontWeight(.black)
+                    .foregroundStyle(isOverBudget ? .red : .primary)
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                Text("spent")
+                    .font(spentFont)
+                    .fixedSize()
             }
         }
     }
@@ -206,33 +179,9 @@ struct MonthlySummaryWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: MonthlySummaryProvider()) { entry in
-            Group {
-                if entry.isUnavailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .accessibilityHidden(true)
-                        Text("Spending unavailable")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to reload your data.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if entry.currencyCode == nil {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Confirm currency")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to confirm your currency.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    MonthlySummaryEntryView(entry: entry)
-                        .privacySensitive()
-                }
+            WidgetEntryContainer(entry: entry) {
+                MonthlySummaryEntryView(entry: entry)
             }
-            .fontDesign(.rounded)
-            .environment(\.categoryColors, CategoryColors.load())
-            .containerBackground(.sageBackground, for: .widget)
         }
         .configurationDisplayName("Monthly Category Overview")
         .description(Text("View spending across all budget categories"))

@@ -1,13 +1,7 @@
-//
-//  Routes.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
 import SageKit
 
-enum SageTab: Equatable, Hashable {
+enum SageTab: Hashable {
     case home
     case expenses
     case stats
@@ -51,10 +45,29 @@ enum SageDeepLink {
     }
 }
 
-struct SageToast {
+struct SageToast: Equatable {
     enum Kind: Equatable { case progress, success, error }
+    let id = UUID()
     let message: String
     let kind: Kind
+
+    var accessibilityPrefix: String {
+        switch kind {
+        case .progress: "In progress"
+        case .success: "Success"
+        case .error: "Error"
+        }
+    }
+}
+
+extension Binding where Value == Bool {
+    /// Presents an alert or sheet while an optional value is non-nil and clears it on dismiss.
+    init<Wrapped>(isPresent value: Binding<Wrapped?>) {
+        self.init(
+            get: { value.wrappedValue != nil },
+            set: { if !$0 { value.wrappedValue = nil } }
+        )
+    }
 }
 
 extension View {

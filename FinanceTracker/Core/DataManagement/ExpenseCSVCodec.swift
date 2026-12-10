@@ -1,8 +1,3 @@
-//
-//  ExpenseCSVCodec.swift
-//  FinanceTracker
-//
-
 import Foundation
 import SageKit
 
@@ -307,26 +302,8 @@ nonisolated enum ExpenseCSVCodec {
                 continue
             }
 
-            if closedQuote {
-                if scalar == "," {
-                    fields.append(field)
-                    field.removeAll(keepingCapacity: true)
-                    closedQuote = false
-                    recordStarted = true
-                    index += 1
-                } else if isNewline(scalar) {
-                    let length = newlineLength(at: index)
-                    appendRecord()
-                    physicalRow += 1
-                    recordRow = physicalRow
-                    index += length
-                } else {
-                    throw ExpenseCSVError.malformedCSV(
-                        row: recordRow,
-                        reason: "unexpected character after a closing quote."
-                    )
-                }
-                continue
+            if closedQuote, scalar != ",", !isNewline(scalar) {
+                throw ExpenseCSVError.malformedCSV(row: recordRow, reason: "unexpected character after a closing quote.")
             }
 
             if scalar == "\"" {
@@ -342,6 +319,7 @@ nonisolated enum ExpenseCSVCodec {
             } else if scalar == "," {
                 fields.append(field)
                 field.removeAll(keepingCapacity: true)
+                closedQuote = false
                 recordStarted = true
                 index += 1
             } else if isNewline(scalar) {

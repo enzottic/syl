@@ -1,10 +1,3 @@
-//
-//  SageApp.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/21/25.
-//
-
 import SwiftUI
 import SwiftData
 import AppIntents
@@ -124,7 +117,7 @@ struct SageApp: App {
             recurringReminders?.start(configuration: appConfiguration)
             // Local notifications deliver while suspended; this only replenishes the horizon.
             while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(3_600)) } catch { return }
+                guard (try? await Task.sleep(for: .seconds(3_600))) != nil else { return }
                 recurringReminders?.refresh()
             }
         }
@@ -136,8 +129,7 @@ struct SageApp: App {
         .onChange(of: appConfiguration.hideBillReminderDetails) { recurringReminders?.refresh() }
         .onChange(of: appConfiguration.ledgerCurrencyCode) { recurringReminders?.refresh() }
         .onChange(of: appConfiguration.hasCompletedSetupOnAnotherDevice, initial: true) { _, completed in
-            if !hasOpenedAppOnce,
-               completed {
+            if !hasOpenedAppOnce, completed {
                 WhatsNewStore.markCurrentVersionSeen()
                 hasOpenedAppOnce = true
             }
@@ -179,15 +171,7 @@ private struct DataStoreRecoveryView: View {
     }
 
     private var supportURL: URL? {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-        var components = URLComponents()
-        components.scheme = "mailto"
-        components.path = "contact@getsyl.app"
-        components.queryItems = [
-            URLQueryItem(name: "subject", value: "Syl can't open its data"),
-            URLQueryItem(name: "body", value: "\n\n\n--- Please do not remove the info below ---\nSyl \(version) · iOS \(UIDevice.current.systemVersion) · \(errorCode)")
-        ]
-        return components.url
+        SupportEmail.url(subject: "Syl can't open its data", includeBuild: false, detail: errorCode)
     }
 
     var body: some View {

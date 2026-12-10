@@ -1,8 +1,8 @@
 import Foundation
 import UIKit
 
-/// Stable preference identifiers, independent of a widget's rendering style.
-enum DashboardWidgetID: String, CaseIterable, Identifiable {
+/// Dashboard widgets and their stable preference identifiers.
+enum DashboardWidget: String, CaseIterable, Identifiable {
     case monthlyOverview, categories, expenseCalendar
     case mostSpentTags, upcomingRecurring, recentExpenses
 

@@ -16,4 +16,14 @@ public enum SagePreferences {
         return UserDefaults(suiteName: suiteName) ?? .standard
     }()
 
+    /// Shared preference keys read across the app, widgets, and intents.
+    public enum Keys {
+        public static let totalMonthlyIncome = "totalMonthlyIncome"
+        public static let needsPercent = "needsPercent"
+        public static let wantsPercent = "wantsPercent"
+        public static let savingsPercent = "savingsPercent"
+        public static let needsColor = "categoryColorNeeds"
+        public static let wantsColor = "categoryColorWants"
+        public static let savingsColor = "categoryColorSavings"
+    }
 }

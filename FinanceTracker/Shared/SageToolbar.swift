@@ -1,10 +1,3 @@
-//
-//  SageToolbar.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/13/26.
-//
-
 import SwiftUI
 
 struct SageToolbar: ToolbarContent {

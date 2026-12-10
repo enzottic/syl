@@ -1,8 +1,3 @@
-//
-//  SmartTaggingMode.swift
-//  SageKit
-//
-
 import Foundation
 
 public enum SmartTaggingMode: String, CaseIterable, Sendable {

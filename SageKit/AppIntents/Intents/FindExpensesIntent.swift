@@ -1,11 +1,5 @@
-//
-//  FindExpensesIntent.swift
-//  FinanceTracker
-//
-
 import Foundation
 import AppIntents
-import SwiftData
 import SwiftUI
 
 public enum ExpenseTimePeriod: String, AppEnum {

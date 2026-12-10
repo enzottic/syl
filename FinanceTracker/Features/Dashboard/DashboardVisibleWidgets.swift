@@ -7,10 +7,10 @@ struct DashboardVisibleWidgets<Content: View>: View {
     @Query private var monthlyExpenses: [Expense]
     @Query private var recurringRules: [RecurringExpenseRule]
     let selectedMonth: Date
-    let order: [DashboardWidgetID]
-    let content: ([DashboardWidgetID]) -> Content
+    let order: [DashboardWidget]
+    let content: ([DashboardWidget]) -> Content
 
-    init(selectedMonth: Date, order: [DashboardWidgetID], @ViewBuilder content: @escaping ([DashboardWidgetID]) -> Content) {
+    init(selectedMonth: Date, order: [DashboardWidget], @ViewBuilder content: @escaping ([DashboardWidget]) -> Content) {
         _monthlyExpenses = expenseQuery(for: selectedMonth)
         self.selectedMonth = selectedMonth
         self.order = order

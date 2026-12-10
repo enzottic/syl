@@ -1,22 +1,12 @@
-//
-//  ExpenseRowItem.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/4/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
 
 struct ExpenseRowItem: View {
-    typealias Style = ExpenseRowView.Style
-
     @Environment(\.relativeDateReference) private var referenceDate
     @Environment(\.categoryColors) private var categoryColors
     @Environment(AppConfiguration.self) private var config
     let expense: Expense
-    var style: Style = .regular
 
     private var tags: [ExpenseTag] { expense.tags ?? [] }
 
@@ -55,8 +45,7 @@ struct ExpenseRowItem: View {
             glyph: tags.first?.glyph,
             tagColor: config.expenseColorSource == .tag ? tags.first?.color : nil,
             extraTagCount: max(tags.count - 1, 0),
-            isRecurring: expense.recurringExpenseId != nil,
-            style: style
+            isRecurring: expense.recurringExpenseId != nil
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityDescription)

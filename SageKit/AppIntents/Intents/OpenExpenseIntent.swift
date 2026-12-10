@@ -1,8 +1,3 @@
-//
-//  OpenExpenseIntent.swift
-//  SageKit
-//
-
 import Foundation
 import AppIntents
 import Observation

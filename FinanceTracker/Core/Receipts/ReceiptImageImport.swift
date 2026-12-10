@@ -1,8 +1,3 @@
-//
-//  ReceiptImageImport.swift
-//  FinanceTracker
-//
-
 import Foundation
 import ImageIO
 

@@ -1,10 +1,4 @@
-//
-//  NotificationDelegate.swift
-//  FinanceTracker
-//
-
 import UserNotifications
-import SageKit
 
 /// Without a delegate, iOS silently drops notifications that fire while the app is foreground.
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {

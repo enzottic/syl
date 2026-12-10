@@ -1,6 +1,4 @@
-import SwiftData
 import Foundation
-import SwiftUI
 
 public extension Expense {
     static var example: Expense = Expense(name: "Car Insurance", amount: 123.43, category: .needs, date: .now, tag: .billsAndUtils, note: "Progressive Insurance", recurringExpenseId: nil, account: nil)

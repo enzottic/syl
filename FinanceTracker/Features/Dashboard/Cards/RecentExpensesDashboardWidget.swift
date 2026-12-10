@@ -1,31 +1,21 @@
-//
-//  RecentExpensesDashboardWidget.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
 import SwiftData
 import SageKit
 
 struct RecentExpensesDashboardWidget: View {
-    @Environment(AppConfiguration.self) var config
     @Environment(AppRouter.self) var appRouter
     
     @Query var recentExpenses: [Expense]
     let selectedMonth: Date
-    let rowStyle: ExpenseRowItem.Style
     let embedsList: Bool
     @State private var rowHeights: [PersistentIdentifier: CGFloat] = [:]
 
     init(
         selectedMonth: Date = .now,
-        rowStyle: ExpenseRowItem.Style = .condensed,
         embedsList: Bool = false
     ) {
         _recentExpenses = expenseQuery(for: selectedMonth, limit: 5)
         self.selectedMonth = selectedMonth
-        self.rowStyle = rowStyle
         self.embedsList = embedsList
     }
 
@@ -34,7 +24,7 @@ struct RecentExpensesDashboardWidget: View {
             Section {
                 if embedsList {
                     List {
-                        ExpenseList(expenses: recentExpenses, rowStyle: rowStyle) { id, height in
+                        ExpenseList(expenses: recentExpenses) { id, height in
                             rowHeights[id] = height
                         }
                         .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
@@ -49,7 +39,7 @@ struct RecentExpensesDashboardWidget: View {
                     .scrollDisabled(true)
                     .frame(height: listHeight)
                 } else {
-                    ExpenseList(expenses: recentExpenses, rowStyle: rowStyle)
+                    ExpenseList(expenses: recentExpenses)
                 }
             } header: {
                 HStack(alignment: .firstTextBaseline) {
@@ -71,8 +61,7 @@ struct RecentExpensesDashboardWidget: View {
     // its row content so the card also fits larger text and shrinks on deletion.
     private var listHeight: CGFloat {
         recentExpenses.reduce(0) { height, expense in
-            let contentHeight = rowHeights[expense.persistentModelID]
-                ?? (rowStyle == .regular ? 48 : 32)
+            let contentHeight = rowHeights[expense.persistentModelID] ?? 48
             return height + max(44, contentHeight + 12)
         }
     }

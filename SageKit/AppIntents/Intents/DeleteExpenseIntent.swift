@@ -1,11 +1,5 @@
-//
-//  DeleteExpenseIntent.swift
-//  SageKit
-//
-
 import Foundation
 import AppIntents
-import SwiftData
 import WidgetKit
 
 public struct DeleteExpenseIntent: AppIntent {

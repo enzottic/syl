@@ -29,13 +29,3 @@ struct ExpenseEntrySheetLayout<Header: View, Content: View, Footer: View, Overla
         .presentationSizing(ExpenseEntryPresentationSizing())
     }
 }
-
-extension ExpenseEntrySheetLayout where Overlay == EmptyView {
-    init(animation: Animation?, step: Int,
-         @ViewBuilder header: () -> Header,
-         @ViewBuilder content: () -> Content,
-         @ViewBuilder footer: () -> Footer) {
-        self.init(animation: animation, step: step,
-                  header: header, content: content, footer: footer, overlay: { EmptyView() })
-    }
-}

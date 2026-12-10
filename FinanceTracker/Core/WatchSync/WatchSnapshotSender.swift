@@ -1,10 +1,3 @@
-//
-//  WatchSnapshotSender.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/10/26.
-//
-
 import Foundation
 import OSLog
 import SageKit
@@ -42,8 +35,7 @@ class WatchSnapshotSender: NSObject, WCSessionDelegate {
         }
     }
     
-    func sessionDidBecomeInactive(_ session: WCSession) {
-    }
+    func sessionDidBecomeInactive(_ session: WCSession) {}
     
     func sessionDidDeactivate(_ session: WCSession) {
         session.activate()

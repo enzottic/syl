@@ -4,9 +4,7 @@ import Foundation
 public enum MonetaryAmount {
     public static let maximumMagnitude: Double = 1_000_000_000
 
-    public static func validationMessage(currencyCode: String, requiresPositive: Bool = false) -> String {
-        return "Please enter a valid amount"
-    }
+    public static let validationMessage = "Please enter a valid amount"
 
     /// Expenses may be negative (refunds); budgets and recurrences require positive amounts.
     /// Trailing decimal zeroes are harmless, but nonzero sub-minor-unit digits are rejected.

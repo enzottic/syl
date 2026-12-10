@@ -1,7 +1,3 @@
-//
-//  EditRecurringRuleSheet.swift
-//  FinanceTracker
-//
 import SwiftUI
 import SwiftData
 import WidgetKit
@@ -135,10 +131,6 @@ struct EditRecurringRuleSheet: View {
         .interactiveDismissDisabled(hasChanges)
     }
 
-    private var changesAnchor: Bool {
-        startDate != rule.startDate || frequency != rule.frequency
-    }
-
     private var hasChanges: Bool {
         name != rule.name || amount != rule.amount || note != rule.note || category != rule.category
             || tags.map(\.persistentModelID) != (rule.tags ?? []).map(\.persistentModelID)
@@ -159,7 +151,7 @@ struct EditRecurringRuleSheet: View {
         let currencyCode = config.ledgerCurrencyCode
         guard let expenseAmount = amount,
               expenseAmount == rule.amount || MonetaryAmount.isValid(expenseAmount, currencyCode: currencyCode, requiresPositive: true) else {
-            errorMessage = MonetaryAmount.validationMessage(currencyCode: currencyCode, requiresPositive: true)
+            errorMessage = MonetaryAmount.validationMessage
             showError = true
             return
         }
@@ -170,7 +162,7 @@ struct EditRecurringRuleSheet: View {
             return
         }
 
-        let changesSchedule = changesAnchor
+        let changesSchedule = startDate != rule.startDate || frequency != rule.frequency
         if changesSchedule && !scheduleConfirmed {
             showScheduleConfirmation = true
             return
@@ -179,11 +171,7 @@ struct EditRecurringRuleSheet: View {
         // Fetch before mutating the rule; confirmation alone must not persist any changes.
         let existingExpenses: [Expense]
         do {
-            if changesSchedule {
-                existingExpenses = try modelContext.fetch(FetchDescriptor<Expense>())
-            } else {
-                existingExpenses = []
-            }
+            existingExpenses = try changesSchedule ? modelContext.fetch(FetchDescriptor<Expense>()) : []
         } catch {
             errorMessage = "Could not check existing occurrences: \(error.localizedDescription)"
             showError = true

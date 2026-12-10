@@ -1,8 +1,3 @@
-//
-//  ExpenseSpotlightIndexer.swift
-//  SageKit
-//
-
 import AppIntents
 import CoreSpotlight
 import Foundation

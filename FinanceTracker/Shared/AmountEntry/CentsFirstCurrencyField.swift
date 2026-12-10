@@ -163,7 +163,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
             if rejectedNonDigitInput || hasInvalidAmount {
                 Text(rejectedNonDigitInput
                      ? "Use digits only. To enter a refund, choose Refund above."
-                     : "To change this amount, clear and re-enter it. " + MonetaryAmount.validationMessage(currencyCode: currencyCode))
+                     : "To change this amount, clear and re-enter it. " + MonetaryAmount.validationMessage)
                     .font(.caption)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)

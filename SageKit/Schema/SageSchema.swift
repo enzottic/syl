@@ -1,9 +1,3 @@
-//
-//  SageSchema.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/7/26.
-//
 import SwiftData
 import Foundation
 import SwiftUI

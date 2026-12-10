@@ -1,24 +1,20 @@
-//
-//  MonthlyOverviewWidget.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
 import SwiftData
 import SageKit
 
 struct MonthlyOverviewWidget: View {
     @Environment(AppConfiguration.self) private var config
-    @Environment(\.categoryColors) private var categoryColors
 
     private let calendar = Calendar.current
     private let selectedMonth: Date
 
-    @Query var monthlyExpenses: [Expense]
     @Query var comparisonExpenses: [Expense]
 
-    private var totalSpent: Double { monthlyExpenses.total }
+    private var totalSpent: Double {
+        comparisonExpenses
+            .filter { calendar.isDate($0.date, equalTo: selectedMonth, toGranularity: .month) }
+            .total
+    }
 
     private var totalBudget: Double { Double(config.totalMonthlyIncome) }
 
@@ -38,7 +34,6 @@ struct MonthlyOverviewWidget: View {
         let startOfLastMonth = calendar.dateInterval(of: .month, for: lastMonth)?.start ?? lastMonth
         let endOfSelectedMonth = calendar.dateInterval(of: .month, for: selectedMonth)?.end ?? selectedMonth
 
-        _monthlyExpenses = expenseQuery(for: selectedMonth)
         _comparisonExpenses = expenseQuery(start: startOfLastMonth, end: endOfSelectedMonth)
     }
     
