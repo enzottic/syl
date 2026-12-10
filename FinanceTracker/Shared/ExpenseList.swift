@@ -1,10 +1,3 @@
-//
-//  ExpenseList.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/4/25.
-//
-
 import SwiftUI
 import SwiftData
 import WidgetKit
@@ -17,7 +10,6 @@ struct ExpenseList: View {
     @Query private var recurringRules: [RecurringExpenseRule]
 
     let expenses: [Expense]
-    var rowStyle: ExpenseRowItem.Style = .regular
     var onRowHeightChange: ((PersistentIdentifier, CGFloat) -> Void)? = nil
 
     @State private var expenseToDelete: Expense? = nil
@@ -40,7 +32,7 @@ struct ExpenseList: View {
         Group {
             ForEach(visibleExpenses) { expense in
                 NavigationLink(value: AppRoute.expenseDetail(expense)) {
-                    ExpenseRowItem(expense: expense, style: rowStyle)
+                    ExpenseRowItem(expense: expense)
                         .onGeometryChange(for: CGFloat.self) { geometry in
                             geometry.size.height
                         } action: { height in
@@ -87,10 +79,7 @@ struct ExpenseList: View {
                 Text("This expense is recurring. Delete its recurring rule to stop future expenses. Previous expenses will not be deleted.")
             }
         })
-        .alert("Could not delete expense", isPresented: Binding(
-            get: { deleteErrorMessage != nil },
-            set: { if !$0 { deleteErrorMessage = nil } }
-        )) {
+        .alert("Could not delete expense", isPresented: Binding(isPresent: $deleteErrorMessage)) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(deleteErrorMessage ?? "Please try again.")

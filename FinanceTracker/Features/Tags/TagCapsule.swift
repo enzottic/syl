@@ -1,10 +1,3 @@
-//
-//  TagCapsule.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/12/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -12,58 +5,13 @@ import SageKit
 struct TagCapsule: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    let tag: ExpenseTag?
-    let size: TagCapsuleSize
+    let tag: ExpenseTag
     var aiSuggested: Bool = false
     /// Drives the selected/unselected treatment in pickers. Display-only uses leave this at
     /// `true` so the capsule reads at full strength.
     var isSelected: Bool = true
 
-    enum TagCapsuleSize {
-        case xsmall
-        case small
-        case medium
-    }
-
-    init(tag: ExpenseTag?, _ size: TagCapsuleSize = .small, aiSuggested: Bool = false, isSelected: Bool = true) {
-        self.tag = tag
-        self.size = size
-        self.aiSuggested = aiSuggested
-        self.isSelected = isSelected
-    }
-
-    var verticalPadding: CGFloat {
-        switch size {
-        case .xsmall: 2
-        case .small: 4
-        case .medium: 6
-        }
-    }
-    
-    var horizontalPadding: CGFloat {
-        switch size {
-        case .xsmall: 6
-        case .small: 8
-        case .medium: 12
-        }
-    }
-    
-    var font: Font {
-        switch size {
-        case .xsmall: .caption
-        case .small: .footnote
-        case .medium: .subheadline
-        }
-    }
-
-    /// Border thickness scales with capsule size.
-    var borderWidth: CGFloat {
-        switch size {
-        case .xsmall: 1.5
-        case .small: 2
-        case .medium: 2.5
-        }
-    }
+    private static let borderWidth: CGFloat = 2.5
 
     @State private var gradientRotation: Double = 0
     /// Drives the AI glow's fade in → hold → fade out. The capsule's own border stays put
@@ -74,19 +22,19 @@ struct TagCapsule: View {
     private static let rainbow: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .red]
 
     var body: some View {
-        if let tag, !tag.isDeleted {
+        if !tag.isDeleted {
             Text(glyph: tag.glyph, name: tag.name)
                 .foregroundStyle(.primary)
-                .font(font)
-                .padding(.horizontal, horizontalPadding)
-                .padding(.vertical, verticalPadding)
+                .font(.subheadline)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
                 .background(Capsule().fill(isSelected ? AnyShapeStyle(tag.color.quaternary) : AnyShapeStyle(.cardBackground)))
                 .accessibilityLabel("Tag: \(tag.name)")
                 .overlay {
                     if isSelected {
-                        Capsule().strokeBorder(tag.color, lineWidth: borderWidth)
+                        Capsule().strokeBorder(tag.color, lineWidth: Self.borderWidth)
                     } else {
-                        Capsule().strokeBorder(Color.secondary.opacity(0.3), lineWidth: borderWidth)
+                        Capsule().strokeBorder(Color.secondary.opacity(0.3), lineWidth: Self.borderWidth)
                     }
                 }
                 .overlay { rainbowGlow }
@@ -121,9 +69,9 @@ struct TagCapsule: View {
             angle: .degrees(gradientRotation)
         )
         return ZStack {
-            Capsule().stroke(gradient, lineWidth: borderWidth * 2.5).blur(radius: 7)
-            Capsule().stroke(gradient, lineWidth: borderWidth * 1.4).blur(radius: 2.5)
-            Capsule().strokeBorder(gradient, lineWidth: borderWidth * 0.8)
+            Capsule().stroke(gradient, lineWidth: Self.borderWidth * 2.5).blur(radius: 7)
+            Capsule().stroke(gradient, lineWidth: Self.borderWidth * 1.4).blur(radius: 2.5)
+            Capsule().strokeBorder(gradient, lineWidth: Self.borderWidth * 0.8)
         }
         .opacity(glowOpacity * Self.glowPeakOpacity)
         .allowsHitTesting(false)
@@ -139,12 +87,10 @@ struct TagCapsule: View {
             }
             withAnimation(.easeOut(duration: 0.45)) { glowOpacity = 1 }
 
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
+            guard (try? await Task.sleep(for: .seconds(2))) != nil else { return }
             withAnimation(.easeInOut(duration: 0.9)) { glowOpacity = 0 }
 
-            try? await Task.sleep(for: .seconds(0.9))
-            guard !Task.isCancelled else { return }
+            guard (try? await Task.sleep(for: .seconds(0.9))) != nil else { return }
             // Replace the repeating spin so it isn't left running behind an invisible glow.
             withAnimation(.linear(duration: 0)) { gradientRotation = 0 }
         }
@@ -153,10 +99,8 @@ struct TagCapsule: View {
 
 #Preview {
     VStack(spacing: 12) {
-        TagCapsule(tag: ExpenseTag.dining, .xsmall)
-        TagCapsule(tag: ExpenseTag.dining, .small)
-        TagCapsule(tag: ExpenseTag.dining, .medium)
-        TagCapsule(tag: ExpenseTag.dining, .medium, aiSuggested: true)
-        TagCapsule(tag: ExpenseTag.dining, .medium, isSelected: false)
+        TagCapsule(tag: ExpenseTag.dining)
+        TagCapsule(tag: ExpenseTag.dining, aiSuggested: true)
+        TagCapsule(tag: ExpenseTag.dining, isSelected: false)
     }
 }

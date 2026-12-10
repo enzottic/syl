@@ -1,10 +1,3 @@
-//
-//  TagsSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/19/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -134,10 +127,7 @@ struct TagsSettingsSection: View {
                 .presentationBackground(.background)
                 .presentationDetents([.large])
         }
-        .alert("Remove Tag from Expenses?", isPresented: Binding(
-            get: { tagPendingDelete != nil },
-            set: { if !$0 { tagPendingDelete = nil } }
-        )) {
+        .alert("Remove Tag from Expenses?", isPresented: Binding(isPresent: $tagPendingDelete)) {
             Button("Delete Tag", role: .destructive) {
                 if let tag = tagPendingDelete {
                     tagPendingDelete = nil
@@ -169,10 +159,7 @@ struct TagsSettingsSection: View {
         } message: {
             Text(visibilityErrorMessage ?? "Please try again.")
         }
-        .alert("Could not delete tag", isPresented: Binding(
-            get: { deleteErrorMessage != nil },
-            set: { if !$0 { deleteErrorMessage = nil } }
-        )) {
+        .alert("Could not delete tag", isPresented: Binding(isPresent: $deleteErrorMessage)) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(deleteErrorMessage ?? "Please try again.")

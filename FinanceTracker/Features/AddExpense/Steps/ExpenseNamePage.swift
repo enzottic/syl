@@ -56,11 +56,7 @@ struct ExpenseNamePage<HeaderAction: View>: View {
         .task(id: name.isEmpty) {
             guard name.isEmpty else { return }
             while !Task.isCancelled {
-                do {
-                    try await Task.sleep(for: .seconds(3))
-                } catch {
-                    return
-                }
+                guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
                 guard !Task.isCancelled else { return }
                 withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.3)) {
                     placeholderIndex = (placeholderIndex + 1) % placeholders.count

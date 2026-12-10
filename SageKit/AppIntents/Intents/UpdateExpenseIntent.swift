@@ -1,11 +1,5 @@
-//
-//  UpdateExpenseIntent.swift
-//  SageKit
-//
-
 import Foundation
 import AppIntents
-import SwiftData
 import SwiftUI
 import WidgetKit
 
@@ -69,7 +63,7 @@ public struct UpdateExpenseIntent: AppIntent {
         var newAmount: Double?
         if let amount {
             guard let value = IntentAmount.ledgerValue(of: amount, currencyCode: currencyCode) else {
-                throw $amount.needsValueError("\(MonetaryAmount.validationMessage(currencyCode: currencyCode))")
+                throw $amount.needsValueError("\(MonetaryAmount.validationMessage)")
             }
             newAmount = value
         }

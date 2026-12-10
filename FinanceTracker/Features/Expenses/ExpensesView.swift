@@ -1,29 +1,21 @@
-//
-//  ExpensesView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/21/25.
-//
-
 import SwiftUI
-import SwiftData
 import SageKit
 
 struct ExpensesView: View {
     @Environment(AppRouter.self) private var appRouter
 
     @State private var selectedMonth: Date
-    @State private var slideDirection: Edge = .leading
     @State private var searchText: String = ""
     @State private var showsMonthPicker = false
 
-    let calendar = Calendar.current
-    let formatter: DateFormatter
+    private let calendar = Calendar.current
+
+    private var formattedMonth: String {
+        selectedMonth.formatted(.dateTime.month(.wide).year())
+    }
 
     init(month: Date = Date()) {
         _selectedMonth = State(initialValue: month)
-        formatter = DateFormatter()
-        formatter.dateFormat = "MMMM yyyy"
     }
 
     var body: some View {
@@ -32,7 +24,7 @@ struct ExpensesView: View {
             MonthExpensesList(month: selectedMonth, searchText: searchText)
                 .frame(maxWidth: .infinity)
                 .background(.sageBackground)
-                .navigationTitle(formatter.string(from: selectedMonth))
+                .navigationTitle(formattedMonth)
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $searchText, prompt: "Search expenses")
                 .detailRouteDestinations()
@@ -43,11 +35,9 @@ struct ExpensesView: View {
                     }
                     SageToolbar(
                         onPrevious: {
-                            slideDirection = .leading
                             selectedMonth = calendar.date(byAdding: .month, value: -1, to: selectedMonth) ?? selectedMonth
                         },
                         onNext: {
-                            slideDirection = .trailing
                             selectedMonth = calendar.date(byAdding: .month, value: 1, to: selectedMonth) ?? selectedMonth
                         },
                         onAdd: { appRouter.presentSheet(.addExpense(nil)) }
@@ -71,7 +61,7 @@ struct ExpensesView: View {
             showsMonthPicker = true
         } label: {
             HStack(spacing: 8) {
-                Text(formatter.string(from: selectedMonth))
+                Text(formattedMonth)
                 Image(systemName: "chevron.down")
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
@@ -84,7 +74,6 @@ struct ExpensesView: View {
         .accessibilityIdentifier("expenses-month-picker")
     }
 }
-
 
 #Preview {
     ExpensesView()

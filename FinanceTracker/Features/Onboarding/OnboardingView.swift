@@ -1,10 +1,3 @@
-//
-//  OnboardingView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/21/25.
-//
-
 import SwiftUI
 import WidgetKit
 import SwiftData
@@ -42,8 +35,6 @@ struct OnboardingView: View {
     @State private var completionErrorMessage: String?
     @FocusState private var incomeFocused: Bool
     @AccessibilityFocusState private var headingFocused: Bool
-
-    private var currencyCode: String { selectedCurrencyCode }
 
     enum OnboardingStep: Int, CaseIterable, Hashable {
         case welcome, budget, allocation, sync, tags, reminders, complete
@@ -107,18 +98,16 @@ struct OnboardingView: View {
                         .clipped()
 
                         VStack(spacing: 0) {
-                            if currentStep != .welcome {
-                                ProgressView(value: Double(currentStep.rawValue), total: Double(OnboardingStep.allCases.count - 1))
-                                    .progressViewStyle(.linear)
-                                    .tint(.sage)
-                                    .accessibilityLabel("Setup progress")
-                                    .accessibilityValue(Text("Step \(currentStep.rawValue) of \(OnboardingStep.allCases.count - 1)"))
-                                    .accessibilityIdentifier("onboarding-progress")
-                                    .frame(maxWidth: 520)
-                                    .padding(.horizontal, 24)
-                                    .padding(.top, 16)
-                                    .padding(.bottom, 8)
-                            }
+                            ProgressView(value: Double(currentStep.rawValue), total: Double(OnboardingStep.allCases.count - 1))
+                                .progressViewStyle(.linear)
+                                .tint(.sage)
+                                .accessibilityLabel("Setup progress")
+                                .accessibilityValue(Text("Step \(currentStep.rawValue) of \(OnboardingStep.allCases.count - 1)"))
+                                .accessibilityIdentifier("onboarding-progress")
+                                .frame(maxWidth: 520)
+                                .padding(.horizontal, 24)
+                                .padding(.top, 16)
+                                .padding(.bottom, 8)
 
                             primaryAction
                             // Keep actions outside the scroll viewport so they cannot cover the income strip.
@@ -145,15 +134,11 @@ struct OnboardingView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .task(id: currentStep) { headingFocused = true }
-            .alert("Could not finish setup", isPresented: Binding(
-                get: { completionErrorMessage != nil },
-                set: { if !$0 { completionErrorMessage = nil } }
-            )) {
+            .alert("Could not finish setup", isPresented: Binding(isPresent: $completionErrorMessage)) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(completionErrorMessage ?? "Check available storage and try again.")
             }
-
         }
         .fontDesign(.rounded)
         .tint(.sageTint)
@@ -172,18 +157,17 @@ struct OnboardingView: View {
 
     private var primaryAction: some View {
         HStack(spacing: 12) {
-            if currentStep != .welcome {
-                Button {
-                    move(to: OnboardingStep(rawValue: currentStep.rawValue - 1) ?? .welcome)
-                } label: {
-                    Text("Back")
-                        .font(.headline)
-                        .frame(minWidth: 52, minHeight: 44)
-                }
-                .buttonStyle(.glass)
-                .buttonBorderShape(.roundedRectangle(radius: 22))
-                .accessibilityIdentifier("onboarding-back-button")
+            Button {
+                move(to: OnboardingStep(rawValue: currentStep.rawValue - 1) ?? .welcome)
+            } label: {
+                Text("Back")
+                    .font(.headline)
+                    .frame(minWidth: 52, minHeight: 44)
             }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.roundedRectangle(radius: 22))
+            .accessibilityIdentifier("onboarding-back-button")
+
             Button {
                 if currentStep == .complete {
                     completeOnboarding()
@@ -191,7 +175,7 @@ struct OnboardingView: View {
                     move(to: next)
                 }
             } label: {
-                Text(requestingNotificationPermission ? "Requesting permission..." : currentStep == .welcome ? "Get Started" : currentStep == .complete ? "Finish" : "Continue")
+                Text(requestingNotificationPermission ? "Requesting permission..." : currentStep == .complete ? "Finish" : "Continue")
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(.onSage)
@@ -213,8 +197,7 @@ struct OnboardingView: View {
     @ViewBuilder
     private var pageContent: some View {
         switch currentStep {
-        case .welcome: EmptyView() // The welcome screen has its own full-screen layout.
-        case .budget: budgetPage
+        case .welcome, .budget: EmptyView() // Handled outside the shared ScrollView.
         case .allocation: allocationPage
         case .sync: syncPage
         case .tags: tagsPage
@@ -230,7 +213,7 @@ struct OnboardingView: View {
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
             .accessibilityFocused($headingFocused)
-            .accessibilityIdentifier(currentStep == .welcome ? "onboarding-welcome-title" : "onboarding-step-title")
+            .accessibilityIdentifier("onboarding-step-title")
     }
 
     private var budgetPage: some View {
@@ -313,7 +296,7 @@ struct OnboardingView: View {
             LabeledContent {
                 Group {
                     if showsMonthlyEquivalent {
-                        Text(income, format: .currency(code: currencyCode).precision(.fractionLength(0)))
+                        Text(income, format: .currency(code: selectedCurrencyCode).precision(.fractionLength(0)))
                             .accessibilityIdentifier("onboarding-monthly-equivalent")
                     } else {
                         Text(" ").accessibilityHidden(true)
@@ -365,13 +348,13 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("onboarding-currency-\(code)")
             }
         } currentValueLabel: {
-            Text(currencyCode)
+            Text(selectedCurrencyCode)
         }
         .pickerStyle(.menu)
         .labelsHidden()
         .frame(minHeight: 44)
         .accessibilityIdentifier("onboarding-currency-picker")
-        .accessibilityValue(currencyCode)
+        .accessibilityValue(selectedCurrencyCode)
         .onChange(of: selectedCurrencyCode) { incomeFocused = false }
     }
 
@@ -381,9 +364,9 @@ struct OnboardingView: View {
 
             VStack(alignment: .leading, spacing: 24) {
                 BudgetAllocationBar(needsPercent: $needsPercent, wantsPercent: $wantsPercent)
-                BudgetSummaryRow(title: "Needs (\((needsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * needsPercent / 100, currencyCode: currencyCode, color: categoryColors.needs, icon: "house.fill")
-                BudgetSummaryRow(title: "Wants (\((wantsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * wantsPercent / 100, currencyCode: currencyCode, color: categoryColors.wants, icon: "cart.fill")
-                BudgetSummaryRow(title: "Savings (\((savingsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * savingsPercent / 100, currencyCode: currencyCode, color: categoryColors.savings, icon: "banknote.fill")
+                BudgetSummaryRow(title: "Needs (\((needsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * needsPercent / 100, currencyCode: selectedCurrencyCode, color: categoryColors.needs, icon: "house.fill")
+                BudgetSummaryRow(title: "Wants (\((wantsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * wantsPercent / 100, currencyCode: selectedCurrencyCode, color: categoryColors.wants, icon: "cart.fill")
+                BudgetSummaryRow(title: "Savings (\((savingsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * savingsPercent / 100, currencyCode: selectedCurrencyCode, color: categoryColors.savings, icon: "banknote.fill")
             }
         }
     }
@@ -446,43 +429,15 @@ struct OnboardingView: View {
             heading("enable reminders?")
 
             VStack(alignment: .leading, spacing: 24) {
-                Toggle(isOn: Binding(
-                    get: { recurringRemindersEnabled && notificationAuthorizationStatus != .denied },
-                    set: {
-                        recurringRemindersEnabled = $0
-                        if $0 { requestNotificationPermission() }
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Recurring expenses")
-                            .font(.headline)
-                        Text("Get a reminder before recurring expenses are due.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityIdentifier("onboarding-recurring-reminders-toggle")
+                reminderToggle("Recurring expenses", description: "Get a reminder before recurring expenses are due.",
+                               isOn: $recurringRemindersEnabled)
+                    .accessibilityIdentifier("onboarding-recurring-reminders-toggle")
 
                 Divider()
 
-                Toggle(isOn: Binding(
-                    get: { dailyReminderEnabled && notificationAuthorizationStatus != .denied },
-                    set: {
-                        dailyReminderEnabled = $0
-                        if $0 { requestNotificationPermission() }
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Daily reminder")
-                            .font(.headline)
-                        Text("Remember to add your expenses at the end of the day.")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityIdentifier("onboarding-daily-reminder-toggle")
+                reminderToggle("Daily reminder", description: "Remember to add your expenses at the end of the day.",
+                               isOn: $dailyReminderEnabled)
+                    .accessibilityIdentifier("onboarding-daily-reminder-toggle")
             }
             .disabled(requestingNotificationPermission || notificationAuthorizationStatus == .denied)
             .padding(24)
@@ -496,7 +451,26 @@ struct OnboardingView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
+        }
+    }
 
+    private func reminderToggle(_ title: LocalizedStringKey, description: LocalizedStringKey,
+                                isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: Binding(
+            get: { isOn.wrappedValue && notificationAuthorizationStatus != .denied },
+            set: {
+                isOn.wrappedValue = $0
+                if $0 { requestNotificationPermission() }
+            }
+        )) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -522,16 +496,16 @@ struct OnboardingView: View {
 
     private var budgetCard: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text(income, format: .currency(code: currencyCode).precision(.fractionLength(0)))
+            Text(income, format: .currency(code: selectedCurrencyCode).precision(.fractionLength(0)))
                 .font(.largeTitle.bold())
                 .monospacedDigit()
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("onboarding-plan-total")
             allocationBar
-            BudgetSummaryRow(title: "Needs", amount: income * needsPercent / 100, currencyCode: currencyCode, color: categoryColors.needs, icon: "house.fill")
-            BudgetSummaryRow(title: "Wants", amount: income * wantsPercent / 100, currencyCode: currencyCode, color: categoryColors.wants, icon: "cart.fill")
-            BudgetSummaryRow(title: "Savings", amount: income * savingsPercent / 100, currencyCode: currencyCode, color: categoryColors.savings, icon: "banknote.fill")
+            BudgetSummaryRow(title: "Needs", amount: income * needsPercent / 100, currencyCode: selectedCurrencyCode, color: categoryColors.needs, icon: "house.fill")
+            BudgetSummaryRow(title: "Wants", amount: income * wantsPercent / 100, currencyCode: selectedCurrencyCode, color: categoryColors.wants, icon: "cart.fill")
+            BudgetSummaryRow(title: "Savings", amount: income * savingsPercent / 100, currencyCode: selectedCurrencyCode, color: categoryColors.savings, icon: "banknote.fill")
         }
         .padding(24)
         .background(Color.cardBackground, in: .rect(cornerRadius: 24))
@@ -560,15 +534,9 @@ struct OnboardingView: View {
         notificationPermissionError = nil
         requestingNotificationPermission = true
         Task { @MainActor in
-            defer {
-                requestingNotificationPermission = false
-            }
-            let center = UNUserNotificationCenter.current()
+            defer { requestingNotificationPermission = false }
             do {
-                if await center.notificationSettings().authorizationStatus == .notDetermined {
-                    _ = try await center.requestAuthorization(options: [.alert, .sound])
-                }
-                notificationAuthorizationStatus = await center.notificationSettings().authorizationStatus
+                notificationAuthorizationStatus = try await UNUserNotificationCenter.requestReminderPermissionIfNeeded()
             } catch {
                 notificationPermissionError = "Syl could not request notification permission. You can finish setup and try again from Settings. \(error.localizedDescription)"
             }
@@ -591,7 +559,7 @@ struct OnboardingView: View {
             return
         }
 
-        config.ledgerCurrencyCode = currencyCode
+        config.ledgerCurrencyCode = selectedCurrencyCode
         config.totalMonthlyIncome = monthlyIncome ?? 0
         config.needsPercent = needsPercent / 100
         config.wantsPercent = wantsPercent / 100

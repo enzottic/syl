@@ -1,9 +1,3 @@
-//
-//  ReceiptParserService.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/21/26.
-//
 import Foundation
 import UIKit
 import Vision
@@ -11,8 +5,6 @@ import FoundationModels
 import SageKit
 
 class ReceiptParserService {
-    init() {}
-
     func parseReceipt(image: UIImage, tags: [ExpenseTag]) async throws -> ParsedExpense {
         guard SystemLanguageModel.default.isAvailable else {
             throw ReceiptParserError.languageModelUnavailable
@@ -31,8 +23,9 @@ class ReceiptParserService {
     private func parseReceiptMultimodal(image: UIImage, tags: [ExpenseTag]) async throws -> ParsedExpense {
         let session = LanguageModelSession()
         
+        let response: LanguageModelSession.Response<ParsedExpense>
         do {
-            let response = try await session.respond(
+            response = try await session.respond(
                 generating: ParsedExpense.self
             ) {
                 """
@@ -45,19 +38,19 @@ class ReceiptParserService {
                 
                 If you've determined the provided image is not of a receipt, set the isReceipt flag to false, and provide dummy values for the rest of the fields.
                 
-                List of Available Tags: \(tags.compactMap { $0.name }.joined(separator: ","))
+                List of Available Tags: \(tags.map(\.name).joined(separator: ","))
                 """
                 Attachment(image)
             }
-            
-            guard response.content.isReceipt == true  else {
-                throw ReceiptParserError.noReceipt
-            }
-            
-            return response.content
         } catch {
             throw ReceiptParserError.parsingFailed
         }
+
+        guard response.content.isReceipt else {
+            throw ReceiptParserError.noReceipt
+        }
+
+        return response.content
     }
 #endif
 
@@ -104,19 +97,20 @@ a receipt. You are to determine the following information from the receipt:
 If the text in the image does not describe an receipt, then set the isReceipt flag to false and fill in dummy values for everything else.
 """)
         let session = LanguageModelSession(instructions: instructions)
-        let prompt = "Receipt Text: \(receiptText). Available Tags: \(tags.compactMap { $0.name }.joined(separator: ","))"
+        let prompt = "Receipt Text: \(receiptText). Available Tags: \(tags.map(\.name).joined(separator: ","))"
 
+        let response: LanguageModelSession.Response<ParsedExpense>
         do {
-            let response = try await session.respond(to: prompt, generating: ParsedExpense.self)
-            
-            guard response.content.isReceipt else {
-                throw ReceiptParserError.noReceipt
-            }
-            
-            return response.content
+            response = try await session.respond(to: prompt, generating: ParsedExpense.self)
         } catch {
             throw ReceiptParserError.parsingFailed
         }
+
+        guard response.content.isReceipt else {
+            throw ReceiptParserError.noReceipt
+        }
+
+        return response.content
     }
 }
 

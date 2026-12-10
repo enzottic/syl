@@ -1,22 +1,11 @@
-//
-//  DashboardView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
-import SwiftData
 import SageKit
 
 struct DashboardView: View {
     @Environment(AppRouter.self) var appRouter
     @Environment(AppConfiguration.self) var config
     
-    @State private var selectedMonth: Date
-
-    init() {
-        _selectedMonth = State(initialValue: .now)
-    }
+    @State private var selectedMonth = Date.now
 
     private var isCurrentMonth: Bool {
         Calendar.current.isDate(selectedMonth, equalTo: .now, toGranularity: .month)
@@ -30,10 +19,10 @@ struct DashboardView: View {
                     if geometry.size.width >= DashboardGridLayout.minimumGridWidth {
                         ScrollView {
                             DashboardGridLayout() {
-                                ForEach(widgets) { id in
-                                    composedWidget(id.widget, presentation: .full)
+                                ForEach(widgets) { widget in
+                                    composedWidget(widget)
                                         .accessibilityElement(children: .contain)
-                                        .accessibilityIdentifier("dashboard-widget-\(id.rawValue)")
+                                        .accessibilityIdentifier("dashboard-widget-\(widget.rawValue)")
                                 }
                             }
                             .buttonStyle(.borderless)
@@ -42,8 +31,8 @@ struct DashboardView: View {
                         }
                     } else {
                         List {
-                            ForEach(widgets) { id in
-                                widgetView(for: id.widget, layout: .full)
+                            ForEach(widgets) { widget in
+                                widgetView(for: widget)
                             }
                         }
                         .listSectionSpacing(12)
@@ -71,43 +60,34 @@ struct DashboardView: View {
     }
 
     @ViewBuilder
-    func widgetView(for widget: DashboardWidget, layout: DashboardWidgetLayout, usesCards: Bool = false) -> some View {
+    func widgetView(for widget: DashboardWidget, usesCards: Bool = false) -> some View {
         switch widget {
         case .monthlyOverview: MonthlyOverviewWidget(selectedMonth: selectedMonth)
         case .expenseCalendar: ExpenseCalendarWidget(selectedMonth: selectedMonth)
-        case .mostSpentTags:
-            MostSpentTagsWidget(selectedMonth: selectedMonth, layout: layout)
-        case .categoryUtilization: CategoryUtilizationWidget(selectedMonth: selectedMonth, usesCards: usesCards)
-        case .upcomingRecurring: UpcomingRecurringWidget(layout: layout)
-        case .recentExpenses(let rowStyle):
-            RecentExpensesDashboardWidget(selectedMonth: selectedMonth, rowStyle: rowStyle, embedsList: usesCards)
+        case .mostSpentTags: MostSpentTagsWidget(selectedMonth: selectedMonth)
+        case .categories: CategoryUtilizationWidget(selectedMonth: selectedMonth, usesCards: usesCards)
+        case .upcomingRecurring: UpcomingRecurringWidget()
+        case .recentExpenses: RecentExpensesDashboardWidget(selectedMonth: selectedMonth, embedsList: usesCards)
         }
     }
 
     @ViewBuilder
-    private func composedWidget(
-        _ widget: DashboardWidget,
-        presentation: DashboardWidgetLayout
-    ) -> some View {
-        if widget == .categoryUtilization {
-            widgetView(for: widget, layout: presentation, usesCards: true)
-        } else if presentation == .compact && (widget == .mostSpentTags || widget == .upcomingRecurring) {
-            // These widgets own their cards so empty content has no background.
-            widgetView(for: widget, layout: presentation, usesCards: true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    private func composedWidget(_ widget: DashboardWidget) -> some View {
+        if widget == .categories {
+            widgetView(for: widget, usesCards: true)
         } else {
             // Keep Section headers and rows in one card before applying sizing
             // and backgrounds; otherwise SwiftUI styles each child separately.
             VStack(alignment: .leading, spacing: 12) {
-                widgetView(for: widget, layout: presentation, usesCards: true)
+                widgetView(for: widget, usesCards: true)
             }
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity,
-                       alignment: widget == .monthlyOverview ? .center : .topLeading)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                )
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity,
+                   alignment: widget == .monthlyOverview ? .center : .topLeading)
+            .background(
+                Color(.secondarySystemGroupedBackground),
+                in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
+            )
         }
     }
 }

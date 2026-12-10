@@ -48,7 +48,8 @@ platform :ios do
       skip_binary_upload: true,
       skip_metadata: true,
       overwrite_screenshots: true,
-      force: false
+      force: false,
+      run_precheck_before_submit: false
     )
   end
 end

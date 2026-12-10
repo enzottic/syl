@@ -1,18 +1,11 @@
-//
-//  SettingsView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/18/26.
-//
 import SwiftUI
 import SwiftData
 import WidgetKit
-import Darwin
 import SageKit
 
 struct SettingsView: View {
-    @Environment(AppConfiguration.self) private var config: AppConfiguration
-    @Environment(AppRouter.self) private var router: AppRouter
+    @Environment(AppConfiguration.self) private var config
+    @Environment(AppRouter.self) private var router
     @Environment(\.modelContext) private var modelContext
     @Environment(\.recurringReminders) private var reminders
 
@@ -23,18 +16,7 @@ struct SettingsView: View {
     private var isChangingData: Bool { activeDataOperation != nil }
 
     private var feedbackURL: URL? {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-        let ios = UIDevice.current.systemVersion
-        let body = "\n\n\n--- Please do not remove the info below ---\nSyl \(version) (\(build)) · iOS \(ios) · \(Self.deviceModel)"
-        var components = URLComponents()
-        components.scheme = "mailto"
-        components.path = "contact@getsyl.app"
-        components.queryItems = [
-            URLQueryItem(name: "subject", value: "Syl Feedback"),
-            URLQueryItem(name: "body", value: body)
-        ]
-        return components.url
+        SupportEmail.url(subject: "Syl Feedback", includeBuild: true, detail: Self.deviceModel)
     }
 
     private static var deviceModel: String {
@@ -69,25 +51,15 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    let page = SettingsPage.appearance
-                    NavigationLink(value: page) {
-                        SettingsListItem(text: page.rawValue, icon: page.icon, color: page.color)
-                    }
+                    pageLink(.appearance)
                 }
 
                 Section {
-                    ForEach([SettingsPage.budget, .recurringExpenses, .notifications, .tags], id: \.self) { page in
-                        NavigationLink(value: page) {
-                            SettingsListItem(text: page.rawValue, icon: page.icon, color: page.color)
-                        }
-                    }
+                    ForEach([SettingsPage.budget, .recurringExpenses, .notifications, .tags], id: \.self, content: pageLink)
                 }
 
                 Section {
-                    let page = SettingsPage.backup
-                    NavigationLink(value: page) {
-                        SettingsListItem(text: page.rawValue, icon: page.icon, color: page.color)
-                    }
+                    pageLink(.backup)
                 }
 
                 Section {
@@ -99,10 +71,7 @@ struct SettingsView: View {
                     } else {
                         SettingsListItem(text: "Feedback unavailable", icon: "envelope.fill", color: .gray)
                     }
-                    let page = SettingsPage.privacy
-                    NavigationLink(value: page) {
-                        SettingsListItem(text: page.rawValue, icon: page.icon, color: page.color)
-                    }
+                    pageLink(.privacy)
                 }
 
                 Section {
@@ -192,6 +161,12 @@ struct SettingsView: View {
         }
     }
 
+    private func pageLink(_ page: SettingsPage) -> some View {
+        NavigationLink(value: page) {
+            SettingsListItem(text: page.rawValue, icon: page.icon, color: page.color)
+        }
+    }
+
     private func performDataOperation(_ operation: DataOperation) async {
         guard activeDataOperation == nil else { return }
         activeDataOperation = operation
@@ -229,20 +204,29 @@ struct SettingsView: View {
         } catch {
             // Only pending model changes can be rolled back, not an already-removed CSV.
             deletionService.rollback()
-            router.showToast(
-                SageToast(message: operation.failureMessage, kind: .error)
-            )
+            router.showToast(SageToast(message: operation.failureMessage, kind: .error))
         }
     }
 
     private func publishWatchSnapshot() {
-        guard let snapshot = try? WatchSnapshotBuilder.makeSnapshot(
-            container: modelContext.container,
-            categoryColors: config.categoryColors,
-            currencyCode: config.ledgerCurrencyCode,
-            monthlyBudget: Double(config.totalMonthlyIncome)
-        ) else { return }
+        guard let snapshot = try? WatchSnapshotBuilder.makeSnapshot(container: modelContext.container, configuration: config) else { return }
         WatchSnapshotSender.shared.sendUpdatedMonthlySnapshot(snapshot: snapshot)
+    }
+}
+
+enum SupportEmail {
+    static func url(subject: String, includeBuild: Bool, detail: String) -> URL? {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        let appVersion = includeBuild ? "\(version) (\(build))" : version
+        var components = URLComponents()
+        components.scheme = "mailto"
+        components.path = "contact@getsyl.app"
+        components.queryItems = [
+            URLQueryItem(name: "subject", value: subject),
+            URLQueryItem(name: "body", value: "\n\n\n--- Please do not remove the info below ---\nSyl \(appVersion) · iOS \(UIDevice.current.systemVersion) · \(detail)")
+        ]
+        return components.url
     }
 }
 

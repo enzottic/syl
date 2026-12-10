@@ -1,9 +1,3 @@
-//
-//  AppearanceSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/15/25.
-//
 import SwiftUI
 import SageKit
 
@@ -102,7 +96,7 @@ struct AppearanceSettingsSection: View {
                             }
 
                             VStack(alignment: .leading) {
-                                Text(appearance.rawValue).tag(appearance)
+                                Text(appearance.rawValue)
                                     .font(.title2)
                                 Text(
                                     appearance == .system ? "Use the default system appearance"

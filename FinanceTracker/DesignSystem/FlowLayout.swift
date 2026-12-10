@@ -1,8 +1,3 @@
-//
-//  FlowLayout.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
 /// Lays subviews out left to right, wrapping to a new row whenever the next subview would

@@ -1,12 +1,4 @@
-//
-//  SageModelContainer.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/21/26.
-//
-
 import Foundation
-import OSLog
 import SwiftData
 import Synchronization
 
@@ -65,14 +57,6 @@ public enum SageModelContainer {
             }
         }
 
-        if case .app = purpose {
-            do {
-                try backfillMultiTags(container)
-            } catch {
-                logger.error("Legacy tag backfill failed: \(error.localizedDescription, privacy: .public)")
-            }
-        }
-
         return container
     }
 
@@ -91,7 +75,6 @@ public enum SageModelContainer {
 
     private nonisolated static let openedWithoutCloudSync = Mutex(false)
     private nonisolated static let cloudSyncPausedKey = "cloudSyncPausedAfterStoreFailure"
-    private nonisolated static let logger = Logger(subsystem: "me.enzottic.FinanceTracker", category: "Persistence")
 
     private static nonisolated func openContainer(schema: Schema, configuration: ModelConfiguration) throws -> ModelContainer {
         try ModelContainer(for: schema, migrationPlan: SageSchemaMigrationPlan.self, configurations: [configuration])
@@ -137,39 +120,5 @@ public enum SageModelContainer {
             cloudKitDatabase: cloudKit ? .automatic : .none
         )
         #endif
-    }
-
-    // Migrates legacy single-tag data into the V3 `tags` array.
-    static nonisolated func backfillMultiTags(_ container: ModelContainer) throws {
-        let context = ModelContext(container)
-        context.autosaveEnabled = false
-        let expenses = try context.fetch(FetchDescriptor<Expense>())
-        for expense in expenses {
-            if let legacyTag = expense.tag {
-                if (expense.tags ?? []).isEmpty {
-                    expense.tags = [legacyTag]
-                }
-                expense.tag = nil
-            }
-        }
-
-        let rules = try context.fetch(FetchDescriptor<RecurringExpenseRule>())
-        for rule in rules {
-            if let legacyTag = rule.tag {
-                if (rule.tags ?? []).isEmpty {
-                    rule.tags = [legacyTag]
-                }
-                rule.tag = nil
-            }
-        }
-
-        // Conversion and consumption are one transaction. An explicit modern selection
-        // wins; consuming its stale legacy value also prevents later tag resurrection.
-        // No global flag: legacy-only records arriving later still need conversion.
-        // Older clients can write `tag` again via CloudKit; without a per-record
-        // synchronized tombstone we cannot distinguish that from a late legacy record.
-        if context.hasChanges {
-            try context.save()
-        }
     }
 }

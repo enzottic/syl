@@ -1,49 +1,29 @@
-//
-//  TopSpendingBreakdown.swift
-//  FinanceTracker
-//
-//  Ranked "where the money went" list for the current Stats period.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
 
+/// Ranked "where the money went" list for the current Stats period.
 struct TopSpendingBreakdown: View {
     @Environment(AppConfiguration.self) private var config
     let expenses: [Expense]
     let accentColor: Color
     var maximumRows: Int = 5
     var includesUntaggedExpenses: Bool = true
-    var contentPadding: CGFloat = 0
     var untaggedLabel: String? = nil
-    /// The Stats screen presents this breakdown as a standalone card, while
-    /// dashboard widgets supply their own container surface.
-    var showsCardBackground: Bool = true
 
     private struct Row: Identifiable {
         let id: String
         let label: String
         let glyph: TagGlyph?
         let tintColor: Color?
-        let amount: Double
+        var amount: Double
     }
 
     private var rows: [Row] {
         var accumulator: [String: Row] = [:]
 
         func add(key: String, label: String, glyph: TagGlyph?, tintColor: Color? = nil, amount: Double) {
-            if let existing = accumulator[key] {
-                accumulator[key] = Row(
-                    id: key,
-                    label: existing.label,
-                    glyph: existing.glyph,
-                    tintColor: existing.tintColor,
-                    amount: existing.amount + amount
-                )
-            } else {
-                accumulator[key] = Row(id: key, label: label, glyph: glyph, tintColor: tintColor, amount: amount)
-            }
+            accumulator[key, default: Row(id: key, label: label, glyph: glyph, tintColor: tintColor, amount: 0)].amount += amount
         }
 
         for expense in expenses {
@@ -57,10 +37,7 @@ struct TopSpendingBreakdown: View {
             }
         }
 
-        return accumulator.values
-            .sorted { $0.amount > $1.amount }
-            .prefix(maximumRows)
-            .map { $0 }
+        return Array(accumulator.values.sorted { $0.amount > $1.amount }.prefix(maximumRows))
     }
 
     var body: some View {
@@ -69,13 +46,7 @@ struct TopSpendingBreakdown: View {
                 rowView(row)
             }
         }
-        .padding(contentPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            if showsCardBackground {
-                RoundedRectangle(cornerRadius: 15).fill(.cardBackground)
-            }
-        }
     }
 
     @ViewBuilder

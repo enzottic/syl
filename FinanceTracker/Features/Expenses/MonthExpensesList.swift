@@ -1,9 +1,3 @@
-//
-//  MonthExpensesList.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/13/26.
-//
 import SwiftUI
 import SwiftData
 import SageKit
@@ -38,10 +32,10 @@ struct MonthExpensesList: View {
 
     var body: some View {
         VStack {
-            if (filteredExpenses.isEmpty) {
+            if filteredExpenses.isEmpty {
                 ContentUnavailableView(
                     searchText.isEmpty ? "No expenses for this month" : "No matching expenses",
-                    systemImage: searchText.isEmpty ? "receipt" : "magnifyingglass",
+                    systemImage: searchText.isEmpty ? "receipt" : "magnifyingglass"
                 )
             } else {
                 List {
@@ -56,7 +50,7 @@ struct MonthExpensesList: View {
                     }
                 }
                 .scrollContentBackground(.hidden)
-           }
+            }
         }
     }
 }

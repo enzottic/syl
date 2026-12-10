@@ -64,4 +64,17 @@ public enum BudgetStatus: Equatable, Sendable {
         if case .overBudget = self { return true }
         return false
     }
+
+    /// Short whole-unit status label shared by compact Watch and Widget views.
+    public func compactSummary(currencyCode: String) -> String {
+        let format = FloatingPointFormatStyle<Double>.Currency(code: currencyCode).precision(.fractionLength(0))
+        return switch self {
+        case .noBudget: "No budget set"
+        case .noTarget: "No savings target"
+        case .underBudget(let remaining): "\(remaining.formatted(format)) left"
+        case .overBudget(let amount): "\(amount.formatted(format)) over"
+        case .belowTarget(let remaining): "\(remaining.formatted(format)) to go"
+        case .targetReached: "Target reached"
+        }
+    }
 }

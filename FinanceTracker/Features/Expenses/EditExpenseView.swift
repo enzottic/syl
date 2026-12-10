@@ -1,9 +1,3 @@
-//
-//  EditExpenseView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/11/25.
-//
 import SwiftUI
 import SwiftData
 import WidgetKit
@@ -20,7 +14,6 @@ struct EditExpenseView: View {
     let expense: Expense
     
     @State private var workingExpense: EditableExpense
-    @State private var showingDeleteConfirmation: Bool = false
     @State private var saveErrorMessage: String?
     @State private var isSaving = false
     @State private var showingRecurringRuleConfirmation = false
@@ -98,10 +91,7 @@ struct EditExpenseView: View {
         } message: {
             Text("Future expenses will use these details. The schedule and other existing expenses will stay unchanged.")
         }
-        .alert("Could not save expense", isPresented: Binding(
-            get: { saveErrorMessage != nil },
-            set: { if !$0 { saveErrorMessage = nil } }
-        )) {
+        .alert("Could not save expense", isPresented: Binding(isPresent: $saveErrorMessage)) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(saveErrorMessage ?? "Please try again.")
@@ -160,7 +150,7 @@ struct EditExpenseView: View {
         guard let amount = workingExpense.amount,
               amount == expense.amount || MonetaryAmount.isValid(amount, currencyCode: currencyCode) else {
             saveErrorMessage = "Correct the changed amount before saving. "
-                + MonetaryAmount.validationMessage(currencyCode: currencyCode)
+                + MonetaryAmount.validationMessage
             return
         }
 
@@ -172,7 +162,7 @@ struct EditExpenseView: View {
         let ruleToUpdate = updateRecurringRule == true ? recurringRule : nil
         if let ruleToUpdate, amount != ruleToUpdate.amount,
            !MonetaryAmount.isValid(amount, currencyCode: currencyCode, requiresPositive: true) {
-            saveErrorMessage = MonetaryAmount.validationMessage(currencyCode: currencyCode, requiresPositive: true)
+            saveErrorMessage = MonetaryAmount.validationMessage
             return
         }
 

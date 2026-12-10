@@ -1,15 +1,8 @@
-//
-//  DailyChartWidget.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/6/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit
 
-struct DailyChartEntry: TimelineEntry {
+struct DailyChartEntry: WidgetCurrencyEntry {
     let date: Date
     let total: Double
     let days: [SpendingMonthSummary.Point]
@@ -59,10 +52,17 @@ struct DailyChartProvider: TimelineProvider {
             return .preview
         }
         let date = Date.now
-        guard let store = ExpenseStore.shared else { return .empty(at: date, isUnavailable: true) }
+        let calendar = Calendar.current
+        guard let store = ExpenseStore.shared,
+              let monthStart = calendar.dateInterval(of: .month, for: date)?.start,
+              let historyStart = calendar.date(byAdding: .month, value: -6, to: monthStart) else {
+            return .empty(at: date, isUnavailable: true)
+        }
         do {
-            // Keep SwiftData models on the main actor; the timeline receives only chart values.
-            let summary = SpendingMonthSummary(month: date, expenses: try store.fetchExpenses(), now: date)
+            let expenses = try store.fetchExpenses(from: historyStart, to: date)
+            let summary = SpendingMonthSummary(month: date, expenses: expenses,
+                                               firstRecordedDate: try store.earliestExpenseDate(),
+                                               now: date, calendar: calendar)
             return DailyChartEntry(date: date, total: summary.total, days: summary.days,
                                    averageDays: summary.averageDays, historicalMonthCount: summary.historicalMonthCount,
                                    daysInMonth: Calendar.current.range(of: .day, in: .month, for: date)?.count ?? 31,
@@ -77,15 +77,12 @@ struct DailyChartEntryView: View {
     let entry: DailyChartEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(entry.date, format: .dateTime.month(.wide).year())
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
+        if let currencyCode = entry.currencyCode {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(entry.date, format: .dateTime.month(.wide).year())
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
 
-            if entry.isUnavailable {
-                ContentUnavailableView("Spending unavailable", systemImage: "exclamationmark.triangle",
-                                       description: Text("Open Syl to reload your data."))
-            } else if let currencyCode = entry.currencyCode {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(entry.total, format: .currency(code: currencyCode))
                         .font(.largeTitle.bold())
@@ -127,12 +124,8 @@ struct DailyChartEntryView: View {
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
-            } else {
-                ContentUnavailableView("Confirm your currency", systemImage: "dollarsign.circle",
-                                       description: Text("Open Syl to confirm your ledger currency."))
             }
         }
-        .fontDesign(.rounded)
     }
 }
 
@@ -141,9 +134,9 @@ struct DailyChartWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: DailyChartProvider()) { entry in
-            DailyChartEntryView(entry: entry)
-                .privacySensitive()
-                .containerBackground(.sageBackground, for: .widget)
+            WidgetEntryContainer(entry: entry) {
+                DailyChartEntryView(entry: entry)
+            }
         }
         .configurationDisplayName("Monthly Spending Overview")
         .description("Follow this month's cumulative spending against your recent monthly average.")

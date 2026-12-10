@@ -1,9 +1,3 @@
-//
-//  Number+CurrencyString.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/1/25.
-//
 import Foundation
 
 public extension Double {

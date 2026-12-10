@@ -1,10 +1,3 @@
-//
-//  UpcomingRecurringWidget.swift
-//  FinanceTracker
-//
-//  Created by Codex on 7/31/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -19,8 +12,6 @@ struct UpcomingRecurringWidget: View {
 
     @Query private var recurringRules: [RecurringExpenseRule]
 
-    let layout: DashboardWidgetLayout
-
     private let calendar = Calendar.current
 
     private var upcomingRules: [UpcomingRule] {
@@ -33,78 +24,35 @@ struct UpcomingRecurringWidget: View {
     }
 
     private var visibleRules: [UpcomingRule] {
-        Array(upcomingRules.prefix(layout == .compact ? 4 : 5))
-    }
-
-    init(layout: DashboardWidgetLayout = .full) {
-        self.layout = layout
+        Array(upcomingRules.prefix(5))
     }
 
     var body: some View {
         if !visibleRules.isEmpty {
-            if layout == .compact {
-                VStack(alignment: .leading, spacing: 12) {
-                    section
-                }
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                )
-            } else {
-                section
-            }
-        }
-    }
-
-    private var section: some View {
-        Section {
-            Group {
-                if layout == .compact {
-                    LazyVGrid(
-                        columns: [
-                            GridItem(.flexible(), spacing: 12),
-                            GridItem(.flexible()),
-                        ],
-                        spacing: 12
-                    ) {
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) {
                         ForEach(visibleRules) { upcoming in
                             UpcomingRecurringCard(
                                 rule: upcoming.rule,
                                 nextDate: upcoming.date
                             )
+                            .frame(width: 150)
                         }
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 4)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(visibleRules) { upcoming in
-                                UpcomingRecurringCard(
-                                    rule: upcoming.rule,
-                                    nextDate: upcoming.date
-                                )
-                                .frame(width: 150)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
-                    }
                 }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            } header: {
+                Text("Upcoming Expenses")
+                    .font(.subheadline)
+                    .fontWeight(.semibold)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-        } header: {
-            Text("Upcoming Expenses")
-                .font(.subheadline)
-                .fontWeight(.semibold)
-                .padding(.horizontal, layout == .compact ? 16 : 0)
         }
     }
-
 }
 
 private struct UpcomingRecurringCard: View {

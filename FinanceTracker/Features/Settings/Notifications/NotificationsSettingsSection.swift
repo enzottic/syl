@@ -1,6 +1,4 @@
 import SwiftUI
-import SwiftData
-import SageKit
 import UserNotifications
 
 struct NotificationsSettingsSection: View {
@@ -22,21 +20,65 @@ struct NotificationsSettingsSection: View {
     }
 }
 
+/// Shared toggle and permission request handling for reminder settings sections.
+struct ReminderSettingsToggle: View {
+    @Environment(\.recurringReminders) private var reminders
+
+    let title: LocalizedStringKey
+    @Binding var isEnabled: Bool
+    let permissionDenied: Bool
+    @Binding var permissionError: String?
+    @State private var isRequestingPermission = false
+
+    var body: some View {
+        Toggle(title, isOn: Binding(
+            get: { isEnabled && !permissionDenied },
+            set: { setEnabled($0) }
+        ))
+        .disabled(isRequestingPermission || permissionDenied)
+    }
+
+    private func setEnabled(_ enabled: Bool) {
+        isEnabled = enabled
+        permissionError = nil
+        guard enabled, reminders != nil else {
+            reminders?.refresh()
+            return
+        }
+        isRequestingPermission = true
+        Task { @MainActor in
+            defer {
+                isRequestingPermission = false
+                reminders?.refresh()
+            }
+            do {
+                _ = try await UNUserNotificationCenter.requestReminderPermissionIfNeeded()
+            } catch {
+                permissionError = error.localizedDescription
+                isEnabled = false
+            }
+        }
+    }
+}
+
 private struct RecurringNotificationsSettingsSection: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.recurringReminders) private var reminders
-    @Query private var rules: [RecurringExpenseRule]
-    @State private var isRequestingPermission = false
     @State private var permissionError: String?
+
+    private var permissionDenied: Bool {
+        reminders?.scheduler.authorizationStatus == .denied
+    }
 
     var body: some View {
         @Bindable var config = config
         Section {
-            Toggle("Bill Reminders", isOn: Binding(
-                get: { config.billRemindersEnabled && !permissionDenied },
-                set: { setRemindersEnabled($0) }
-            ))
-            .disabled(isRequestingPermission || permissionDenied)
+            ReminderSettingsToggle(
+                title: "Bill Reminders",
+                isEnabled: $config.billRemindersEnabled,
+                permissionDenied: permissionDenied,
+                permissionError: $permissionError
+            )
             .accessibilityIdentifier("bill-reminders-toggle")
 
             if config.billRemindersEnabled && !permissionDenied {
@@ -64,37 +106,6 @@ private struct RecurringNotificationsSettingsSection: View {
                 Text("One summary at your chosen local time for all recurring expenses scheduled on the target day.")
                 if let permissionError {
                     Text("Could not enable reminders: \(permissionError)")
-                }
-            }
-        }
-        .onChange(of: config.billReminderDaysBefore) { reminders?.refresh() }
-        .onChange(of: config.billReminderTimeMinutes) { reminders?.refresh() }
-        .onChange(of: config.hideBillReminderDetails) { reminders?.refresh() }
-    }
-
-    private var permissionDenied: Bool {
-        reminders?.scheduler.authorizationStatus == .denied
-    }
-
-    private func setRemindersEnabled(_ enabled: Bool) {
-        config.billRemindersEnabled = enabled
-        permissionError = nil
-        guard enabled, reminders != nil else {
-            reminders?.refresh()
-            return
-        }
-        isRequestingPermission = true
-        Task { @MainActor in
-            defer {
-                isRequestingPermission = false
-                reminders?.refresh()
-            }
-            let center = UNUserNotificationCenter.current()
-            if await center.notificationSettings().authorizationStatus == .notDetermined {
-                do { _ = try await center.requestAuthorization(options: [.alert, .sound]) }
-                catch {
-                    permissionError = error.localizedDescription
-                    config.billRemindersEnabled = false
                 }
             }
         }

@@ -1,10 +1,3 @@
-//
-//  TagPicker.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/15/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -67,7 +60,6 @@ struct TagPicker: View {
                 } label: {
                     TagCapsule(
                         tag: option,
-                        .medium,
                         aiSuggested: aiSuggestedTagIDs.contains(option.id),
                         isSelected: selected
                     )

@@ -1,10 +1,3 @@
-//
-//  AddExpenseIntent.swift
-//  SageKit
-//
-//  Created by Enzo on 6/8/26.
-//
-
 import Foundation
 import AppIntents
 import SwiftData
@@ -94,7 +87,7 @@ public struct AddExpenseAppIntent: AppIntent {
             throw $amount.needsValueError("What's the amount?")
         }
         guard let expenseAmount = IntentAmount.ledgerValue(of: amount, currencyCode: currencyCode) else {
-            throw $amount.needsValueError("\(MonetaryAmount.validationMessage(currencyCode: currencyCode))")
+            throw $amount.needsValueError("\(MonetaryAmount.validationMessage)")
         }
         var tagIDs = (tags ?? []).map(\.id)
         var wasTagSuggested = false

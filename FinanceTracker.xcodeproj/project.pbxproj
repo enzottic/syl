@@ -163,7 +163,7 @@
 				Core/Notifications/RecurringReminderPlan.swift,
 				Core/Notifications/RecurringReminderScheduler.swift,
 				Core/Preferences/AppConfiguration.swift,
-				Core/Preferences/DashboardWidgetID.swift,
+				Core/Preferences/DashboardWidget.swift,
 				Core/Preferences/PreferenceSyncService.swift,
 				Core/Receipts/ReceiptImageImport.swift,
 				Core/Recurring/RecurringExpenseRepairService.swift,

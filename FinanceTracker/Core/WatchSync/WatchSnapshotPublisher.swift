@@ -14,7 +14,7 @@ final class WatchSnapshotPublisher {
     private let configuration: AppConfiguration
     private let debounce: Duration
     private let isOnboarded: () -> Bool
-    private let send: (WatchSnapshot) -> Void
+    private let send: @MainActor (WatchSnapshot) -> Void
     private var observers: [NSObjectProtocol] = []
     private var pendingPublish: Task<Void, Never>?
 
@@ -23,7 +23,7 @@ final class WatchSnapshotPublisher {
         configuration: AppConfiguration,
         debounce: Duration = .milliseconds(250),
         isOnboarded: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: "hasOpenedAppOnce") },
-        send: @escaping (WatchSnapshot) -> Void = { WatchSnapshotSender.shared.sendUpdatedMonthlySnapshot(snapshot: $0) }
+        send: @escaping @MainActor (WatchSnapshot) -> Void = { WatchSnapshotSender.shared.sendUpdatedMonthlySnapshot(snapshot: $0) }
     ) {
         self.container = container
         self.configuration = configuration
@@ -58,12 +58,7 @@ final class WatchSnapshotPublisher {
         guard isOnboarded() else { return }
 
         do {
-            guard let snapshot = try WatchSnapshotBuilder.makeSnapshot(
-                container: container,
-                categoryColors: configuration.categoryColors,
-                currencyCode: configuration.ledgerCurrencyCode,
-                monthlyBudget: Double(configuration.totalMonthlyIncome)
-            ) else { return }
+            guard let snapshot = try WatchSnapshotBuilder.makeSnapshot(container: container, configuration: configuration) else { return }
             send(snapshot)
         } catch {
             Self.logger.error("Could not prepare Watch snapshot: \(error.localizedDescription)")
@@ -73,7 +68,7 @@ final class WatchSnapshotPublisher {
     private func schedulePublish() {
         pendingPublish?.cancel()
         pendingPublish = Task { [weak self, debounce] in
-            do { try await Task.sleep(for: debounce) } catch { return }
+            guard (try? await Task.sleep(for: debounce)) != nil else { return }
             self?.publish()
         }
     }

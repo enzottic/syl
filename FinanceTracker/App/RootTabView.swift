@@ -1,10 +1,3 @@
-//
-//  RootTabView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/21/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -15,7 +8,6 @@ struct RootTabView: View {
 
     @State private var appRouter = AppRouter()
     @State private var whatsNewRelease: WhatsNewRelease?
-    @State private var query: String? = nil
     @State private var reminderNavigation = ReminderNavigation.shared
     @State private var expenseOpenRequest = ExpenseOpenRequest.shared
 
@@ -66,15 +58,9 @@ struct RootTabView: View {
                     ToastPill(toast: toast)
                         .padding(.top, 60)
                         .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-                        .task {
-                            try? await Task.sleep(for: .milliseconds(700))
-                            let prefix: String
-                            switch toast.kind {
-                            case .progress: prefix = "In progress"
-                            case .success: prefix = "Success"
-                            case .error: prefix = "Error"
-                            }
-                            AccessibilityNotification.Announcement("\(prefix): \(toast.message)").post()
+                        .task(id: toast.id) {
+                            guard (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+                            AccessibilityNotification.Announcement("\(toast.accessibilityPrefix): \(toast.message)").post()
                         }
                 }
             }

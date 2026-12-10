@@ -1,9 +1,3 @@
-//
-//  ExpenseCategory.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/5/25.
-//
 import SwiftUI
 import AppIntents
 

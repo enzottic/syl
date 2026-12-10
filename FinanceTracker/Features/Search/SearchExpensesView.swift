@@ -1,10 +1,3 @@
-//
-//  SearchExpensesView.swift
-//  FinanceTracker
-//
-//  Created on 4/10/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -47,14 +40,9 @@ struct SearchExpensesView: View {
                     return
                 }
 
-                do {
-                    try await Task.sleep(for: .milliseconds(150))
-                    activeSearchText = trimmedSearchText
-                } catch is CancellationError {
-                    // A new character cancels this search before it reaches SwiftData.
-                } catch {
-                    // Task.sleep only throws when SwiftUI cancels this task.
-                }
+                // A new character cancels this search before it reaches SwiftData.
+                guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
+                activeSearchText = trimmedSearchText
             }
             .detailRouteDestinations()
             .gradientBackground()

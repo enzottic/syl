@@ -1,10 +1,3 @@
-//
-//  BudgetSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/18/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit
@@ -41,49 +34,49 @@ struct BudgetSettingsSection: View {
             }
             Section {
                 WholeNumberCurrencyField(amount: $config.totalMonthlyIncome, isFocused: $needsFocus)
-                    .onChange(of: config.totalMonthlyIncome) { oldValue, newValue in
+                    .onChange(of: config.totalMonthlyIncome) {
                         WidgetCenter.shared.reloadAllTimelines()
                     }
             } header: {
                 Text("Monthly Income")
             }
-            
+
             Section {
-                    AllocationSlider(
-                        title: "Wants",
-                        color: .want,
-                        icon: "cart.fill",
-                        percentage: Binding(
-                            get: { config.wantsPercent * 100 },
-                            set: { config.updateWants($0 / 100) }
-                        )
+                AllocationSlider(
+                    title: "Wants",
+                    color: .want,
+                    icon: "cart.fill",
+                    percentage: Binding(
+                        get: { config.wantsPercent * 100 },
+                        set: { config.updateWants($0 / 100) }
                     )
+                )
 
-                    AllocationSlider(
-                        title: "Needs",
-                        color: .need,
-                        icon: "house.fill",
-                        percentage: Binding(
-                            get: { config.needsPercent * 100 },
-                            set: { config.updateNeeds($0 / 100) }
-                        )
+                AllocationSlider(
+                    title: "Needs",
+                    color: .need,
+                    icon: "house.fill",
+                    percentage: Binding(
+                        get: { config.needsPercent * 100 },
+                        set: { config.updateNeeds($0 / 100) }
                     )
+                )
 
-                    HStack {
-                        Image(systemName: "banknote.fill")
-                            .foregroundStyle(.teal)
-                            .frame(width: 30)
+                HStack {
+                    Image(systemName: "banknote.fill")
+                        .foregroundStyle(.teal)
+                        .frame(width: 30)
 
-                        Text("Savings")
-                            .font(.headline)
+                    Text("Savings")
+                        .font(.headline)
 
-                        Spacer()
+                    Spacer()
 
-                        Text(config.savingsPercent, format: .percent.precision(.fractionLength(0)))
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .foregroundStyle(.primary)
-                    }
+                    Text(config.savingsPercent, format: .percent.precision(.fractionLength(0)))
+                        .font(.title2)
+                        .fontWeight(.bold)
+                        .foregroundStyle(.primary)
+                }
             } header: {
                 Text("Budget Allocation")
             }
@@ -91,10 +84,7 @@ struct BudgetSettingsSection: View {
         .settingsBackground()
         .navigationTitle("Budget and Allocation")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Change Ledger Currency?", isPresented: Binding(
-            get: { pendingCurrencyCode != nil },
-            set: { if !$0 { pendingCurrencyCode = nil } }
-        ), presenting: pendingCurrencyCode) { code in
+        .alert("Change Ledger Currency?", isPresented: Binding(isPresent: $pendingCurrencyCode), presenting: pendingCurrencyCode) { code in
             Button("Change Currency") {
                 config.ledgerCurrencyCode = code
                 pendingCurrencyCode = nil

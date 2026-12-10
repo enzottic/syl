@@ -54,8 +54,7 @@ struct WatchSpendingChart: View {
                     .padding(.top, 6)
                     .privacySensitive()
                     HStack(alignment: .firstTextBaseline) {
-                        Text(todayLabel == nil ? dateLabel(last.date) : "Today")
-                        + Text(" ") + Text(last.amount, format: .currency(code: snapshot.currencyCode)).fontWeight(.semibold)
+                        Text("\(todayLabel == nil ? dateLabel(last.date) : "Today") \(Text(last.amount, format: .currency(code: snapshot.currencyCode)).fontWeight(.semibold))")
                         Spacer(minLength: 4)
                         Text("avg \((total / Double(days.count)).formatted(.currency(code: snapshot.currencyCode).precision(.fractionLength(0))))")
                             .foregroundStyle(.secondary)

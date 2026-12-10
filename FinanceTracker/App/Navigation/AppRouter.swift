@@ -1,9 +1,3 @@
-//
-//  AppRouter.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/17/26.
-//
 import SwiftUI
 import SageKit
 
@@ -73,12 +67,7 @@ final class AppRouter {
             let receiptData = try ReceiptImageImport.loadData(from: url)
             presentSheet(.addExpense(nil, receiptData: receiptData))
         } catch {
-            showToast(
-                SageToast(
-                    message: "Syl could not open that receipt image.",
-                    kind: .error
-                )
-            )
+            showToast(SageToast(message: "Syl could not open that receipt image.", kind: .error))
         }
     }
 

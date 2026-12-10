@@ -1,8 +1,3 @@
-//
-//  ExpenseColorSource.swift
-//  SageKit
-//
-
 import Foundation
 
 /// Which colour an expense's badge uses in lists and widgets.

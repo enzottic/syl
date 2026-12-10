@@ -1,10 +1,3 @@
-//
-//  ExpenseInfoForm.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/19/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -13,9 +6,9 @@ struct ExpenseInfoForm: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.categoryColors) private var categoryColors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.modelContext) private var modelContext
     @Query(filter: #Predicate<ExpenseTag> { !$0.isHiddenFromExpenseEntry }, sort: \ExpenseTag.name)
     private var expenseTags: [ExpenseTag]
-    @Query(sort: \Expense.date, order: .reverse) private var expenses: [Expense]
 
     @Binding var name: String
     @Binding var amount: Double?
@@ -24,29 +17,13 @@ struct ExpenseInfoForm: View {
     @Binding var tags: [ExpenseTag]
     @Binding var note: String
 
-    private let tagSuggestionService = TagSuggestionService()
     @FocusState private var focusedField: Field?
     /// IDs of currently-selected tags that were suggested by the AI (drives the rainbow border).
     @State private var aiSuggestedTagIDs: Set<UUID> = []
 
     private enum Field: Hashable { case name, amount, note }
-    
+
     @State private var showDatePicker = false
-    init(
-        name: Binding<String>,
-        amount: Binding<Double?>,
-        date: Binding<Date>,
-        category: Binding<ExpenseCategory>,
-        tags: Binding<[ExpenseTag]>,
-        note: Binding<String>
-    ) {
-        self._name = name
-        self._amount = amount
-        self._date = date
-        self._category = category
-        self._tags = tags
-        self._note = note
-    }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -214,41 +191,40 @@ struct ExpenseInfoForm: View {
 
     @ViewBuilder
     private var inlineCategoryButtons: some View {
-            ForEach(ExpenseCategory.allCases, id: \.self) { cat in
-                let isSelected = category == cat
-                Button {
-                    dismissKeyboard()
-                    category = cat
-                } label: {
-                    HStack(spacing: 8) {
-                        Circle()
-                            .fill(cat.color(in: categoryColors))
-                            .frame(width: 10, height: 10)
-                        Text(cat.rawValue)
-                            .font(.subheadline)
-                            .foregroundStyle(.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(isSelected ? cat.color(in: categoryColors).opacity(0.18) : .cardBackground)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(
-                                isSelected ? cat.color(in: categoryColors).opacity(0.6) : Color.clear,
-                                lineWidth: 1.5
-                            )
-                    )
+        ForEach(ExpenseCategory.allCases, id: \.self) { cat in
+            let isSelected = category == cat
+            Button {
+                dismissKeyboard()
+                category = cat
+            } label: {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(cat.color(in: categoryColors))
+                        .frame(width: 10, height: 10)
+                    Text(cat.rawValue)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("expense-category-\(cat.rawValue.lowercased())")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityValue(isSelected ? "Selected" : "Not selected")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(
+                    RoundedRectangle(cornerRadius: 12)
+                        .fill(isSelected ? cat.color(in: categoryColors).opacity(0.18) : .cardBackground)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(
+                            isSelected ? cat.color(in: categoryColors).opacity(0.6) : Color.clear,
+                            lineWidth: 1.5
+                        )
+                )
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("expense-category-\(cat.rawValue.lowercased())")
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityValue(isSelected ? "Selected" : "Not selected")
+        }
     }
-
 
     // MARK: - Section wrapper
 
@@ -274,25 +250,20 @@ struct ExpenseInfoForm: View {
               tags.isEmpty,
               config.smartTaggingMode != .none else { return }
 
-        let tagNames = expenseTags.map(\.name)
         let currentName = name
-        let history = expenses.map { (name: $0.name, tagName: $0.tags?.first?.name) }
+        let availableTags = expenseTags
 
         Task {
-            if let result = await tagSuggestionService.suggestTag(
-                for: currentName,
-                existingExpenses: history,
-                tagNames: tagNames,
-                smartTaggingMode: config.smartTaggingMode
-            ) {
-                await MainActor.run {
-                    if tags.isEmpty, let suggested = expenseTags.first(where: { $0.name == result.tagName && !$0.isHiddenFromExpenseEntry }) {
-                        tags = [suggested]
-                        if result.source == .ai {
-                            aiSuggestedTagIDs = [suggested.id]
-                        }
-                    }
-                }
+            guard let suggestion = await TagSuggestionService().suggestTag(
+                forExpenseNamed: currentName,
+                tags: availableTags,
+                in: modelContext,
+                mode: config.smartTaggingMode
+            ), name == currentName, tags.isEmpty else { return }
+
+            tags = [suggestion.tag]
+            if suggestion.source == .ai {
+                aiSuggestedTagIDs = [suggestion.tag.id]
             }
         }
     }

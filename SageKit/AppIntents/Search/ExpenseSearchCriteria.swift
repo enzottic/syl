@@ -1,8 +1,3 @@
-//
-//  ExpenseSearchCriteria.swift
-//  SageKit
-//
-
 import AppIntents
 import Foundation
 import SwiftData

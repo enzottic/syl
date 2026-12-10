@@ -1,8 +1,3 @@
-//
-//  UpcomingRecurringExpenses.swift
-//  SageKit
-//
-
 import Foundation
 import SwiftData
 

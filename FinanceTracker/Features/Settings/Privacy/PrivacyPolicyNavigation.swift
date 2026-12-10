@@ -1,8 +1,3 @@
-//
-//  PrivacyPolicyNavigation.swift
-//  FinanceTracker
-//
-
 import Foundation
 
 /// Decides where a navigation inside the in-app privacy policy goes.

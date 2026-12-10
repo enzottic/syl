@@ -1,8 +1,3 @@
-//
-//  DashboardProgressAnimation.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
 extension Animation {

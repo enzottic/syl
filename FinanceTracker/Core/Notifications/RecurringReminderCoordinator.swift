@@ -2,7 +2,6 @@ import CoreData
 import SageKit
 import SwiftData
 import SwiftUI
-import UserNotifications
 
 @MainActor
 final class RecurringReminderCoordinator {
@@ -59,7 +58,6 @@ final class RecurringReminderCoordinator {
     func refresh() {
         guard let configuration else { return }
         
-        let enabled = configuration.billRemindersEnabled
         let days = configuration.billReminderDaysBefore
         let time = configuration.billReminderTimeMinutes
         let hideDetails = configuration.hideBillReminderDetails
@@ -70,10 +68,7 @@ final class RecurringReminderCoordinator {
             timeMinutes: configuration.dailyExpenseReminderTimeMinutes
         )
         
-        scheduler.refresh(
-            enabled: enabled,
-            hideDetails: hideDetails
-        ) { [container] in
+        scheduler.refresh(enabled: configuration.billRemindersEnabled, hideDetails: hideDetails) { [container] in
             // A fresh context observes saved edits and imported rules, not cached screen models.
             let context = ModelContext(container)
             let rules = try context.fetch(FetchDescriptor<RecurringExpenseRule>())

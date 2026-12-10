@@ -45,25 +45,8 @@ struct WatchBudgetRemaining: View {
     }
 
     var body: some View {
-        text.foregroundStyle(color)
-    }
-
-    private var text: Text {
-        let format = FloatingPointFormatStyle<Double>.Currency(code: currencyCode).precision(.fractionLength(0))
-        switch status {
-        case .noBudget:
-            return Text("No budget set")
-        case .noTarget:
-            return Text("No savings target")
-        case .underBudget(let remaining):
-            return Text("\(remaining.formatted(format)) left")
-        case .overBudget(let amount):
-            return Text("\(amount.formatted(format)) over")
-        case .belowTarget(let remaining):
-            return Text("\(remaining.formatted(format)) to go")
-        case .targetReached:
-            return Text("Target reached")
-        }
+        Text(status.compactSummary(currencyCode: currencyCode))
+            .foregroundStyle(color)
     }
 
     private var color: Color {

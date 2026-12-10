@@ -9,23 +9,20 @@ final class RecurringReminderScheduler {
     private static let privateCategory = "sage.recurring.v1.private"
 
     private struct Inputs {
-        let enabled: Bool // are notifications enabled?
-        let hideDetails: Bool // should expense details be hidden?
+        let enabled: Bool
+        let hideDetails: Bool
         let plan: @MainActor () throws -> [RecurringReminderPlan.Summary] // list of requested notifications
     }
 
-    // Dependencies
     private let defaults: UserDefaults
     private let notifications: any NotificationClient
     private let now: () -> Date
-    
-    // Internal State
+
     @ObservationIgnored private var history: [String: Date]
     @ObservationIgnored private var inputs: Inputs?
     @ObservationIgnored private var revision: UInt64 = 0
     @ObservationIgnored private var worker: Task<Void, Never>?
-    
-    // UI-facing state
+
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
     private(set) var errorMessage: String?
     private(set) var scheduledCount: Int = 0
@@ -86,14 +83,12 @@ final class RecurringReminderScheduler {
     }
 
     private func reconcile(_ inputs: Inputs, revision currentRevision: UInt64) async {
-        // Check if notifications are enabled, and get notifications currently pending
         let status = await notifications.authorizationStatus()
         guard currentRevision == revision else { return }
         authorizationStatus = status
         let requests = await notifications.pendingRequests()
         guard currentRevision == revision else { return }
-        
-        // filter all scheduled notifications to just the recurring expense notifications
+
         var owned = requests.filter { RecurringReminderPlan.owns($0.identifier) }
         
         let capacity = min(60, max(0, 64 - (requests.count - owned.count)))

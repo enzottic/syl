@@ -156,14 +156,14 @@ struct ExpenseEntrySaverTests {
         for amount: Double? in [nil, 0, .nan, .infinity, -.infinity, 1.001, 1_000_000_001] {
             draft = validDraft()
             draft.amount = amount
-            cases.append((draft, "USD", .invalidAmount(currencyCode: "USD", requiresPositive: false)))
+            cases.append((draft, "USD", .invalidAmount))
         }
         draft = validDraft()
         draft.isRecurring = true
         draft.amount = -5
-        cases.append((draft, "USD", .invalidAmount(currencyCode: "USD", requiresPositive: true)))
+        cases.append((draft, "USD", .invalidAmount))
         draft = validDraft()
-        cases.append((draft, "invalid", .invalidAmount(currencyCode: "invalid", requiresPositive: false)))
+        cases.append((draft, "invalid", .invalidAmount))
         draft.date = Date(timeIntervalSince1970: .infinity)
         cases.append((draft, "USD", .invalidDate))
         draft.isRecurring = true

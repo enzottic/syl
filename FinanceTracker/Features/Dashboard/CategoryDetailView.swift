@@ -1,10 +1,3 @@
-//
-//  CategoryDetailView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/13/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -16,14 +9,12 @@ struct CategoryDetailView: View {
     let category: ExpenseCategory
     let month: Date
 
-    @Query(sort: [SortDescriptor(\Expense.date, order: .reverse)])
-    private var monthExpenses: [Expense]
+    @Query private var monthExpenses: [Expense]
 
     init(category: ExpenseCategory, month: Date) {
         self.category = category
         self.month = month
-
-        _monthExpenses = Query(ExpenseFetchDescriptors.month(month))
+        _monthExpenses = expenseQuery(for: month)
     }
 
     var expenses: [Expense] {
@@ -49,8 +40,7 @@ struct CategoryDetailView: View {
                     TopSpendingBreakdown(
                         expenses: expenses,
                         accentColor: category.color(in: categoryColors),
-                        untaggedLabel: "Untagged",
-                        showsCardBackground: false
+                        untaggedLabel: "Untagged"
                     )
                 } header: {
                     Text("Top Tags")

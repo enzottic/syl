@@ -1,9 +1,3 @@
-//
-//  CategoryUtilizationWidget.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
 import SageKit
 
@@ -15,7 +9,7 @@ struct CategoryUtilizationWidget: View {
         if usesCards {
             VStack(spacing: 12) {
                 ForEach([ExpenseCategory.needs, .wants, .savings], id: \.self) { category in
-                    SingleCategoryUtilizationWidget(category: category, layout: .full, selectedMonth: selectedMonth)
+                    SingleCategoryUtilizationWidget(category: category, selectedMonth: selectedMonth)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(
@@ -29,7 +23,7 @@ struct CategoryUtilizationWidget: View {
         } else {
             ForEach([ExpenseCategory.needs, .wants, .savings], id: \.self) { category in
                 Section {
-                    SingleCategoryUtilizationWidget(category: category, layout: .full, selectedMonth: selectedMonth)
+                    SingleCategoryUtilizationWidget(category: category, selectedMonth: selectedMonth)
                 }
             }
         }
