@@ -57,7 +57,7 @@ struct SegmentedArcGauge<Content: View>: View {
 
                 content()
                     .frame(width: max(0, (radius - lineWidth) * 2))
-                    .position(x: center.x, y: center.y + lineWidth / 3)
+                    .position(x: center.x, y: proxy.size.height / 2 + lineWidth / 2)
             }
             .animation(reduceMotion ? nil : .dashboardProgress, value: ranges.map(\.end))
         }

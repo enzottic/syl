@@ -43,7 +43,7 @@ struct DashboardSection<Content: View, Accessory: View>: View {
     var body: some View {
         switch style {
         case .singleColumn:
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 8) {
                 header
                     .padding(.horizontal, 4)
                 content
@@ -61,7 +61,9 @@ struct DashboardSection<Content: View, Accessory: View>: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
             Text(title)
-                .font(.headline)
+                .font(.subheadline)
+                .fontWeight(.medium)
+                .foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             accessory
@@ -97,16 +99,21 @@ struct DashboardProgressBar: View {
 
     let progress: Double
     let tint: Color
-    var height: CGFloat = 6
+
+    private let height: CGFloat = 6
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(.secondary.opacity(0.18))
-            Capsule()
-                .fill(tint)
-                .scaleEffect(x: min(max(progress, 0), 1), anchor: .leading)
-                .animation(reduceMotion ? nil : .dashboardProgress, value: progress)
+        // Sizing the fill rather than scaling it keeps its rounded ends round.
+        GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(.secondary.opacity(0.18))
+                Capsule()
+                    .fill(tint)
+                    .frame(width: max(height, proxy.size.width * min(max(progress, 0), 1)))
+                    .opacity(progress > 0 ? 1 : 0)
+                    .animation(reduceMotion ? nil : .dashboardProgress, value: progress)
+            }
         }
         .frame(height: height)
         .accessibilityHidden(true)

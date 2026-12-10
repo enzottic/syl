@@ -38,37 +38,28 @@ struct MostSpentTagsWidget: View {
     }
 
     var body: some View {
-        let rows = rows
-        let largest = rows.first?.amount ?? 0
         VStack(spacing: 0) {
             ForEach(rows) { row in
-                rowView(row, progress: largest > 0 ? row.amount / largest : 0)
-                if row.id != rows.last?.id {
-                    Divider()
-                }
+                rowView(row)
             }
         }
     }
 
-    private func rowView(_ row: Row, progress: Double) -> some View {
+    private func rowView(_ row: Row) -> some View {
         let amount = row.amount.currencyString(code: config.ledgerCurrencyCode)
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                TagGlyphView(tag: row.tag)
-                    .frame(width: 22)
-                Text(row.tag.name)
-                    .lineLimit(1)
-                Spacer(minLength: 8)
-                Text(amount)
-                    .fontWeight(.semibold)
-                    .monospacedDigit()
-            }
-            .font(.subheadline)
-
-            DashboardProgressBar(progress: progress, tint: .sage, height: 5)
-                .padding(.leading, 32)
+        return HStack(spacing: 10) {
+            TagGlyphView(tag: row.tag)
+                .foregroundStyle(row.tag.color)
+                .frame(width: 22)
+            Text(row.tag.name)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(amount)
+                .fontWeight(.semibold)
+                .monospacedDigit()
         }
-        .padding(.vertical, 12)
+        .font(.subheadline)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(row.tag.name)
         .accessibilityValue(amount)

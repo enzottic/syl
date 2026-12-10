@@ -28,7 +28,7 @@ struct RecentExpensesDashboardWidget: View {
             .listRowBackground(Color.clear)
             .listSectionSeparator(.hidden)
             .navigationLinkIndicatorVisibility(.hidden)
-            .alignmentGuide(.listRowSeparatorLeading) { _ in 52 }
+            .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
         }
         .listStyle(.plain)
         .environment(\.defaultMinListRowHeight, 44)

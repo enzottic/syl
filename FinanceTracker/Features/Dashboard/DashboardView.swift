@@ -65,7 +65,7 @@ struct DashboardView: View {
     }
 
     private func singleColumn(_ widgets: [DashboardWidgetID]) -> some View {
-        LazyVStack(spacing: 24) {
+        LazyVStack(spacing: 20) {
             ForEach(widgets) { id in
                 widget(id)
             }

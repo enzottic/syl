@@ -40,7 +40,6 @@ struct UpcomingRecurringWidget: View {
                 UpcomingRecurringRow(rule: upcoming.rule, nextDate: upcoming.date)
                 if upcoming.id != rules.last?.id {
                     Divider()
-                        .padding(.leading, 48)
                 }
             }
         }

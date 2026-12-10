@@ -10,7 +10,7 @@ import SwiftData
 import WidgetKit
 import SageKit
 
-struct ExpenseList: View {
+        struct ExpenseList: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppRouter.self) private var appRouter
     @Environment(\.recurringReminders) private var reminders
@@ -48,6 +48,7 @@ struct ExpenseList: View {
                         }
                 }
                 .buttonStyle(.plain)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 .accessibilityIdentifier("expense-row-\(expense.name)")
                 .swipeActions {
                     Button("Delete") { confirmDeletion(of: expense) }

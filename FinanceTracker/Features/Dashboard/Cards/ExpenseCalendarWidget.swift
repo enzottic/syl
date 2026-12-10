@@ -24,38 +24,15 @@ struct ExpenseCalendarWidget: View {
                                           existingRecurringExpenses: existingRecurringExpenses, calendar: calendar)
         let levels = HeatLevels(days: month.days, today: calendar.startOfDay(for: .now))
 
-        VStack(spacing: 12) {
-            ViewThatFits(in: .horizontal) {
+        ViewThatFits(in: .horizontal) {
+            calendarGrid(month, levels: levels)
+                .frame(minWidth: minimumDayWidth * 7 + 24)
+            ScrollView(.horizontal) {
                 calendarGrid(month, levels: levels)
                     .frame(minWidth: minimumDayWidth * 7 + 24)
-                ScrollView(.horizontal) {
-                    calendarGrid(month, levels: levels)
-                        .frame(minWidth: minimumDayWidth * 7 + 24)
-                }
             }
-            legend
         }
         .onChange(of: selectedMonth) { selectedDate = nil }
-    }
-
-    private var legend: some View {
-        HStack(spacing: 4) {
-            Text("Less")
-            ForEach(0..<HeatLevels.count, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(HeatLevels.fill(for: level))
-                    .frame(width: 11, height: 11)
-            }
-            Text("More")
-            Spacer()
-            RoundedRectangle(cornerRadius: 3)
-                .strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                .frame(width: 11, height: 11)
-            Text("Upcoming")
-        }
-        .font(.caption2)
-        .foregroundStyle(.secondary)
-        .accessibilityHidden(true)
     }
 
     private func calendarGrid(_ month: SpendingCalendarMonth, levels: HeatLevels) -> some View {
@@ -128,6 +105,9 @@ struct ExpenseCalendarWidget: View {
                 } else if !day.upcomingExpenses.isEmpty {
                     RoundedRectangle(cornerRadius: 8)
                         .strokeBorder(Color(.separator), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                } else if isFuture {
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(Color(.separator), lineWidth: 1)
                 }
             }
         }
@@ -200,8 +180,6 @@ struct ExpenseCalendarWidget: View {
 /// Buckets recorded spending by quartile among the month's spending days, so
 /// a single large bill like rent doesn't wash out every other day.
 private struct HeatLevels {
-    static let count = 5
-
     private let thresholds: [Double]
     private let today: Date
 

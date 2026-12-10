@@ -83,11 +83,6 @@ struct SingleCategoryUtilizationWidget: View {
                         .font(.caption)
                         .foregroundStyle(isOverBudget ? .red : .secondary)
                 }
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
             }
             .monospacedDigit()
             .lineLimit(1)
