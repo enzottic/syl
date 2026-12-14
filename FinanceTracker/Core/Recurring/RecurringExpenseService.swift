@@ -26,8 +26,14 @@ final class RecurringExpenseService {
         self.modelContext = modelContext
     }
 
-    /// Repairs duplicates and generates missing expenses for all rules through the given date.
-    /// An occurrence key, and not only the rule cursor, makes repeated calls safe.
+    func rule(for expense: Expense) throws -> RecurringExpenseRule? {
+        guard let id = expense.recurringExpenseId else { return nil }
+        var descriptor = FetchDescriptor<RecurringExpenseRule>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
+    }
+
+    /// Repair and generation share a transaction. Occurrence keys make retries safe even with a stale cursor.
     @discardableResult
     func generateAllExpenses(through date: Date, calendar: Calendar = .current) throws -> RecurringExpenseMaintenanceResult {
         do {
@@ -81,23 +87,11 @@ final class RecurringExpenseService {
                 scheduledDate: generationDate
             )
 
-            if existingKeys.contains(occurrenceKey) {
-                skippedCount += 1
-            } else {
-                let expense = Expense(
-                    name: rule.name,
-                    amount: rule.amount,
-                    category: rule.category,
-                    date: generationDate,
-                    tags: rule.tags ?? [],
-                    note: rule.note,
-                    recurringExpenseId: rule.id,
-                    recurringOccurrenceKey: occurrenceKey,
-                    account: rule.account
-                )
-                modelContext.insert(expense)
-                existingKeys.insert(occurrenceKey)
+            if existingKeys.insert(occurrenceKey).inserted {
+                modelContext.insert(rule.expense(on: generationDate))
                 generatedCount += 1
+            } else {
+                skippedCount += 1
             }
 
             rule.lastGeneratedDate = generationDate

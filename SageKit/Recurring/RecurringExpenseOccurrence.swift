@@ -1,5 +1,15 @@
 import Foundation
 
+extension RecurringExpenseRule {
+    public func expense(on date: Date) -> Expense {
+        Expense(
+            name: name, amount: amount, category: category, date: date, tags: tags ?? [], note: note,
+            recurringExpenseId: id, recurringOccurrenceKey: RecurringExpenseOccurrence.key(ruleID: id, scheduledDate: date),
+            account: account
+        )
+    }
+}
+
 public nonisolated enum RecurringExpenseOccurrence {
     // The exact conversion used by repair, without trapping on untrusted backup dates.
     public static func safeKey(ruleID: UUID, scheduledDate: Date) -> String? {

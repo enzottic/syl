@@ -35,6 +35,11 @@ struct RecurringExpenseServiceTests {
         #expect(expenses.map(\.recurringScheduledDate) == [start, secondOccurrence, end])
         #expect(rule.lastGeneratedDate == end)
         #expect(expenses.allSatisfy { $0.recurringExpenseId == rule.id })
+        let generated = try #require(expenses.first)
+        #expect(try service.rule(for: generated) === rule)
+        context.delete(rule)
+        try context.save()
+        #expect(try service.rule(for: generated) == nil)
     }
 
     @Test @MainActor
