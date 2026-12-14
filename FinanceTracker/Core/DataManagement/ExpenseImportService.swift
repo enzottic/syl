@@ -31,15 +31,26 @@ nonisolated struct ExpenseImportResult: Equatable, Sendable {
 nonisolated struct ExpenseImportPlan: Equatable {
     let source: ExpenseImportSource
     let currency: String
-    let creatingTagNames: [String]
-    let result: ExpenseImportResult
     fileprivate let added: Set<Int>
     fileprivate let matches: [Int: ExpenseImportIdentity]
     fileprivate let tagMatches: [String: PersistentIdentifier]
     fileprivate let tagIDs: [String: UUID]
-    fileprivate let newTags: [String: String]
+    fileprivate let missingTags: [String: String]
     fileprivate let addedRules: Set<Int>
     fileprivate let ruleMatches: [Int: PersistentIdentifier]
+
+    // Only CSV tags are optional. A backup restores every referenced tag by ID.
+    var selectedCSVTags: Set<String> = []
+    var unknownCSVTags: [String] { source.isCSV ? missingTags.keys.sorted() : [] }
+
+    fileprivate var newTags: [String: String] {
+        source.isCSV ? missingTags.filter { selectedCSVTags.contains($0.key) } : missingTags
+    }
+
+    var result: ExpenseImportResult {
+        ExpenseImportResult(inserted: added.count, skipped: matches.count, newTags: newTags.count,
+                            insertedRules: addedRules.count, skippedRules: ruleMatches.count)
+    }
 }
 
 private nonisolated struct ExpenseImportIdentity: Equatable {
@@ -80,18 +91,18 @@ struct ExpenseImportService {
     }
 
     /// A read-only review of persisted identities, not a similarity comparison.
-    func plan(_ source: ExpenseImportSource, ledgerCurrencyCode: String, creatingTagNames: [String] = []) throws -> ExpenseImportPlan {
+    func plan(_ source: ExpenseImportSource, ledgerCurrencyCode: String) throws -> ExpenseImportPlan {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
-        return try plan(source, currency: ledgerCurrencyCode, creatingTagNames: creatingTagNames, context: context)
+        return try plan(source, currency: ledgerCurrencyCode, context: context)
     }
 
-    private func plan(_ source: ExpenseImportSource, currency: String, creatingTagNames: [String], context: ModelContext) throws -> ExpenseImportPlan {
+    private func plan(_ source: ExpenseImportSource, currency: String, context: ModelContext) throws -> ExpenseImportPlan {
         var added = Set<Int>()
         var matches: [Int: ExpenseImportIdentity] = [:]
         var tagMatches: [String: PersistentIdentifier] = [:]
         var tagIDs: [String: UUID] = [:]
-        var newTags: [String: String] = [:]
+        var missingTags: [String: String] = [:]
         var addedRules = Set<Int>()
         var ruleMatches: [Int: PersistentIdentifier] = [:]
         let tags = try context.fetch(FetchDescriptor<ExpenseTag>())
@@ -148,8 +159,9 @@ struct ExpenseImportService {
                 if let local = group.first {
                     tagMatches[key] = local.persistentModelID
                     tagIDs[key] = local.id
+                } else {
+                    missingTags[key] = tag.name
                 }
-                else { newTags[key] = tag.name }
             }
         case .csv(let rows):
             try ExpenseCSVCodec.validateCurrency(rows, ledgerCurrencyCode: currency, allowLegacy: true)
@@ -161,14 +173,13 @@ struct ExpenseImportService {
                 if let tag = group.first {
                     tagMatches[name] = tag.persistentModelID
                     tagIDs[name] = tag.id
+                } else {
+                    missingTags[name] = name
                 }
-                else if creatingTagNames.contains(name) { newTags[name] = name }
             }
         }
-        return ExpenseImportPlan(source: source, currency: currency, creatingTagNames: creatingTagNames,
-                                 result: .init(inserted: added.count, skipped: matches.count, newTags: newTags.count,
-                                               insertedRules: addedRules.count, skippedRules: ruleMatches.count),
-                                 added: added, matches: matches, tagMatches: tagMatches, tagIDs: tagIDs, newTags: newTags,
+        return ExpenseImportPlan(source: source, currency: currency, added: added, matches: matches,
+                                 tagMatches: tagMatches, tagIDs: tagIDs, missingTags: missingTags,
                                  addedRules: addedRules, ruleMatches: ruleMatches)
     }
 
@@ -187,14 +198,15 @@ struct ExpenseImportService {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
         do {
-            let current = try plan(reviewed.source, currency: reviewed.currency, creatingTagNames: reviewed.creatingTagNames, context: context)
+            let current = try plan(reviewed.source, currency: reviewed.currency, context: context)
             guard current.added == reviewed.added,
                   current.matches.mapValues(\.persistentID) == reviewed.matches.mapValues(\.persistentID),
-                   current.tagMatches == reviewed.tagMatches, current.tagIDs == reviewed.tagIDs,
-                   current.addedRules == reviewed.addedRules, current.ruleMatches == reviewed.ruleMatches,
-                  current.newTags == reviewed.newTags else { throw ExpenseImportError.changed }
+                  current.tagMatches == reviewed.tagMatches, current.tagIDs == reviewed.tagIDs,
+                  current.addedRules == reviewed.addedRules, current.ruleMatches == reviewed.ruleMatches,
+                  current.missingTags == reviewed.missingTags else { throw ExpenseImportError.changed }
             try Task.checkCancellation()
-            guard current.result.totalInserted > 0 else { return current.result }
+            let result = reviewed.result
+            guard result.totalInserted > 0 else { return result }
             var resolvedTags: [String: ExpenseTag] = [:]
             for (key, id) in current.tagMatches {
                 guard let tag = context.model(for: id) as? ExpenseTag else { throw ExpenseImportError.changed }
@@ -204,7 +216,7 @@ struct ExpenseImportService {
             if case .backup(let backup) = current.source {
                 backupTags = Dictionary(uniqueKeysWithValues: backup.tags.map { ($0.id.lowercased(), $0) })
             } else { backupTags = [:] }
-            for (key, name) in current.newTags {
+            for (key, name) in reviewed.newTags {
                 let tag = ExpenseTag(name: name, uiColor: .systemGray, emoji: "", symbolName: "tag")
                 if !current.source.isCSV { tag.id = UUID(uuidString: key)! }
                 if let appearance = backupTags[key]?.appearance {
@@ -263,7 +275,7 @@ struct ExpenseImportService {
             guard try currencyGate() == current.currency else { throw ExpenseImportError.currencyChanged }
             let reader = ModelContext(modelContainer)
             reader.autosaveEnabled = false
-            let final = try plan(current.source, currency: current.currency, creatingTagNames: current.creatingTagNames, context: reader)
+            let final = try plan(current.source, currency: current.currency, context: reader)
             guard final == current else { throw ExpenseImportError.changed }
             for (key, id) in current.tagMatches {
                 guard let latest = reader.model(for: id) as? ExpenseTag, let staged = resolvedTags[key] else {
@@ -278,6 +290,7 @@ struct ExpenseImportService {
                 staged.emoji = latest.emoji
                 staged.symbolName = latest.symbolName
                 staged.budget = latest.budget
+                staged.isHiddenFromExpenseEntry = latest.isHiddenFromExpenseEntry
                 staged.expenses = latest.expenses?.compactMap { context.model(for: $0.persistentModelID) as? Expense }
                 staged.taggedExpenses = (latest.taggedExpenses ?? []).compactMap { context.model(for: $0.persistentModelID) as? Expense } + additions
                 staged.recurringRules = latest.recurringRules?.compactMap { context.model(for: $0.persistentModelID) as? RecurringExpenseRule }
@@ -286,21 +299,10 @@ struct ExpenseImportService {
             try Task.checkCancellation()
             // No yield or progress callback may occur between these checks and the commit.
             try save(context)
-            return current.result
+            return result
         } catch {
             context.rollback()
             throw error
         }
-    }
-
-    /// CSV compatibility API: every row appends with a fresh UUID.
-    func importExpenses(
-        _ expenses: [ExportableExpense], ledgerCurrencyCode: String, allowLegacy: Bool = false,
-        creatingTagNames: [String] = [], progress: (Int) -> Void = { _ in },
-        save: (ModelContext) throws -> Void = { try $0.save() }
-    ) async throws -> Int {
-        try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: ledgerCurrencyCode, allowLegacy: allowLegacy)
-        let review = try plan(.csv(expenses), ledgerCurrencyCode: ledgerCurrencyCode, creatingTagNames: creatingTagNames)
-        return try await execute(review, allowLegacy: allowLegacy, currencyGate: { ledgerCurrencyCode }, progress: progress, save: save).inserted
     }
 }

@@ -35,8 +35,14 @@ struct ExpenseImportServiceTests {
         }
         var saveCount = 0
         var progressValues: [Int] = []
-        let count = try await ExpenseImportService(modelContainer: container).importExpenses(
-            rows, ledgerCurrencyCode: "USD", creatingTagNames: ["Known", "New", "New", "Unused"],
+        let importer = ExpenseImportService(modelContainer: container)
+        var plan = try importer.plan(.csv(rows), ledgerCurrencyCode: "USD")
+        #expect(plan.unknownCSVTags == ["New", "Skipped"])
+        #expect(plan.result.newTags == 0)
+        plan.selectedCSVTags = ["Known", "New", "Unused"]
+        #expect(plan.result.newTags == 1)
+        let result = try await importer.execute(
+            plan, currencyGate: { "USD" },
             progress: { completed in
                 progressValues.append(completed)
                 let reader = ModelContext(container)
@@ -55,7 +61,7 @@ struct ExpenseImportServiceTests {
             }
         )
 
-        #expect(count == rows.count)
+        #expect(result == plan.result && result.inserted == rows.count)
         #expect(saveCount == 1)
         #expect(progressValues == Array(1...60))
         #expect(original.name == "Pending edit")
@@ -100,8 +106,11 @@ struct ExpenseImportServiceTests {
         var saveCount = 0
 
         do {
-            _ = try await ExpenseImportService(modelContainer: container).importExpenses(
-                rows, ledgerCurrencyCode: "USD", creatingTagNames: ["New"],
+            let importer = ExpenseImportService(modelContainer: container)
+            var plan = try importer.plan(.csv(rows), ledgerCurrencyCode: "USD")
+            plan.selectedCSVTags = ["New"]
+            _ = try await importer.execute(
+                plan, currencyGate: { "USD" },
                 save: { context in
                     failedContext = context
                     saveCount += 1
@@ -156,8 +165,11 @@ struct ExpenseImportServiceTests {
         }
 
         do {
-            let count = try await ExpenseImportService(modelContainer: container).importExpenses(
-                rows, ledgerCurrencyCode: "USD", creatingTagNames: ["New"],
+            let importer = ExpenseImportService(modelContainer: container)
+            var plan = try importer.plan(.csv(rows), ledgerCurrencyCode: "USD")
+            plan.selectedCSVTags = ["New"]
+            let result = try await importer.execute(
+                plan, currencyGate: { "USD" },
                 progress: { completed in
                     guard completed == 27 else { return }
                     // Deterministic interleaving, not a test of automatic-save timing.
@@ -182,7 +194,7 @@ struct ExpenseImportServiceTests {
                 }
             )
             #expect(!shouldFail)
-            #expect(count == rows.count)
+            #expect(result.inserted == rows.count)
         } catch SaveFailure.expected {
             #expect(shouldFail)
         }
@@ -230,9 +242,12 @@ struct ExpenseImportServiceTests {
         }
 
         do {
-            _ = try await ExpenseImportService(modelContainer: container).importExpenses(
-                [valid, invalid], ledgerCurrencyCode: invalidField == "currency" ? "EUR" : "USD",
-                creatingTagNames: ["New"],
+            let importer = ExpenseImportService(modelContainer: container)
+            let currency = invalidField == "currency" ? "EUR" : "USD"
+            var plan = try importer.plan(.csv([valid, invalid]), ledgerCurrencyCode: currency)
+            plan.selectedCSVTags = ["New"]
+            _ = try await importer.execute(
+                plan, currencyGate: { currency },
                 progress: { _ in Issue.record("Insertion started before complete validation.") },
                 save: { _ in Issue.record("Save called for an invalid batch.") }
             )
@@ -256,8 +271,10 @@ struct ExpenseImportServiceTests {
         let csv = "name,date,amount,category,tag,note\nRefund,2026-08-12T18:30:00Z,-12.34,Wants,New,"
         let rows = try ExpenseCSVCodec.decode(csv)
         for _ in 0..<2 {
-            let count = try await service.importExpenses(rows, ledgerCurrencyCode: "USD", allowLegacy: true, creatingTagNames: ["New"])
-            #expect(count == 1)
+            var plan = try service.plan(.csv(rows), ledgerCurrencyCode: "USD")
+            plan.selectedCSVTags = Set(plan.unknownCSVTags)
+            let result = try await service.execute(plan, allowLegacy: true, currencyGate: { "USD" })
+            #expect(result.inserted == 1)
         }
         let reader = ModelContext(container)
         let persisted = try reader.fetch(FetchDescriptor<Expense>())
@@ -284,10 +301,10 @@ struct ExpenseImportServiceTests {
         let csv = try ExpenseCSVCodec.encode(rows, currencyCode: "USD")
         let decoded = try ExpenseCSVCodec.decode(csv)
         let restored = try SageModelContainer.make(for: .test)
-        let count = try await ExpenseImportService(modelContainer: restored).importExpenses(
-            decoded, ledgerCurrencyCode: "USD"
-        )
-        #expect(count == 1)
+        let importer = ExpenseImportService(modelContainer: restored)
+        let plan = try importer.plan(.csv(decoded), ledgerCurrencyCode: "USD")
+        let result = try await importer.execute(plan, currencyGate: { "USD" })
+        #expect(result.inserted == 1)
         let restoredReader = ModelContext(restored)
         let expense = try #require(restoredReader.fetch(FetchDescriptor<Expense>()).first)
         #expect(expense.amount == amount)
@@ -306,8 +323,11 @@ struct ExpenseImportServiceTests {
             let rows = (0..<60).map { index in
                 ExportableExpense(name: "Cancelled \(index)", date: .now, amount: 4, category: "Needs", tag: "New", note: "", currencyCode: "USD")
             }
-            return try await ExpenseImportService(modelContainer: container).importExpenses(
-                rows, ledgerCurrencyCode: "USD", creatingTagNames: ["New"],
+            let importer = ExpenseImportService(modelContainer: container)
+            var plan = try importer.plan(.csv(rows), ledgerCurrencyCode: "USD")
+            plan.selectedCSVTags = ["New"]
+            return try await importer.execute(
+                plan, currencyGate: { "USD" },
                 progress: { completed in
                     if completed == 26 {
                         withUnsafeCurrentTask { $0?.cancel() }

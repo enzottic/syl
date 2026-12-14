@@ -1,431 +1,251 @@
-import SwiftUI
-import SwiftData
-import UniformTypeIdentifiers
 import SageKit
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
 
 struct ExpenseBackupSettingsSection: View {
-    @Environment(\.modelContext) var modelContext
-    @Environment(AppConfiguration.self) var config
-    @Environment(AppRouter.self) var appRouter
-    
-    @State private var showFileImporter: Bool = false
-    @State private var showImportConfirmation: Bool = false
-    @State private var pendingSource: ExpenseImportSource?
-    @State private var importPlan: ExpenseImportPlan?
-    @State private var legacyCurrencyConsent = false
-    @State private var operationError: String?
-    @State private var exportedURL: URL?
-    @State private var exportDocument: ExpenseExportDocument?
-    @State private var showFileExporter = false
-    @State private var importTask: Task<Void, Never>?
-    @State private var pendingImportCurrencyCode: String?
-    // Nil means unresolved/cancelled; an empty selection means explicitly skipping new tags.
-    @State private var pendingImportTagNames: [String]?
-    @State private var unknownTagNames: [String] = []
-    @State private var showUnknownTagsSheet: Bool = false
-    @State private var isReadingImport = false
-    @State private var isImporting = false
-    @State private var isExporting = false
-    @State private var importedExpenseCount = 0
-    @State private var importTotal = 0
-    
-    let expenseExporter = ExpenseBackupService.shared
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppConfiguration.self) private var config
+    @Environment(AppRouter.self) private var router
 
-    private var isWorking: Bool {
-        isReadingImport || isImporting || isExporting || showFileExporter
-    }
+    @State private var showFileImporter = false
+    @State private var selectedFile: ImportFile?
+    @State private var exportFormat: ExpenseDocument.Format?
+    @State private var document: ExpenseDocument?
+    @State private var errorMessage: String?
 
     var body: some View {
         List {
             Section {
-
-                Button {
-                    exportExpenses(csv: false)
-                } label: {
+                Button { exportFormat = .backup } label: {
                     SettingsListItem(text: "Create Syl Backup", icon: "doc.badge.arrow.up", color: .orange)
                 }
-                .disabled(isWorking)
-                Button {
-                    exportExpenses(csv: true)
-                } label: {
+                Button { exportFormat = .csv } label: {
                     SettingsListItem(text: "Export CSV", icon: "tablecells", color: .orange)
                 }
-                .disabled(isWorking)
             } header: {
                 Text("Backup")
             } footer: {
-                Text("A Syl Backup preserve expenses, recurring rules, and tags. It is meant for importing back into Syl. CSV backups only include expenses and are meant for other uses like in spreadsheets.")
-            }
-            
-            Section {
-                Button {
-                    guard !isWorking else { return }
-                    showFileImporter = true
-                } label: {
-                    SettingsListItem(text: "Import File", icon: "square.and.arrow.down", color: .green)
-                }
-                .disabled(isWorking)
+                Text("A Syl backup preserves expenses, recurring rules, and their tags. Use CSV to open expenses in a spreadsheet.")
             }
 
-            if let operationError {
-                Section("Could Not Complete") {
-                    Text(operationError).foregroundStyle(.red).textSelection(.enabled)
+            Section {
+                Button { showFileImporter = true } label: {
+                    SettingsListItem(text: "Import File", icon: "square.and.arrow.down", color: .green)
                 }
             }
+            if exportFormat != nil { ProgressView("Creating export") }
         }
+        .disabled(exportFormat != nil || document != nil)
         .settingsBackground()
         .navigationTitle("Backup")
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
-            if isWorking {
-                operationProgress
-            }
-        }
-        .fileImporter(
-            isPresented: $showFileImporter,
-            allowedContentTypes: [UTType.json, UTType.commaSeparatedText],
-            allowsMultipleSelection: false,
-            onCompletion: importExpenses
-        )
-        .fileExporter(
-            isPresented: $showFileExporter,
-            document: exportDocument,
-            contentTypes: [exportedURL?.pathExtension == "csv" ? .commaSeparatedText : .json],
-            defaultFilename: exportedURL?.deletingPathExtension().lastPathComponent,
-            onCompletion: { result in
-                defer { clearExport() }
-                switch result {
-                case .success:
-                    appRouter.showToast(SageToast(message: "Saved expense backup file", kind: .success))
-                case .failure(let error):
-                    let nsError = error as NSError
-                    if nsError.domain != NSCocoaErrorDomain || nsError.code != NSUserCancelledError {
-                        operationError = error.localizedDescription
-                    }
-                }
-            },
-            onCancellation: clearExport
-        )
-        .sheet(isPresented: $showImportConfirmation, onDismiss: clearPendingImport) {
-            importSummary
-        }
-        .sheet(isPresented: $showUnknownTagsSheet, onDismiss: {
-            if pendingImportTagNames != nil {
-                prepareReview()
-                showImportConfirmation = true
-            } else {
-                clearPendingImport()
-            }
-        }) {
-            UnknownTagsSheet(
-                unknownTagNames: unknownTagNames,
-                onResolve: { selectedNames in
-                    pendingImportTagNames = selectedNames
-                    showUnknownTagsSheet = false
-                }
-            )
-            .presentationDetents([.medium])
-        }
-    }
-
-    @ViewBuilder
-    private var operationProgress: some View {
-        VStack(spacing: 6) {
-            if isImporting {
-                ProgressView(value: Double(importedExpenseCount), total: Double(max(importTotal, 1))) {
-                    Text(importedExpenseCount == importTotal ? "Saving import" : "Preparing import")
-                } currentValueLabel: {
-                    Text("\(importedExpenseCount) of \(importTotal)")
-                }
-            } else if isReadingImport {
-                ProgressView("Preparing import")
-            } else {
-                ProgressView("Creating export")
-            }
-        }
-        .font(.subheadline)
-        .padding()
-        .frame(maxWidth: .infinity)
-        .background(.bar)
-        .accessibilityElement(children: .combine)
-    }
-    
-    private func importExpenses(filePickerResult: Result<[URL], any Error>) {
-        guard !isWorking else { return }
-        clearPendingImport()
-        operationError = nil
-        do {
-            let urls = try filePickerResult.get()
-            guard let url = urls.first else { return }
-            let currency = config.ledgerCurrencyCode
-            let scoped = url.startAccessingSecurityScopedResource()
-            isReadingImport = true
-            Task {
-                defer {
-                    if scoped { url.stopAccessingSecurityScopedResource() }
-                    isReadingImport = false
-                }
-                do {
-                    let source = try await expenseExporter.readExpenses(from: url)
-                    pendingSource = source
-                    pendingImportCurrencyCode = currency
-                    if case .csv(let rows) = source {
-                        let reader = ModelContext(modelContext.container)
-                        reader.autosaveEnabled = false
-                        let known = Set(try reader.fetch(FetchDescriptor<ExpenseTag>()).map(\.name))
-                        unknownTagNames = Set(rows.flatMap(\.tagNames)).subtracting(known).sorted()
-                    }
-                    prepareReview()
-                    if !unknownTagNames.isEmpty, importPlan != nil {
-                        showUnknownTagsSheet = true
-                    } else {
-                        showImportConfirmation = true
-                    }
-                } catch { operationError = error.localizedDescription }
-            }
-        } catch {
-            let nsError = error as NSError
-            if nsError.domain != NSCocoaErrorDomain || nsError.code != NSUserCancelledError {
-                operationError = error.localizedDescription
-            }
-        }
-    }
-
-    private func exportExpenses(csv: Bool) {
-        guard !isWorking else { return }
-        isExporting = true
-        operationError = nil
-        clearExport()
-        Task {
-            defer { isExporting = false }
+        .task(id: exportFormat) {
+            guard let exportFormat else { return }
+            defer { self.exportFormat = nil }
             do {
-                let currency = config.ledgerCurrencyCode
-                if csv {
-                    exportedURL = try await expenseExporter.exportCSV(modelContainer: modelContext.container, currencyCode: currency)
-                } else {
-                    exportedURL = try await expenseExporter.createBackup(modelContainer: modelContext.container, currencyCode: currency)
-                }
-                if let url = exportedURL {
-                    exportDocument = try await Task.detached(priority: .userInitiated) {
-                        ExpenseExportDocument(data: try Data(contentsOf: url))
-                    }.value
-                    showFileExporter = true
-                }
+                let file = try await ExpenseDocument(exportFormat, modelContainer: modelContext.container,
+                                                     currencyCode: config.ledgerCurrencyCode)
+                if !Task.isCancelled { document = file }
             } catch {
-                clearExport()
-                operationError = error.localizedDescription
+                errorMessage = error.localizedDescription
             }
         }
+        .fileExporter(
+            isPresented: $document.isPresent(),
+            document: document,
+            contentType: document?.contentType ?? .json,
+            defaultFilename: document?.filename
+        ) { result in
+            switch result {
+            case .success:
+                router.showToast(SageToast(message: "Saved expense backup file", kind: .success))
+            case .failure(let error):
+                showFileError(error)
+            }
+        }
+        .fileImporter(isPresented: $showFileImporter, allowedContentTypes: ExpenseDocument.readableContentTypes) { result in
+            switch result {
+            case .success(let url):
+                selectedFile = ImportFile(url: url, currency: config.ledgerCurrencyCode)
+            case .failure(let error):
+                showFileError(error)
+            }
+        }
+        .sheet(item: $selectedFile) { file in
+            ImportReview(file: file)
+        }
+        .errorAlert("Could Not Complete", message: $errorMessage)
     }
 
-    private func clearExport() {
-        if let exportedURL { try? FileManager.default.removeItem(at: exportedURL) }
-        exportedURL = nil
-        exportDocument = nil
+    private func showFileError(_ error: Error) {
+        if (error as? CocoaError)?.code != .userCancelled { errorMessage = error.localizedDescription }
     }
+}
 
-    private func prepareReview() {
-        importPlan = nil
-        guard let pendingSource, let currency = pendingImportCurrencyCode else { return }
-        do {
-            importPlan = try ExpenseImportService(modelContainer: modelContext.container).plan(
-                pendingSource, ledgerCurrencyCode: currency, creatingTagNames: pendingImportTagNames ?? []
-            )
-        } catch { operationError = error.localizedDescription }
-    }
+private struct ImportFile: Identifiable {
+    let url: URL
+    let currency: String
+    var id: URL { url }
+}
 
-    private var importSummary: some View {
+private struct ImportReview: View {
+    let file: ImportFile
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppConfiguration.self) private var config
+    @Environment(AppRouter.self) private var router
+
+    @State private var plan: ExpenseImportPlan?
+    @State private var legacyCurrencyConsent = false
+    @State private var importTask: Task<Void, Never>?
+    @State private var completed = 0
+    @State private var errorMessage: String?
+
+    private var importer: ExpenseImportService { ExpenseImportService(modelContainer: modelContext.container) }
+
+    var body: some View {
         NavigationStack {
             Form {
-                if let plan = importPlan {
-                    Section {
-                        LabeledContent("Currency", value: plan.currency)
-                        LabeledContent("Expenses to Add", value: String(plan.result.inserted))
-                        LabeledContent("Expenses to Skip", value: String(plan.result.skipped))
-                        if plan.source.ruleCount > 0 {
-                            LabeledContent("Recurring Rules to Add", value: String(plan.result.insertedRules))
-                            LabeledContent("Recurring Rules to Skip", value: String(plan.result.skippedRules))
-                        }
-                        LabeledContent("Tags to Create", value: String(plan.result.newTags))
-                    } header: {
-                        Text("Summary")
-                    }
-                    if plan.source.requiresCurrencyConsent {
-                        Section {
-                            Toggle("These amounts were entered in \(plan.currency)", isOn: $legacyCurrencyConsent)
-                        } header: {
-                            Text("Confirm Legacy Currency")
-                        } footer: {
-                            Text("This CSV has no currency information. Confirm before importing.")
-                        }
-                    }
-                    if isImporting {
-                        Section { operationProgress }
-                    } else if plan.result.totalInserted > 0 {
-                        Section {
-                            Button(plan.source.isCSV ? "Add Every Row" : (plan.source.ruleCount > 0 ? "Add Missing Items" : "Add Missing Expenses")) {
-                                guard !isWorking else { return }
-                                isImporting = true
-                                importTask = Task { await importPendingExpenses() }
-                            }
-                            .disabled(isWorking || (plan.source.requiresCurrencyConsent && !legacyCurrencyConsent))
-                        }
-                    } else {
-                        Text(plan.source.ruleCount > 0 ? "All expenses and recurring rules are already present. Nothing will be saved." : (plan.source.count == 0 ? "This file contains no expenses." : "All expenses are already present. Nothing will be saved."))
+                if let errorMessage {
+                    Section("Could Not Complete") {
+                        Text(errorMessage).foregroundStyle(.red).textSelection(.enabled)
                     }
                 }
-                if let operationError {
-                    Section("Could Not Complete") { Text(operationError).foregroundStyle(.red).textSelection(.enabled) }
+                if let plan {
+                    review(plan)
+                } else if errorMessage == nil {
+                    ProgressView("Preparing import")
                 }
             }
             .navigationTitle("Review Import")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(isImporting ? "Cancel Import" : (importPlan?.result.totalInserted == 0 ? "Done" : "Cancel")) {
-                        if isImporting { importTask?.cancel() }
-                        else { showImportConfirmation = false }
-                    }
-                }
-            }
-            .interactiveDismissDisabled(isImporting)
-        }
-    }
-
-    private func importPendingExpenses() async {
-        defer { isImporting = false; importTask = nil }
-        guard let importPlan else { return }
-        operationError = nil
-        importedExpenseCount = 0
-        importTotal = importPlan.result.totalInserted
-        do {
-            let result = try await ExpenseImportService(modelContainer: modelContext.container).execute(
-                importPlan, allowLegacy: legacyCurrencyConsent,
-                currencyGate: { config.ledgerCurrencyCode },
-                progress: { importedExpenseCount = $0 }
-            )
-            showImportConfirmation = false
-            let message = importPlan.source.ruleCount > 0
-                ? "Added \(result.inserted) expenses and \(result.insertedRules) recurring rules; skipped \(result.skipped + result.skippedRules) existing items."
-                : "Added \(result.inserted) expenses; skipped \(result.skipped)."
-            appRouter.showToast(SageToast(message: message, kind: .success))
-        } catch is CancellationError {
-            operationError = "Import cancelled. No expenses or recurring rules were saved."
-        } catch {
-            operationError = error.localizedDescription
-            prepareReview()
-        }
-    }
-
-    private func clearPendingImport() {
-        pendingSource = nil
-        importPlan = nil
-        legacyCurrencyConsent = false
-        pendingImportCurrencyCode = nil
-        pendingImportTagNames = nil
-        unknownTagNames = []
-        showImportConfirmation = false
-    }
-}
-
-nonisolated private struct ExpenseExportDocument: FileDocument {
-    static let readableContentTypes: [UTType] = [.json, .commaSeparatedText]
-    let data: Data
-
-    init(data: Data) { self.data = data }
-
-    init(configuration: ReadConfiguration) throws {
-        guard let data = configuration.file.regularFileContents else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        self.data = data
-    }
-
-    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
-        FileWrapper(regularFileWithContents: data)
-    }
-}
-
-struct UnknownTagsSheet: View {
-    let unknownTagNames: [String]
-    let onResolve: ([String]) -> Void
-
-    @State private var selectedNames: Set<String>
-
-    init(unknownTagNames: [String], onResolve: @escaping ([String]) -> Void) {
-        self.unknownTagNames = unknownTagNames
-        self.onResolve = onResolve
-        _selectedNames = State(initialValue: Set(unknownTagNames))
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            VStack(spacing: 8) {
-                Image(systemName: "tag.slash.fill")
-                    .font(.system(size: 40))
-                    .foregroundStyle(.orange)
-                    .padding(.top, 24)
-
-                Text("Unknown Tags Found")
-                    .font(.title3.bold())
-
-                Text("\(unknownTagNames.count) tag\(unknownTagNames.count == 1 ? "" : "s") in this file don't exist yet. Select the ones you'd like to create, or skip to leave those expenses untagged.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 8)
-            }
-
-            List(unknownTagNames, id: \.self) { name in
-                Button {
-                    if selectedNames.contains(name) {
-                        selectedNames.remove(name)
+                    if let importTask {
+                        Button("Cancel Import") { importTask.cancel() }
                     } else {
-                        selectedNames.insert(name)
-                    }
-                } label: {
-                    HStack {
-                        Image(systemName: "tag.fill")
-                            .foregroundStyle(.orange)
-                        Text(name)
-                            .foregroundStyle(.primary)
-                        Spacer()
-                        if selectedNames.contains(name) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .foregroundStyle(.sageTint)
-                        } else {
-                            Image(systemName: "circle")
-                                .foregroundStyle(.secondary)
-                        }
+                        Button(plan?.result.totalInserted == 0 ? "Done" : "Cancel") { dismiss() }
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selectedNames.contains(name) ? .isSelected : [])
             }
-            .listStyle(.plain)
-
-            VStack(spacing: 10) {
-                Button {
-                    onResolve(unknownTagNames.filter { selectedNames.contains($0) })
-                } label: {
-                    Text(selectedNames.isEmpty ? "Continue Without Creating" : "Create \(selectedNames.count) Tag\(selectedNames.count == 1 ? "" : "s")")
-                        .font(.headline)
-                        .foregroundStyle(.black)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(.sage)
-                        .cornerRadius(15)
-                }
-
-                Button("Skip") {
-                    onResolve([])
-                }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        }
+        .interactiveDismissDisabled(importTask != nil)
+        .task {
+            guard plan == nil, errorMessage == nil else { return }
+            do {
+                let source = try await ExpenseDocument.read(from: file.url)
+                guard !Task.isCancelled else { return }
+                prepare(source, currency: file.currency)
+            } catch {
+                errorMessage = error.localizedDescription
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 16)
+        }
+        .onDisappear { importTask?.cancel() }
+    }
+
+    @ViewBuilder
+    private func review(_ plan: ExpenseImportPlan) -> some View {
+        let result = plan.result
+        let hasRules = plan.source.ruleCount > 0
+        Section("Summary") {
+            LabeledContent("Currency", value: plan.currency)
+            LabeledContent("Expenses to Add", value: String(result.inserted))
+            LabeledContent("Expenses to Skip", value: String(result.skipped))
+            if hasRules {
+                LabeledContent("Recurring Rules to Add", value: String(result.insertedRules))
+                LabeledContent("Recurring Rules to Skip", value: String(result.skippedRules))
+            }
+            LabeledContent("Tags to Create", value: String(result.newTags))
+        }
+        if importTask != nil {
+            ProgressView(value: Double(completed), total: Double(result.totalInserted)) {
+                Text(completed == result.totalInserted ? "Saving import" : "Preparing import")
+            } currentValueLabel: {
+                Text("\(completed) of \(result.totalInserted)")
+            }
+        } else if result.totalInserted == 0 {
+            if hasRules {
+                Text("All expenses and recurring rules are already present. Nothing will be saved.")
+            } else {
+                Text(plan.source.count == 0 ? "This file contains no expenses." : "All expenses are already present. Nothing will be saved.")
+            }
+        } else {
+            let names = plan.unknownCSVTags
+            if !names.isEmpty {
+                Section {
+                    ForEach(names, id: \.self) { name in
+                        Toggle(name, isOn: Binding(
+                            get: { plan.selectedCSVTags.contains(name) },
+                            set: { selected in
+                                if selected { self.plan?.selectedCSVTags.insert(name) }
+                                else { self.plan?.selectedCSVTags.remove(name) }
+                            }
+                        ))
+                    }
+                    Button(plan.selectedCSVTags.isEmpty ? "Select All" : "Skip All") {
+                        self.plan?.selectedCSVTags = plan.selectedCSVTags.isEmpty ? Set(names) : []
+                    }
+                } header: {
+                    Text("New CSV Tags")
+                } footer: {
+                    Text("Choose which missing tags to create. Skipping a tag still imports its expenses.")
+                }
+            }
+            if plan.source.requiresCurrencyConsent {
+                Section {
+                    Toggle("These amounts were entered in \(plan.currency)", isOn: $legacyCurrencyConsent)
+                } header: {
+                    Text("Confirm Legacy Currency")
+                } footer: {
+                    Text("This CSV has no currency information. Confirm before importing.")
+                }
+            }
+            Section {
+                Button(plan.source.isCSV ? "Add Every Row" : (hasRules ? "Add Missing Items" : "Add Missing Expenses")) {
+                    startImport(plan)
+                }
+                .disabled(plan.source.requiresCurrencyConsent && !legacyCurrencyConsent)
+            }
+        }
+    }
+
+    private func prepare(_ source: ExpenseImportSource, currency: String, selection: Set<String>? = nil) {
+        do {
+            var review = try importer.plan(source, ledgerCurrencyCode: currency)
+            let unknown = Set(review.unknownCSVTags)
+            review.selectedCSVTags = selection?.intersection(unknown) ?? unknown
+            plan = review
+        } catch {
+            plan = nil
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func startImport(_ plan: ExpenseImportPlan) {
+        guard importTask == nil else { return }
+        completed = 0
+        errorMessage = nil
+        importTask = Task {
+            defer { importTask = nil }
+            do {
+                let result = try await importer.execute(
+                    plan, allowLegacy: legacyCurrencyConsent,
+                    currencyGate: { config.ledgerCurrencyCode },
+                    progress: { completed = $0 }
+                )
+                let message = plan.source.ruleCount > 0
+                    ? "Added \(result.inserted) expenses and \(result.insertedRules) recurring rules; skipped \(result.skipped + result.skippedRules) existing items."
+                    : "Added \(result.inserted) expenses; skipped \(result.skipped)."
+                dismiss()
+                router.showToast(SageToast(message: message, kind: .success))
+            } catch is CancellationError {
+                errorMessage = "Import cancelled. No expenses or recurring rules were saved."
+            } catch {
+                errorMessage = error.localizedDescription
+                legacyCurrencyConsent = false
+                prepare(plan.source, currency: config.ledgerCurrencyCode, selection: plan.selectedCSVTags)
+            }
         }
     }
 }

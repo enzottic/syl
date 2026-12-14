@@ -398,6 +398,7 @@ struct ExpenseBackupImportTests {
         let result = try await service.execute(review, currencyGate: { "USD" }, progress: { _ in
             tag.name = "Renamed during import"
             tag.budget = 456
+            tag.isHiddenFromExpenseEntry = true
             matched.name = "Saved edit"
             removed.tags = []
             writer.insert(Expense(name: "New UI expense", amount: 2, tags: [tag]))
@@ -407,6 +408,7 @@ struct ExpenseBackupImportTests {
         let reader = ModelContext(container)
         let persistedTag = try #require(reader.fetch(FetchDescriptor<ExpenseTag>()).first)
         #expect(persistedTag.name == "Renamed during import" && persistedTag.budget == 456)
+        #expect(persistedTag.isHiddenFromExpenseEntry)
         #expect(Set((persistedTag.taggedExpenses ?? []).map(\.name)) == ["Saved edit", "New UI expense", "Backup"])
         #expect(try reader.fetch(FetchDescriptor<Expense>()).first { $0.name == "Remove tag during import" }?.tags?.isEmpty == true)
         #expect(try reader.fetch(FetchDescriptor<Expense>()).first { $0.name == "Backup" }?.tags?.first?.id == tag.id)
