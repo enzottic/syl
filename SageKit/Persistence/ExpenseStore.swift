@@ -115,7 +115,7 @@ final public class ExpenseStore {
     }
 
     /// Siri and Shortcuts writes must not save or roll back pending edits in the app's context.
-    private func isolatedWrite<Result>(
+    func isolatedWrite<Result>(
         save: (ModelContext) throws -> Void,
         _ body: (ModelContext) throws -> Result
     ) throws -> Result {
@@ -187,6 +187,11 @@ final public class ExpenseStore {
             predicate: #Predicate { ids.contains($0.id) }
         )
         return try context.fetch(descriptor)
+    }
+
+    public func fetchAllTags() throws -> [ExpenseTag] {
+        try requireAvailable()
+        return try context.fetch(FetchDescriptor<ExpenseTag>(sortBy: [SortDescriptor(\.name)]))
     }
 
     public func fetchRecentExpenses(limit: Int = 10) throws -> [Expense] {
