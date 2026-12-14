@@ -205,6 +205,104 @@ struct ExpenseBatchTests {
     }
 
     @Test @MainActor
+    func confirmationKeepsThePreparedIdentityDateAndInferencesButRejectsCurrencyChanges() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let previous = Expense(name: "Cafe", amount: 3, category: .wants)
+        store.addExpense(previous)
+        try store.save()
+        var intent = BatchAddExpensesIntent()
+        intent.expenseStore = store
+        intent.currencyCodeProvider = { "USD" }
+        intent.expensesJSON = #"[{"name":"Cafe","amount":"4.50"}]"#
+        let prepared = try await intent.prepareBatch()
+        let preview = try #require(prepared.preview.added.first)
+        #expect(preview.expense.category == "Wants")
+
+        previous.category = .needs
+        try store.save()
+        intent.currencyCodeProvider = { "EUR" }
+        #expect(throws: ExpenseBatchError.currencyMismatch(expected: "EUR", actual: "USD")) {
+            try intent.commitBatch(prepared)
+        }
+        #expect(try store.fetchExpenses().count == 1)
+        intent.currencyCodeProvider = { "USD" }
+        let committed = try intent.commitBatch(prepared)
+        #expect(committed.added == [preview])
+    }
+
+    @Test @MainActor
+    func concurrentImportsNeverLeaveUnusedOrDuplicateTags() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let first = ExpenseBatchItem(id: UUID(), name: "Coffee", amount: 4, category: .wants)
+        let batch = try await store.prepareBatch([
+            ExpenseBatchItem(id: first.id, name: first.name, amount: 4, category: .wants, tagNames: ["Unused"]),
+            ExpenseBatchItem(name: "Train", amount: 3, category: .needs, tagNames: ["Transit", "transit"])
+        ], currencyCode: "USD", options: .init(createMissingTags: true))
+        _ = try await store.addExpensesAndSave([first], currencyCode: "USD")
+        let other = ExpenseTag(name: "TRANSIT", uiColor: .blue, emoji: "")
+        store.context.insert(other)
+        try store.save()
+
+        let result = try store.commit(batch)
+        #expect(result.skipped.first?.id == first.id)
+        #expect(result.totalAddedAmount == 3)
+        #expect(result.createdTags.isEmpty)
+        #expect(result.added.first?.expense.tagIDs == [other.id])
+        #expect(try store.fetchAllTags().map(\.id) == [other.id])
+        #expect(try store.fetchExpenses().count == 2)
+    }
+
+    @Test @MainActor
+    func conflictingNewTagNamesAfterConfirmationAbortTheWholeBatch() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let batch = try await store.prepareBatch([
+            ExpenseBatchItem(name: "Bus", amount: 3, category: .needs, tagNames: ["Transit"]),
+            ExpenseBatchItem(name: "Lunch", amount: 9, category: .wants, tagNames: ["Dining"])
+        ], currencyCode: "USD", options: .init(createMissingTags: true))
+        for name in ["Dining", " DINING "] {
+            store.context.insert(ExpenseTag(name: name, uiColor: .orange, emoji: ""))
+        }
+        try store.save()
+
+        #expect(throws: ExpenseBatchError.ambiguousTagName("Dining")) { try store.commit(batch) }
+        #expect(try store.fetchExpenses().isEmpty)
+        #expect(try store.fetchAllTags().count == 2)
+    }
+
+    @Test @MainActor
+    func removedTagAbortsTheEntireConfirmedWrite() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let tag = ExpenseTag(name: "Dining", uiColor: .orange, emoji: "")
+        let id = tag.id
+        store.context.insert(tag)
+        try store.save()
+        let batch = try await store.prepareBatch([
+            ExpenseBatchItem(name: "Bus", amount: 3, category: .needs, tagNames: ["Transit"]),
+            ExpenseBatchItem(name: "Lunch", amount: 9, category: .wants, tagIDs: [id])
+        ], currencyCode: "USD", options: .init(createMissingTags: true))
+        store.context.delete(tag)
+        try store.save()
+        #expect(throws: ExpenseStore.WriteError.missingTag(id)) { try store.commit(batch) }
+        #expect(try store.fetchExpenses().isEmpty)
+        #expect(try store.fetchAllTags().isEmpty)
+    }
+
+    @Test @MainActor
+    func shortcutRejectsMalformedAndSubMinorAmountsWithoutPartialImports() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        var intent = BatchAddExpensesIntent()
+        intent.expenseStore = store
+        intent.currencyCodeProvider = { "USD" }
+        for amount in ["\"12.50USD\"", "\"1,25\"", "\"1e\"", "true", "12.3400000000000000009"] {
+            intent.expensesJSON = """
+            [{"name":"Valid","amount":5,"category":"Wants"},{"name":"Bad","amount":\(amount),"category":"Needs"}]
+            """
+            await #expect(throws: ExpenseBatchError.self) { try await intent.prepareBatch() }
+        }
+        #expect(try store.fetchExpenses().isEmpty)
+    }
+
+    @Test @MainActor
     func ledgerContextReturnsCurrencyCategoriesTagsAndRecentExpenses() throws {
         let container = try SageModelContainer.make(for: .test)
         let suiteName = "ExpenseBatchTests.\(UUID().uuidString)"
@@ -240,7 +338,6 @@ struct ExpenseBatchTests {
         var batchIntent = BatchAddExpensesIntent()
         batchIntent.expenseStore = store
         batchIntent.currencyCodeProvider = { "USD" }
-        batchIntent.smartTaggingModeProvider = { .none }
         batchIntent.expensesJSON = """
         [
           {"name": "Bagel", "amount": 4.5, "category": "Wants", "date": "2026-07-01"},
@@ -248,9 +345,15 @@ struct ExpenseBatchTests {
         ]
         """
 
-        let result = try await batchIntent.commitBatch()
+        let batch = try await batchIntent.prepareBatch()
+        let result = try batchIntent.commitBatch(batch)
         #expect(result.added.count == 2)
         #expect(result.totalAddedAmount == 66.6)
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let encoded = try ShortcutJSON.encode(result)
+        let roundTrip = try decoder.decode(ExpenseBatchResult.self, from: Data(encoded.utf8))
+        #expect(roundTrip == result)
 
         var contextIntent = GetLedgerContextIntent()
         contextIntent.expenseStore = store
@@ -258,8 +361,6 @@ struct ExpenseBatchTests {
         contextIntent.recentLimit = 5
         let contextResult = try await contextIntent.perform()
         let json = try #require(contextResult.value)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(LedgerContextSnapshot.self, from: Data(json.utf8))
         #expect(decoded.currencyCode == "USD")
         #expect(Set(decoded.recentExpenses.map(\.name)) == ["Bagel", "Groceries"])

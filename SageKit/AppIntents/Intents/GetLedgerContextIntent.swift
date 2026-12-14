@@ -34,11 +34,7 @@ public struct GetLedgerContextIntent: AppIntent {
     public func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
         let currencyCode = try currencyCodeProvider()
         let snapshot = try expenseStore.ledgerContext(currencyCode: currencyCode, recentLimit: recentLimit)
-        let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(snapshot)
-        let json = String(decoding: data, as: UTF8.self)
+        let json = try ShortcutJSON.encode(snapshot)
         let spent = snapshot.totalSpentThisMonth.currencyString(code: currencyCode)
         let dialog = "Ledger currency is \(currencyCode) with \(snapshot.tags.count) tag(s) and \(spent) spent this month."
         return .result(value: json, dialog: IntentDialog(stringLiteral: dialog))

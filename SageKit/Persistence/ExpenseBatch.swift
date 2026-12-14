@@ -13,14 +13,8 @@ public struct ExpenseBatchItem: Equatable, Sendable {
     public var note: String
 
     public init(
-        id: UUID? = nil,
-        name: String,
-        amount: Decimal,
-        category: ExpenseCategory? = nil,
-        date: Date = .now,
-        tagIDs: [UUID] = [],
-        tagNames: [String] = [],
-        note: String = ""
+        id: UUID? = nil, name: String, amount: Decimal, category: ExpenseCategory? = nil,
+        date: Date = .now, tagIDs: [UUID] = [], tagNames: [String] = [], note: String = ""
     ) {
         self.id = id
         self.name = name
@@ -41,11 +35,8 @@ public struct ExpenseBatchOptions: Equatable, Sendable {
     public var dryRun: Bool
 
     public init(
-        expectedCurrencyCode: String? = nil,
-        createMissingTags: Bool = false,
-        useSmartTagging: Bool = true,
-        smartTaggingMode: SmartTaggingMode? = nil,
-        dryRun: Bool = false
+        expectedCurrencyCode: String? = nil, createMissingTags: Bool = false,
+        useSmartTagging: Bool = true, smartTaggingMode: SmartTaggingMode? = nil, dryRun: Bool = false
     ) {
         self.expectedCurrencyCode = expectedCurrencyCode
         self.createMissingTags = createMissingTags
@@ -67,43 +58,15 @@ public struct ExpenseRecord: Codable, Equatable, Sendable {
     public let tagIDs: [UUID]
     public let note: String
     public let isRecurring: Bool
+}
 
-    public init(
-        id: UUID,
-        name: String,
-        amount: Double,
-        category: String,
-        date: Date,
-        tags: [String],
-        tagIDs: [UUID],
-        note: String,
-        isRecurring: Bool
-    ) {
-        self.id = id
-        self.name = name
-        self.amount = amount
-        self.category = category
-        self.date = date
-        self.tags = tags
-        self.tagIDs = tagIDs
-        self.note = note
-        self.isRecurring = isRecurring
-    }
-
+extension ExpenseRecord {
     @MainActor
     public init(expense: Expense) {
-        let sortedTags = (expense.tags ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-        self.init(
-            id: expense.id,
-            name: expense.name,
-            amount: expense.amount,
-            category: expense.category.rawValue,
-            date: expense.date,
-            tags: sortedTags.map(\.name),
-            tagIDs: sortedTags.map(\.id),
-            note: expense.note,
-            isRecurring: expense.recurringExpenseId != nil
-        )
+        let tags = (expense.tags ?? []).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        self.init(id: expense.id, name: expense.name, amount: expense.amount, category: expense.category.rawValue,
+                  date: expense.date, tags: tags.map(\.name), tagIDs: tags.map(\.id), note: expense.note,
+                  isRecurring: expense.recurringExpenseId != nil)
     }
 }
 
@@ -111,12 +74,6 @@ public struct ExpenseBatchAddedItem: Codable, Equatable, Sendable {
     public let expense: ExpenseRecord
     public let inferredCategory: Bool
     public let suggestedTagName: String?
-
-    public init(expense: ExpenseRecord, inferredCategory: Bool, suggestedTagName: String?) {
-        self.expense = expense
-        self.inferredCategory = inferredCategory
-        self.suggestedTagName = suggestedTagName
-    }
 }
 
 public struct ExpenseBatchSkippedItem: Codable, Equatable, Sendable {
@@ -124,10 +81,10 @@ public struct ExpenseBatchSkippedItem: Codable, Equatable, Sendable {
     public let name: String
     public let reason: String
 
-    public init(id: UUID, name: String, reason: String) {
+    init(id: UUID, name: String) {
         self.id = id
-        self.name = name
-        self.reason = reason
+        self.name = name.isEmpty ? id.uuidString : name
+        reason = "An expense with this ID already exists in Syl."
     }
 }
 
@@ -139,33 +96,21 @@ public struct ExpenseBatchResult: Codable, Equatable, Sendable {
     public let createdTags: [String]
     public let totalAddedAmount: Double
 
-    public init(
-        dryRun: Bool,
-        currencyCode: String,
-        added: [ExpenseBatchAddedItem],
-        skipped: [ExpenseBatchSkippedItem],
-        createdTags: [String],
-        totalAddedAmount: Double
-    ) {
+    init(dryRun: Bool, currencyCode: String, added: [ExpenseBatchAddedItem],
+         skipped: [ExpenseBatchSkippedItem], createdTags: [String]) {
         self.dryRun = dryRun
         self.currencyCode = currencyCode
         self.added = added
         self.skipped = skipped
         self.createdTags = createdTags
-        self.totalAddedAmount = totalAddedAmount
+        totalAddedAmount = added.reduce(0) { $0 + $1.expense.amount }
     }
 }
 
-public struct ExpenseBatchIssue: Codable, Equatable, Sendable {
+public struct ExpenseBatchIssue: Error, Codable, Equatable, Sendable {
     public let index: Int
     public let name: String
     public let message: String
-
-    public init(index: Int, name: String, message: String) {
-        self.index = index
-        self.name = name
-        self.message = message
-    }
 }
 
 public enum ExpenseBatchError: LocalizedError, Equatable, Sendable {
@@ -173,6 +118,7 @@ public enum ExpenseBatchError: LocalizedError, Equatable, Sendable {
     case tooManyItems(max: Int)
     case invalidCurrency(String)
     case currencyMismatch(expected: String, actual: String)
+    case ambiguousTagName(String)
     case validationFailed([ExpenseBatchIssue])
 
     public var errorDescription: String? {
@@ -185,371 +131,263 @@ public enum ExpenseBatchError: LocalizedError, Equatable, Sendable {
             return "Invalid currency code '\(code)'."
         case .currencyMismatch(let expected, let actual):
             return "Currency mismatch: this batch specifies \(actual), but Syl's ledger uses \(expected). Syl does not convert currencies."
+        case .ambiguousTagName(let name):
+            return "More than one saved tag matches '\(name)'. Use a tag ID instead."
         case .validationFailed(let issues):
             let lines = issues.map { issue in
-                let label = issue.name.isEmpty ? "item #\(issue.index + 1)" : "item #\(issue.index + 1) ('\(issue.name)')"
-                return "\(label): \(issue.message)"
+                let name = issue.name.isEmpty ? "" : " ('\(issue.name)')"
+                return "item #\(issue.index + 1)\(name): \(issue.message)"
             }
-            return "Could not add batch because \(issues.count) item(s) failed validation:\n" + lines.joined(separator: "\n")
+            return "Could not add batch:\n" + lines.joined(separator: "\n")
         }
     }
 }
 
-/// Decimal minor-unit validation and date/category parsing for Shortcuts.
-public enum ExpenseBatchValidation {
-    public static let maximumBatchSize = 500
+// MARK: - Preparation
 
-    /// Validates a `Decimal` against the ledger currency's minor units without rounding.
-    public static func validatedAmount(_ decimal: Decimal, currencyCode: String) -> Double? {
-        MonetaryAmount.ledgerValue(decimal, currencyCode: currencyCode)
+/// No live SwiftData objects cross the confirmation prompt. An absent tag ID
+/// means the user explicitly allowed creation of that name.
+struct ExpenseBatchPlan {
+    struct Tag: Hashable {
+        let id: UUID?
+        let name: String
     }
 
-    public static func parseCategory(_ raw: String) -> ExpenseCategory? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        return ExpenseCategory.allCases.first {
-            $0.rawValue.caseInsensitiveCompare(trimmed) == .orderedSame
+    struct Entry {
+        let id: UUID
+        let name: String
+        let amount: Double
+        let category: ExpenseCategory
+        let date: Date
+        let tags: [Tag]
+        let note: String
+        let inferredCategory: Bool
+        let suggestedTagName: String?
+
+        func result(_ expense: ExpenseRecord) -> ExpenseBatchAddedItem {
+            ExpenseBatchAddedItem(expense: expense, inferredCategory: inferredCategory, suggestedTagName: suggestedTagName)
         }
     }
 
-    /// Parses ISO-8601 timestamps (with or without fractional seconds) or local `YYYY-MM-DD` dates.
-    public static func parseDate(_ raw: String, calendar: Calendar = .current) -> Date? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
+    let currencyCode: String
+    let entries: [Entry]
+    let skipped: [ExpenseBatchSkippedItem]
 
-        // Date-only `YYYY-MM-DD` maps to local noon so timezone offsets do not shift the calendar day.
-        if trimmed.count == 10 {
-            let parts = trimmed.split(separator: "-")
-            if parts.count == 3,
-               parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
-               let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) {
-                var components = DateComponents()
-                components.calendar = calendar
-                components.timeZone = calendar.timeZone
-                components.year = year
-                components.month = month
-                components.day = day
-                components.hour = 12
-                components.minute = 0
-                components.second = 0
-                if let date = calendar.date(from: components),
-                   calendar.component(.year, from: date) == year,
-                   calendar.component(.month, from: date) == month,
-                   calendar.component(.day, from: date) == day {
-                    return date
-                }
-                return nil
+    var preview: ExpenseBatchResult {
+        var seen = Set<String>()
+        let newNames = entries.flatMap(\.tags).filter { $0.id == nil && seen.insert($0.name).inserted }.map(\.name)
+        let added = entries.map { entry in
+            let tags = entry.tags.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            return entry.result(ExpenseRecord(
+                id: entry.id, name: entry.name, amount: entry.amount, category: entry.category.rawValue,
+                date: entry.date, tags: tags.map(\.name), tagIDs: tags.compactMap(\.id),
+                note: entry.note, isRecurring: false
+            ))
+        }
+        return ExpenseBatchResult(dryRun: true, currencyCode: currencyCode, added: added, skipped: skipped, createdTags: newNames)
+    }
+}
+
+@MainActor
+private struct BatchTags {
+    let byID: [UUID: [ExpenseTag]]
+    let byName: [String: [ExpenseTag]]
+    private var proposedNames: [String: String] = [:]
+
+    init(_ tags: [ExpenseTag]) {
+        byID = Dictionary(grouping: tags, by: \.id)
+        byName = Dictionary(grouping: tags) { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
+    }
+
+    mutating func resolve(_ item: ExpenseBatchItem, createMissing: Bool, issues: inout [String]) -> [ExpenseBatchPlan.Tag] {
+        var tags: [ExpenseBatchPlan.Tag] = []
+        for id in item.tagIDs {
+            guard let matches = byID[id], let tag = matches.first else {
+                issues.append("Unknown tag ID '\(id)'.")
+                continue
+            }
+            if matches.count == 1 { tags.append(.init(id: id, name: tag.name)) }
+            else { issues.append("Ambiguous tag ID '\(id)'.") }
+        }
+        for name in item.tagNames.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !name.isEmpty {
+            let key = name.lowercased()
+            let matches = byName[key] ?? []
+            if matches.count > 1 {
+                issues.append(ExpenseBatchError.ambiguousTagName(name).localizedDescription)
+            } else if let tag = matches.first {
+                tags.append(.init(id: tag.id, name: tag.name))
+            } else if createMissing {
+                let displayName = proposedNames[key] ?? name
+                proposedNames[key] = displayName
+                tags.append(.init(id: nil, name: displayName))
+            } else {
+                issues.append("Unknown tag '\(name)'. Enable Create Missing Tags to create it.")
             }
         }
-
-        let fractionalStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-        if let date = try? fractionalStyle.parseStrategy.parse(trimmed) {
-            return date
-        }
-        if let date = try? Date(trimmed, strategy: .iso8601) {
-            return date
-        }
-        return nil
+        var seen = Set<ExpenseBatchPlan.Tag>()
+        return tags.filter { seen.insert($0).inserted }
     }
 }
 
 extension ExpenseStore {
-    /// Atomically validates and saves a batch of expenses in one isolated write transaction.
-    /// Caller-provided UUIDs are idempotent: existing IDs are skipped rather than duplicated.
     public func addExpensesAndSave(
-        _ items: [ExpenseBatchItem],
-        currencyCode: String,
-        options: ExpenseBatchOptions = ExpenseBatchOptions(),
+        _ items: [ExpenseBatchItem], currencyCode: String, options: ExpenseBatchOptions = .init(),
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) async throws -> ExpenseBatchResult {
+        let batch = try await prepareBatch(items, currencyCode: currencyCode, options: options)
+        return options.dryRun ? batch.preview : try commit(batch, save: save)
+    }
+
+    func prepareBatch(
+        _ items: [ExpenseBatchItem], currencyCode: String, options: ExpenseBatchOptions
+    ) async throws -> ExpenseBatchPlan {
         try requireAvailable()
         guard !items.isEmpty else { throw ExpenseBatchError.emptyBatch }
         guard items.count <= ExpenseBatchValidation.maximumBatchSize else {
             throw ExpenseBatchError.tooManyItems(max: ExpenseBatchValidation.maximumBatchSize)
         }
-        let normalizedCurrency = currencyCode.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard let validatedLedgerCurrency = LedgerCurrency.validatedCode(normalizedCurrency) else {
-            throw ExpenseBatchError.invalidCurrency(currencyCode)
-        }
+        let code = try ExpenseBatchValidation.currency(currencyCode)
         if let expected = options.expectedCurrencyCode {
-            let normalizedExpected = expected.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            guard let validatedExpected = LedgerCurrency.validatedCode(normalizedExpected) else {
-                throw ExpenseBatchError.invalidCurrency(expected)
-            }
-            guard validatedExpected == validatedLedgerCurrency else {
-                throw ExpenseBatchError.currencyMismatch(expected: validatedLedgerCurrency, actual: validatedExpected)
-            }
+            let requested = try ExpenseBatchValidation.currency(expected)
+            guard requested == code else { throw ExpenseBatchError.currencyMismatch(expected: code, actual: requested) }
         }
 
-        let existingTags = try fetchAllTags()
-        let tagsByID = Dictionary(grouping: existingTags, by: \.id)
-        let tagsByLowerName = Dictionary(grouping: existingTags) {
-            $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        }
-        let availableTagList = existingTags.map(\.name).joined(separator: ", ")
-
-        let explicitIDs = items.compactMap(\.id)
-        let existingExpenseIDs: Set<UUID>
-        if explicitIDs.isEmpty {
-            existingExpenseIDs = []
-        } else {
-            existingExpenseIDs = Set(try fetchExpenses(with: explicitIDs).map(\.id))
-        }
-
-        let effectiveSmartTaggingMode = options.smartTaggingMode
-            ?? SmartTaggingMode.stored(in: preferences)
-            ?? .history
-
-        struct StagedExpense {
-            let id: UUID
-            let name: String
-            let amount: Double
-            let category: ExpenseCategory
-            let date: Date
-            let existingTagIDs: [UUID]
-            let newTagKeys: [String]
-            let displayTagNames: [String]
-            let note: String
-            let inferredCategory: Bool
-            let suggestedTagName: String?
-        }
-
-        var issues: [ExpenseBatchIssue] = []
-        var staged: [StagedExpense] = []
+        let savedTags = try fetchAllTags()
+        var tags = BatchTags(savedTags)
+        let ids = items.compactMap(\.id)
+        let existing = ids.isEmpty ? [] : Set(try fetchExpenses(with: ids).map(\.id))
+        let mode = options.smartTaggingMode ?? SmartTaggingMode.stored(in: preferences) ?? .history
+        var seen = Set<UUID>()
+        var entries: [ExpenseBatchPlan.Entry] = []
         var skipped: [ExpenseBatchSkippedItem] = []
-        var seenExplicitIDs = Set<UUID>()
-        var pendingNewTags: [String: String] = [:] // lowercase key -> canonical display name
-        var pendingNewTagOrder: [String] = []
+        var issues: [ExpenseBatchIssue] = []
 
         for (index, item) in items.enumerated() {
-            let trimmedName = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
-
-            if let explicitID = item.id {
-                if !seenExplicitIDs.insert(explicitID).inserted {
-                    issues.append(ExpenseBatchIssue(
-                        index: index,
-                        name: trimmedName,
-                        message: "Duplicate id \(explicitID.uuidString) appears more than once in this batch."
-                    ))
+            try Task.checkCancellation()
+            let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let id = item.id {
+                guard seen.insert(id).inserted else {
+                    issues.append(.init(index: index, name: name, message: "Duplicate id \(id) in this batch."))
                     continue
                 }
-                if existingExpenseIDs.contains(explicitID) {
-                    skipped.append(ExpenseBatchSkippedItem(
-                        id: explicitID,
-                        name: trimmedName.isEmpty ? explicitID.uuidString : trimmedName,
-                        reason: "An expense with this ID already exists in Syl."
-                    ))
+                if existing.contains(id) {
+                    skipped.append(.init(id: id, name: name))
                     continue
                 }
             }
 
-            var itemIssues: [String] = []
-
-            if trimmedName.isEmpty {
-                itemIssues.append("Expense name is required.")
-            }
-
-            let validatedAmount = ExpenseBatchValidation.validatedAmount(item.amount, currencyCode: validatedLedgerCurrency)
-            if validatedAmount == nil {
-                itemIssues.append("Invalid amount '\(item.amount)' for \(validatedLedgerCurrency) (must be finite, nonzero, within 1 billion, and match \(LedgerCurrency.fractionDigits(for: validatedLedgerCurrency)) decimal places).")
-            }
-
-            if !item.date.timeIntervalSinceReferenceDate.isFinite
-                || RecurringExpenseOccurrence.safeMilliseconds(item.date) == nil {
-                itemIssues.append("Invalid expense date.")
-            }
-
-            var resolvedExistingTagIDs: [UUID] = []
-            var seenTagIDs = Set<UUID>()
-            var resolvedNewTagKeys: [String] = []
-            var seenNewTagKeys = Set<String>()
-            var resolvedTagDisplayNames: [String] = []
-
-            for tagID in item.tagIDs {
-                let matches = tagsByID[tagID] ?? []
-                if matches.isEmpty {
-                    itemIssues.append("Unknown tag ID '\(tagID.uuidString)'.")
-                } else if matches.count > 1 {
-                    itemIssues.append("Ambiguous tag ID '\(tagID.uuidString)'.")
-                } else if let tag = matches.first, seenTagIDs.insert(tag.id).inserted {
-                    resolvedExistingTagIDs.append(tag.id)
-                    resolvedTagDisplayNames.append(tag.name)
-                }
-            }
-
-            for rawTagName in item.tagNames {
-                let trimmedTag = rawTagName.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !trimmedTag.isEmpty else { continue }
-                let key = trimmedTag.lowercased()
-                let matches = tagsByLowerName[key] ?? []
-                if matches.count > 1 {
-                    itemIssues.append("More than one saved tag matches '\(trimmedTag)'.")
-                } else if let tag = matches.first {
-                    if seenTagIDs.insert(tag.id).inserted {
-                        resolvedExistingTagIDs.append(tag.id)
-                        resolvedTagDisplayNames.append(tag.name)
-                    }
-                } else if options.createMissingTags {
-                    if pendingNewTags[key] == nil {
-                        pendingNewTags[key] = trimmedTag
-                        pendingNewTagOrder.append(key)
-                    }
-                    if seenNewTagKeys.insert(key).inserted {
-                        resolvedNewTagKeys.append(key)
-                        resolvedTagDisplayNames.append(pendingNewTags[key] ?? trimmedTag)
-                    }
-                } else {
-                    let hint = availableTagList.isEmpty ? "No tags exist yet." : "Available tags: \(availableTagList)."
-                    itemIssues.append("Unknown tag '\(trimmedTag)'. \(hint) Pass createMissingTags: true to create it.")
-                }
-            }
-
-            var suggestedTagName: String?
-            if resolvedExistingTagIDs.isEmpty && resolvedNewTagKeys.isEmpty
-                && itemIssues.isEmpty && options.useSmartTagging && !trimmedName.isEmpty {
-                if let suggestion = await TagSuggestionService().suggestTag(
-                    forExpenseNamed: trimmedName,
-                    tags: existingTags,
-                    in: context,
-                    mode: effectiveSmartTaggingMode
-                ) {
-                    resolvedExistingTagIDs = [suggestion.tag.id]
-                    resolvedTagDisplayNames = [suggestion.tag.name]
-                    suggestedTagName = suggestion.tag.name
-                }
-            }
-
-            var resolvedCategory = item.category
-            var wasCategoryInferred = false
-            if resolvedCategory == nil && !trimmedName.isEmpty {
-                if let inferred = try inferredCategory(forName: trimmedName, tagID: resolvedExistingTagIDs.first) {
-                    resolvedCategory = inferred
-                    wasCategoryInferred = true
-                } else {
-                    itemIssues.append("Category is required (Needs, Wants, or Savings) because Syl has no prior history for '\(trimmedName)'.")
-                }
-            }
-
-            if !itemIssues.isEmpty {
-                for message in itemIssues {
-                    issues.append(ExpenseBatchIssue(index: index, name: trimmedName, message: message))
-                }
+            var errors: [String] = []
+            if name.isEmpty { errors.append("Expense name is required.") }
+            let amount = MonetaryAmount.ledgerValue(item.amount, currencyCode: code)
+            if amount == nil { errors.append("Invalid amount '\(item.amount)' for \(code).") }
+            if RecurringExpenseOccurrence.safeMilliseconds(item.date) == nil { errors.append("Invalid expense date.") }
+            var selection = tags.resolve(item, createMissing: options.createMissingTags, issues: &errors)
+            guard errors.isEmpty, let amount else {
+                issues += errors.map { ExpenseBatchIssue(index: index, name: name, message: $0) }
                 continue
             }
 
-            guard let amount = validatedAmount, let category = resolvedCategory else { continue }
-            staged.append(StagedExpense(
-                id: item.id ?? UUID(),
-                name: trimmedName,
-                amount: amount,
-                category: category,
-                date: item.date,
-                existingTagIDs: resolvedExistingTagIDs,
-                newTagKeys: resolvedNewTagKeys,
-                displayTagNames: resolvedTagDisplayNames.sorted {
-                    $0.localizedStandardCompare($1) == .orderedAscending
-                },
-                note: item.note.trimmingCharacters(in: .whitespacesAndNewlines),
-                inferredCategory: wasCategoryInferred,
-                suggestedTagName: suggestedTagName
+            var suggestedTagName: String?
+            if selection.isEmpty, options.useSmartTagging,
+               let suggestion = await TagSuggestionService().suggestTag(
+                   forExpenseNamed: name, tags: savedTags, in: context, mode: mode
+               ) {
+                selection = [.init(id: suggestion.tag.id, name: suggestion.tag.name)]
+                suggestedTagName = suggestion.tag.name
+            }
+            guard let category = try item.category ?? inferredCategory(forName: name, tagID: selection.compactMap(\.id).first) else {
+                issues.append(.init(index: index, name: name, message: "No prior history. Provide Needs, Wants, or Savings."))
+                continue
+            }
+            entries.append(.init(
+                id: item.id ?? UUID(), name: name, amount: amount, category: category, date: item.date,
+                tags: selection, note: item.note.trimmingCharacters(in: .whitespacesAndNewlines),
+                inferredCategory: item.category == nil, suggestedTagName: suggestedTagName
             ))
         }
+        guard issues.isEmpty else { throw ExpenseBatchError.validationFailed(issues) }
+        return ExpenseBatchPlan(currencyCode: code, entries: entries, skipped: skipped)
+    }
 
-        if !issues.isEmpty {
-            throw ExpenseBatchError.validationFailed(issues)
-        }
-
-        let createdTagNames = pendingNewTagOrder.compactMap { pendingNewTags[$0] }
-
-        if options.dryRun || staged.isEmpty {
-            let addedItems = staged.map { item in
-                ExpenseBatchAddedItem(
-                    expense: ExpenseRecord(
-                        id: item.id,
-                        name: item.name,
-                        amount: item.amount,
-                        category: item.category.rawValue,
-                        date: item.date,
-                        tags: item.displayTagNames,
-                        tagIDs: item.existingTagIDs,
-                        note: item.note,
-                        isRecurring: false
-                    ),
-                    inferredCategory: item.inferredCategory,
-                    suggestedTagName: item.suggestedTagName
-                )
-            }
-            return ExpenseBatchResult(
-                dryRun: options.dryRun,
-                currencyCode: validatedLedgerCurrency,
-                added: addedItems,
-                skipped: skipped,
-                createdTags: createdTagNames,
-                totalAddedAmount: addedItems.reduce(0) { $0 + $1.expense.amount }
-            )
-        }
-
-        let (persistedAdded, extraSkipped, actualCreatedTags) = try isolatedWrite(save: save) { writeContext -> ([ExpenseBatchAddedItem], [ExpenseBatchSkippedItem], [String]) in
-            // Re-check explicit IDs inside the write context in case an interleaved CloudKit sync added one.
-            let stagedIDs = staged.map(\.id)
-            let alreadyPersistedIDs = Set(try writeContext.fetch(FetchDescriptor<Expense>(
-                predicate: #Predicate { stagedIDs.contains($0.id) }
-            )).map(\.id))
-
-            let neededExistingTagIDs = Array(Set(staged.flatMap(\.existingTagIDs)))
-            let fetchedTags = try Self.tags(withIDs: neededExistingTagIDs, in: writeContext)
-            let writeTagsByID = Dictionary(uniqueKeysWithValues: fetchedTags.map { ($0.id, $0) })
-
-            var writeNewTagsByKey: [String: ExpenseTag] = [:]
-            var createdNames: [String] = []
-            for key in pendingNewTagOrder {
-                guard let displayName = pendingNewTags[key] else { continue }
-                let newTag = ExpenseTag(name: displayName, uiColor: .systemGray, emoji: "", symbolName: "tag")
-                writeContext.insert(newTag)
-                writeNewTagsByKey[key] = newTag
-                createdNames.append(displayName)
-            }
-
-            var addedItems: [ExpenseBatchAddedItem] = []
-            var concurrentSkipped: [ExpenseBatchSkippedItem] = []
-
-            for item in staged {
-                if alreadyPersistedIDs.contains(item.id) {
-                    concurrentSkipped.append(ExpenseBatchSkippedItem(
-                        id: item.id,
-                        name: item.name,
-                        reason: "An expense with this ID already exists in Syl."
-                    ))
-                    continue
+    func commit(_ batch: ExpenseBatchPlan, save: (ModelContext) throws -> Void = { try $0.save() }) throws -> ExpenseBatchResult {
+        try Task.checkCancellation()
+        var skipped = batch.skipped
+        var created: [String] = []
+        var added: [ExpenseBatchAddedItem] = []
+        if !batch.entries.isEmpty {
+            try isolatedWrite(save: save) { writer in
+                // Another import may have finished while the confirmation was open.
+                let ids = batch.entries.map(\.id)
+                let present = Set(try writer.fetch(FetchDescriptor<Expense>(
+                    predicate: #Predicate { ids.contains($0.id) }
+                )).map(\.id))
+                let entries = batch.entries.filter { entry in
+                    guard present.contains(entry.id) else { return true }
+                    skipped.append(.init(id: entry.id, name: entry.name))
+                    return false
                 }
-                let attachedTags = item.existingTagIDs.compactMap { writeTagsByID[$0] }
-                    + item.newTagKeys.compactMap { writeNewTagsByKey[$0] }
-                let expense = Expense(
-                    name: item.name,
-                    amount: item.amount,
-                    category: item.category,
-                    date: item.date,
-                    tags: attachedTags,
-                    note: item.note
-                )
-                expense.id = item.id
-                writeContext.insert(expense)
-                addedItems.append(ExpenseBatchAddedItem(
-                    expense: ExpenseRecord(expense: expense),
-                    inferredCategory: item.inferredCategory,
-                    suggestedTagName: item.suggestedTagName
-                ))
+                let selections = entries.flatMap(\.tags)
+                let existing = try Self.tags(withIDs: Array(Set(selections.compactMap(\.id))), in: writer)
+                let byID = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+                var byName = selections.contains { $0.id == nil }
+                    ? BatchTags(try writer.fetch(FetchDescriptor<ExpenseTag>())).byName : [:]
+
+                for entry in entries {
+                    let tags = try entry.tags.map { choice -> ExpenseTag in
+                        if let id = choice.id {
+                            guard let tag = byID[id] else { throw WriteError.missingTag(id) }
+                            return tag
+                        }
+                        let key = choice.name.lowercased()
+                        if let matches = byName[key], let tag = matches.first {
+                            guard matches.count == 1 else { throw ExpenseBatchError.ambiguousTagName(choice.name) }
+                            return tag
+                        }
+                        let tag = ExpenseTag(name: choice.name, uiColor: .systemGray, emoji: "", symbolName: "tag")
+                        writer.insert(tag)
+                        byName[key] = [tag]
+                        created.append(choice.name)
+                        return tag
+                    }
+                    let expense = Expense(name: entry.name, amount: entry.amount, category: entry.category,
+                                          date: entry.date, tags: tags, note: entry.note)
+                    expense.id = entry.id
+                    writer.insert(expense)
+                    added.append(entry.result(ExpenseRecord(expense: expense)))
+                }
             }
-
-            return (addedItems, concurrentSkipped, createdNames)
         }
+        return ExpenseBatchResult(dryRun: false, currencyCode: batch.currencyCode, added: added,
+                                  skipped: skipped, createdTags: created)
+    }
+}
 
-        return ExpenseBatchResult(
-            dryRun: false,
-            currencyCode: validatedLedgerCurrency,
-            added: persistedAdded,
-            skipped: skipped + extraSkipped,
-            createdTags: actualCreatedTags,
-            totalAddedAmount: persistedAdded.reduce(0) { $0 + $1.expense.amount }
-        )
+public enum ExpenseBatchValidation {
+    public static let maximumBatchSize = 500
+
+    static func currency(_ raw: String) throws -> String {
+        guard let code = LedgerCurrency.validatedCode(raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()) else {
+            throw ExpenseBatchError.invalidCurrency(raw)
+        }
+        return code
+    }
+
+    public static func parseCategory(_ raw: String) -> ExpenseCategory? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ExpenseCategory.allCases.first { $0.rawValue.caseInsensitiveCompare(value) == .orderedSame }
+    }
+
+    public static func parseDate(_ raw: String, calendar: Calendar = .current) -> Date? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = value.prefix(10).split(separator: "-")
+        guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else { return nil }
+        // ISO dates are Gregorian. Use local noon for a day without a time or offset.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        let components = DateComponents(year: year, month: month, day: day, hour: 12)
+        guard components.isValidDate(in: gregorian) else { return nil }
+        if value.count == 10 { return gregorian.date(from: components) }
+        return value.wholeMatch(of: Date.ISO8601FormatStyle())?.output
     }
 }
