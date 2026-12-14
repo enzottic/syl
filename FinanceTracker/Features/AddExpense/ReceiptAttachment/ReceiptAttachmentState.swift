@@ -17,6 +17,7 @@ final class ReceiptAttachmentState {
     // Warm up the session before the camera panel exists.
     let cameraSession = ReceiptCameraSession()
     var reduceMotion = false
+    var globalButtonFrame: CGRect = .zero
 
     private var generation = 0
 

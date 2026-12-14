@@ -1,13 +1,5 @@
 import SwiftUI
 
-struct ReceiptButtonBounds: PreferenceKey {
-    static let defaultValue: Anchor<CGRect>? = nil
-
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
-        value = nextValue() ?? value
-    }
-}
-
 struct ReceiptAttachmentButton: View {
     let state: ReceiptAttachmentState
     let isBusy: Bool
@@ -28,7 +20,9 @@ struct ReceiptAttachmentButton: View {
         .accessibilityLabel(isBusy ? "Reading receipt" : "Import receipt")
         .accessibilityIdentifier("receipt-attachment-button")
         .opacity(state.isPresented ? 0 : 1)
-        .anchorPreference(key: ReceiptButtonBounds.self, value: .bounds) { $0 }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            state.globalButtonFrame = $0
+        }
     }
 }
 

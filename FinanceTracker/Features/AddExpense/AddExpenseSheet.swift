@@ -81,10 +81,9 @@ struct AddExpenseSheet: View {
         .disabled(isBusy)
         .allowsHitTesting(!attachment.isPresented && !isChangingStep)
         .accessibilityHidden(attachment.isPresented)
-        .overlayPreferenceValue(ReceiptButtonBounds.self) { bounds in
+        .overlay {
             ReceiptAttachmentOverlay(
                 state: attachment,
-                buttonBounds: bounds,
                 isBusy: receipt != nil,
                 onSelectAsset: { readReceipt(.asset($0)) },
                 onCapture: { readReceipt(.camera($0)) },

@@ -59,6 +59,25 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(row.waitForNonExistence(timeout: 5))
     }
 
+    func testLargeTextKeepsFocusedNoteAboveSave() {
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        startEntry(name: "Lunch")
+        app.buttons["2"].firstMatch.tap()
+        next()
+        next()
+        next()
+
+        let note = app.descendants(matching: .any)["expense-note-field"].firstMatch
+        let save = app.buttons["save-expense-button"]
+        XCTAssertTrue(save.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        if !note.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        XCTAssertTrue(note.isHittable)
+        note.tap()
+        note.typeText("Draft")
+        XCTAssertLessThanOrEqual(note.frame.maxY, save.frame.minY)
+        XCTAssertTrue(save.isHittable)
+    }
+
     func testSwipeToDismissKeepsDraftUntilDiscarded() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPad uses a floating form")
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]

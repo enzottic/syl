@@ -3,7 +3,6 @@ import Photos
 
 struct ReceiptAttachmentOverlay: View {
     let state: ReceiptAttachmentState
-    let buttonBounds: Anchor<CGRect>?
     let isBusy: Bool
     var onSelectAsset: (PHAsset) -> Void
     var onCapture: (UIImage) -> Void
@@ -18,7 +17,7 @@ struct ReceiptAttachmentOverlay: View {
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let button = buttonBounds.map { proxy[$0] } ?? .zero
+            let button = buttonFrame(in: proxy)
             let expanded = expandedFrame(in: size)
             let rect = frame(for: state.mode, button: button, expanded: expanded)
 
@@ -109,6 +108,15 @@ struct ReceiptAttachmentOverlay: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("receipt-menu-camera")
         }
+    }
+
+    // The button scrolls in a separate host, and a floating sheet can scale both hosts.
+    private func buttonFrame(in proxy: GeometryProxy) -> CGRect {
+        let bounds = proxy.frame(in: .global)
+        let frame = state.globalButtonFrame.offsetBy(dx: -bounds.minX, dy: -bounds.minY)
+        guard !bounds.isEmpty else { return frame }
+        return frame.applying(CGAffineTransform(scaleX: proxy.size.width / bounds.width,
+                                                y: proxy.size.height / bounds.height))
     }
 
     private func frame(for mode: ReceiptAttachmentState.Mode, button: CGRect, expanded: CGRect) -> CGRect {
