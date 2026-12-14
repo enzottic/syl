@@ -21,14 +21,34 @@ public extension [Expense] {
         self.filter { $0.category == .savings}
             .reduce(0) { $0 + $1.amount }
     }
+}
 
-    /// Total spent against `tag` within the calendar month containing `month`.
-    /// Counts an expense once if it carries the tag, regardless of its category.
-    func monthlyTotal(for tag: ExpenseTag, in month: Date = .now, calendar: Calendar = .current) -> Double {
-        self.filter { expense in
-            calendar.isDate(expense.date, equalTo: month, toGranularity: .month)
-                && (expense.tags ?? []).contains { $0.id == tag.id }
+public struct TagSpending: Identifiable {
+    public let id: UUID?
+    public let label: String
+    public let glyph: TagGlyph?
+    public let tintColor: Color?
+    public private(set) var amount = 0.0
+
+    /// Tag budgets span categories. Count each purchase or refund in full once per tag, even if hidden.
+    public static func totals(in expenses: [Expense], includeUntagged: Bool = false) -> [UUID?: Self] {
+        var totals: [UUID?: Self] = [:]
+        for expense in expenses {
+            var seen = Set<UUID>()
+            for tag in expense.tags ?? [] where !tag.isDeleted && seen.insert(tag.id).inserted {
+                totals[tag.id, default: Self(id: tag.id, label: tag.name, glyph: tag.glyph, tintColor: tag.color)]
+                    .amount += expense.amount
+            }
+            if seen.isEmpty && includeUntagged {
+                totals[nil, default: Self(id: nil, label: "Untagged", glyph: nil, tintColor: nil)].amount += expense.amount
+            }
         }
-        .reduce(0) { $0 + $1.amount }
+        return totals
+    }
+
+    public static func ranked(in expenses: [Expense], limit: Int = 5, includeUntagged: Bool = false) -> [Self] {
+        let rows = totals(in: expenses, includeUntagged: includeUntagged).values
+        let ranked = rows.sorted { $0.amount == $1.amount ? $0.label < $1.label : $0.amount > $1.amount }
+        return Array(ranked.prefix(limit))
     }
 }

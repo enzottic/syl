@@ -3,8 +3,8 @@ import SwiftData
 import SageKit
 
 struct TagsSettingsSection: View {
-    @Query(sort: \ExpenseTag.name) var expenseTags: [ExpenseTag]
-    @Query private var allExpenses: [Expense]
+    @Query(sort: \ExpenseTag.name) private var expenseTags: [ExpenseTag]
+    @Query private var monthlyExpenses: [Expense]
     @Environment(\.modelContext) private var modelContext
     @Environment(AppConfiguration.self) private var config
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -17,40 +17,29 @@ struct TagsSettingsSection: View {
     @State private var tagPendingHide: ExpenseTag?
     @State private var visibilityErrorMessage: String?
 
-    /// This month's spend against `tag` versus its cap. Over-budget reads in red.
-    @ViewBuilder
-    private func budgetProgress(for tag: ExpenseTag, budget: Double) -> some View {
-        let spent = allExpenses.monthlyTotal(for: tag)
-        let fraction = min(spent / budget, 1)
-        let isOver = spent > budget
+    init(month: Date = .now) {
+        _monthlyExpenses = Query(ExpenseFetchDescriptors.month(month))
+    }
 
-        VStack(alignment: .leading, spacing: 4) {
-            GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(tag.color.opacity(0.15))
-                    Capsule()
-                        .fill(isOver ? Color.red : tag.color)
-                        .frame(width: max(0, geometry.size.width * fraction))
-                }
-            }
-            .frame(height: 5)
+    private func budgetProgress(spent: Double, budget: Double, color: Color) -> some View {
+        let status = BudgetStatus(spent: spent, budget: budget)
+        let currency = config.ledgerCurrencyCode
+        return VStack(alignment: .leading, spacing: 4) {
+            ProgressView(value: min(max(spent / budget, 0), 1))
+                .tint(status.isOverBudget ? .red : color)
+                .accessibilityHidden(true)
 
             HStack(spacing: 4) {
-                Text("\(spent.currencyString(code: config.ledgerCurrencyCode)) of \(budget.currencyString(code: config.ledgerCurrencyCode))")
-                    .font(.caption2)
-                    .foregroundStyle(isOver ? .red : .secondary)
+                Text("\(spent.currencyString(code: currency)) of \(budget.currencyString(code: currency))")
                 Spacer()
-                if isOver {
-                    Text("Over by \((spent - budget).currencyString(code: config.ledgerCurrencyCode))")
-                        .font(.caption2)
-                        .foregroundStyle(.red)
-                } else {
-                    Text("\((budget - spent).currencyString(code: config.ledgerCurrencyCode)) left")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                if case .overBudget(let excess) = status {
+                    Text("Over by \(excess.currencyString(code: currency))")
+                } else if case .underBudget(let remaining) = status {
+                    Text("\(remaining.currencyString(code: currency)) left")
                 }
             }
+            .font(.caption2)
+            .foregroundStyle(status.isOverBudget ? .red : .secondary)
         }
     }
 
@@ -62,6 +51,9 @@ struct TagsSettingsSection: View {
 
     var body: some View {
         @Bindable var config = config
+        let tags = expenseTags.filter { !deletingTagIDs.contains($0.persistentModelID) && !$0.isDeleted }
+        let hidden = tags.filter(\.isHiddenFromExpenseEntry)
+        let totals = tags.contains(where: \.hasBudget) ? TagSpending.totals(in: monthlyExpenses) : [:]
         List {
             Section {
                 Picker("Smart Tagging Mode", selection: $config.smartTaggingMode) {
@@ -82,15 +74,15 @@ struct TagsSettingsSection: View {
             }
 
             Section("Tags") {
-                ForEach(visibleTags) { tag in
-                    tagRow(for: tag)
+                ForEach(tags.filter { !$0.isHiddenFromExpenseEntry }) { tag in
+                    tagRow(for: tag, spent: totals[tag.id]?.amount ?? 0)
                 }
             }
 
-            if !hiddenTags.isEmpty {
+            if !hidden.isEmpty {
                 Section("Hidden Tags") {
-                    ForEach(hiddenTags) { tag in
-                        tagRow(for: tag)
+                    ForEach(hidden) { tag in
+                        tagRow(for: tag, spent: totals[tag.id]?.amount ?? 0)
                     }
                 }
             }
@@ -143,19 +135,7 @@ struct TagsSettingsSection: View {
         .errorAlert("Could not delete tag", message: $deleteErrorMessage)
     }
 
-    private var visibleTags: [ExpenseTag] {
-        remainingTags.filter { !$0.isHiddenFromExpenseEntry }
-    }
-
-    private var hiddenTags: [ExpenseTag] {
-        remainingTags.filter { $0.isHiddenFromExpenseEntry }
-    }
-
-    private var remainingTags: [ExpenseTag] {
-        expenseTags.filter { !deletingTagIDs.contains($0.persistentModelID) && !$0.isDeleted }
-    }
-
-    private func tagRow(for tag: ExpenseTag) -> some View {
+    private func tagRow(for tag: ExpenseTag, spent: Double) -> some View {
         Button {
             tagToEdit = tag
         } label: {
@@ -180,7 +160,7 @@ struct TagsSettingsSection: View {
                 }
 
                 if let budget = tag.budget, budget > 0 {
-                    budgetProgress(for: tag, budget: budget)
+                    budgetProgress(spent: spent, budget: budget, color: tag.color)
                 }
             }
         }

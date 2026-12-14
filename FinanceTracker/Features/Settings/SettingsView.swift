@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(AppConfiguration.self) private var config: AppConfiguration
     @Environment(AppRouter.self) private var router: AppRouter
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.relativeDateReference) private var referenceDate
     @Environment(LedgerUpdates.self) private var ledgerUpdates: LedgerUpdates?
 
     @State private var showExpenseDeletionOptions = false
@@ -143,7 +144,7 @@ struct SettingsView: View {
                 case .notifications:
                     NotificationsSettingsSection()
                 case .tags:
-                    TagsSettingsSection()
+                    TagsSettingsSection(month: referenceDate)
                 case .backup:
                     ExpenseBackupSettingsSection()
                 case .privacy:

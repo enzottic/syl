@@ -11,6 +11,35 @@ struct ExpenseStoreTests {
     }
 
     @Test @MainActor
+    func monthlyTagBudgetsAndRankingsCountRefundsAndHiddenTagsOnce() throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let dining = ExpenseTag.dining
+        let travel = ExpenseTag(name: "Travel", uiColor: .systemPurple, emoji: "")
+        travel.isHiddenFromExpenseEntry = true
+        let syncedCopy = ExpenseTag(id: travel.id, name: travel.name, uiColor: travel.uiColor, emoji: "")
+        let month = try #require(Calendar.current.dateInterval(of: .month, for: .now))
+        store.addExpense(Expense(name: "Dinner", amount: 20, date: month.start, tags: [dining, travel, syncedCopy]))
+        store.addExpense(Expense(name: "Refund", amount: -4, date: month.start, tags: [dining]))
+        store.addExpense(Expense(name: "Cash", amount: 8, date: month.start))
+        store.addExpense(Expense(name: "Later", amount: 100, date: month.end, tags: [travel]))
+        try store.save()
+
+        let expenses = try store.fetchExpenses(for: month.start)
+        let totals = TagSpending.totals(in: expenses)
+        #expect(totals[dining.id]?.amount == 16)
+        #expect(totals[travel.id]?.amount == 20)
+        #expect(totals[nil] == nil)
+        let ranked = TagSpending.ranked(in: expenses, includeUntagged: true)
+        #expect(ranked.map(\.id) == [travel.id, dining.id, nil])
+        #expect(ranked.map(\.amount) == [20, 16, 8])
+
+        let dinner = try #require(expenses.first { $0.name == "Dinner" })
+        dinner.tags = [travel]
+        #expect(TagSpending.totals(in: expenses)[dining.id]?.amount == -4)
+        #expect(TagSpending.totals(in: expenses)[travel.id]?.amount == 20)
+    }
+
+    @Test @MainActor
     func testAndPreviewContainersRemainLocal() throws {
         for purpose in [SageModelContainer.Purpose.test, .preview, .previewEmpty] {
             let container = try SageModelContainer.make(for: purpose)
