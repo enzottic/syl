@@ -151,7 +151,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Core/Analytics/SpendingCalendarMonth.swift,
-				Core/DataManagement/DataDeletionService.swift,
+				Core/DataManagement/DataDeletion.swift,
 				Core/DataManagement/ExpenseBackupCodec.swift,
 				Core/DataManagement/ExpenseBackupService.swift,
 				Core/DataManagement/ExpenseCSVCodec.swift,

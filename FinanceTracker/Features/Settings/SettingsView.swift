@@ -12,7 +12,7 @@ struct SettingsView: View {
 
     @State private var showExpenseDeletionOptions = false
     @State private var showFullResetConfirmation = false
-    @State private var activeDataOperation: DataOperation?
+    @State private var activeDataOperation: DataDeletion?
 
     private var isChangingData: Bool { activeDataOperation != nil }
 
@@ -116,7 +116,7 @@ struct SettingsView: View {
                     }
                     .disabled(isChangingData)
                 } footer: {
-                    Text("Delete All Data also removes settings and Syl's local CSV export. Copies saved or shared outside Syl are not deleted.")
+                    Text("Delete All Data also removes settings and any legacy CSV export stored in Syl. Copies saved or shared outside Syl are not deleted.")
                 }
 
                 #if DEBUG
@@ -171,7 +171,7 @@ struct SettingsView: View {
                 .disabled(isChangingData)
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Delete expenses, recurring rules, tags, settings, and Syl's local CSV export from this device. Syl also requests deletion of synced records and preferences in iCloud when available. iCloud updates take time; records not yet downloaded may remain. If iCloud access is disabled, cloud data may return when access is restored. Backups and other exported copies must be deleted separately. This cannot be undone.")
+                Text("Delete expenses, recurring rules, tags, settings, and any legacy CSV export stored in Syl on this device. Syl also requests deletion of synced records and preferences in iCloud when available. iCloud updates take time; records not yet downloaded may remain. If iCloud access is disabled, cloud data may return when access is restored. Backups and other exported copies must be deleted separately. This cannot be undone.")
             }
             .safeAreaInset(edge: .bottom) {
                 if let activeDataOperation {
@@ -186,7 +186,7 @@ struct SettingsView: View {
         }
     }
 
-    private func performDataOperation(_ operation: DataOperation) async {
+    private func performDataOperation(_ operation: DataDeletion) async {
         guard activeDataOperation == nil else { return }
         activeDataOperation = operation
         router.showToast(SageToast(message: operation.progressMessage + "…", kind: .progress))
@@ -194,25 +194,18 @@ struct SettingsView: View {
 
         await Task.yield()
 
-        let deletionService = DataDeletionService(modelContext: modelContext)
         do {
+            try operation.perform(in: modelContext)
             var cloudPreferencesQueued = true
-            switch operation {
-            case .expensesOnly:
-                try deletionService.deleteExpenses(includeRecurringRules: false)
-            case .expensesAndRecurringRules:
-                try deletionService.deleteExpenses(includeRecurringRules: true)
-                reminders?.refresh()
-            case .fullReset:
-                try deletionService.deleteAllUserData()
+            if operation == .fullReset {
                 cloudPreferencesQueued = config.resetAllSettings()
-                reminders?.refresh()
                 UserDefaults.standard.removeObject(forKey: "hasOpenedAppOnce")
                 for key in ["statsShowsNeedsLine", "statsShowsWantsLine", "statsShowsSavingsLine"] {
                     UserDefaults.standard.removeObject(forKey: key)
                 }
             }
 
+            if operation != .expensesOnly { reminders?.refresh() }
             WidgetCenter.shared.reloadAllTimelines()
             publishWatchSnapshot()
             router.showToast(SageToast(
@@ -222,7 +215,7 @@ struct SettingsView: View {
             ))
         } catch {
             // Only pending model changes can be rolled back, not an already-removed CSV.
-            deletionService.rollback()
+            modelContext.rollback()
             router.showToast(
                 SageToast(message: operation.failureMessage, kind: .error)
             )
@@ -240,11 +233,7 @@ struct SettingsView: View {
     }
 }
 
-private enum DataOperation {
-    case expensesOnly
-    case expensesAndRecurringRules
-    case fullReset
-
+private extension DataDeletion {
     var progressMessage: String {
         switch self {
         case .expensesOnly: "Deleting expenses"
@@ -257,7 +246,7 @@ private enum DataOperation {
         switch self {
         case .expensesOnly: "All expenses deleted. Recurring rules are still active."
         case .expensesAndRecurringRules: "All expenses and recurring rules deleted."
-        case .fullReset: "Syl data, settings, and local export deleted. External copies are unchanged."
+        case .fullReset: "Syl data and settings deleted. External copies are unchanged."
         }
     }
 

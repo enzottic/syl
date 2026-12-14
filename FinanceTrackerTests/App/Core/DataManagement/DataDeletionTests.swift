@@ -5,7 +5,7 @@ import UIKit
 @testable import SageKit
 
 @Suite("Data deletion")
-struct DataDeletionServiceTests {
+struct DataDeletionTests {
     @Test @MainActor
     func expensesOnlyKeepsRecurringRules() throws {
         let container = try SageModelContainer.make(for: .test)
@@ -22,7 +22,7 @@ struct DataDeletionServiceTests {
         context.insert(rule)
         try context.save()
 
-        try DataDeletionService(modelContext: context).deleteExpenses(includeRecurringRules: false)
+        try DataDeletion.expensesOnly.perform(in: context)
 
         #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<RecurringExpenseRule>()).map(\.id) == [rule.id])
@@ -45,7 +45,7 @@ struct DataDeletionServiceTests {
         )
         try context.save()
 
-        try DataDeletionService(modelContext: context).deleteExpenses(includeRecurringRules: true)
+        try DataDeletion.expensesAndRecurringRules.perform(in: context)
         try RecurringExpenseService(modelContext: context).generateAllExpenses(through: .now)
 
         #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
@@ -91,9 +91,8 @@ struct DataDeletionServiceTests {
         )
         try context.save()
 
-        let service = DataDeletionService(modelContext: context)
-        try service.deleteAllUserData(fileManager: fileManager)
-        try service.deleteAllUserData(fileManager: fileManager)
+        try DataDeletion.fullReset.perform(in: context, fileManager: fileManager)
+        try DataDeletion.fullReset.perform(in: context, fileManager: fileManager)
 
         #expect(!fileManager.fileExists(atPath: exportURL.path))
         #expect(!fileManager.fileExists(atPath: inboxReceiptURL.path))
@@ -113,33 +112,30 @@ struct DataDeletionServiceTests {
         context.insert(Expense(name: "Purchase", amount: 20, category: .wants))
         try context.save()
 
-        try DataDeletionService(modelContext: context).deleteAllUserData(fileManager: fileManager)
+        try DataDeletion.fullReset.perform(in: context, fileManager: fileManager)
 
         #expect(!fileManager.fileExists(atPath: fileManager.documentsDirectory.path))
         #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
     }
 
-    @Test @MainActor
-    func exportRemovalFailurePropagatesBeforeDeletingModels() throws {
+    @Test(arguments: ["sage-export.csv", "Inbox/receipt.jpg"]) @MainActor
+    func fileRemovalFailurePropagatesBeforeDeletingModels(path: String) throws {
         let fileManager = DeletionFileManager()
-        try fileManager.createDirectory(at: fileManager.documentsDirectory, withIntermediateDirectories: true)
+        let file = fileManager.documentsDirectory.appendingPathComponent(path)
+        try fileManager.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         defer { try? fileManager.removeItem(at: fileManager.documentsDirectory) }
-        let exportURL = fileManager.documentsDirectory.appendingPathComponent("sage-export.csv")
         let csv = Data("private expense data".utf8)
-        try csv.write(to: exportURL)
-        fileManager.failingRemovalURL = exportURL
+        try csv.write(to: file)
+        fileManager.failingRemovalURL = file
         let container = try SageModelContainer.make(for: .test)
         let context = container.mainContext
         context.insert(Expense(name: "Purchase", amount: 20, category: .wants))
         try context.save()
-        let service = DataDeletionService(modelContext: context)
-
         #expect(throws: CocoaError(.fileWriteNoPermission)) {
-            try service.deleteAllUserData(fileManager: fileManager)
+            try DataDeletion.fullReset.perform(in: context, fileManager: fileManager)
         }
-        service.rollback()
 
-        #expect(try Data(contentsOf: exportURL) == csv)
+        #expect(try Data(contentsOf: file) == csv)
         #expect(try context.fetch(FetchDescriptor<Expense>()).count == 1)
     }
 
@@ -155,7 +151,7 @@ struct DataDeletionServiceTests {
         let container = try SageModelContainer.make(for: .test)
 
         #expect(throws: CocoaError(.fileWriteInvalidFileName)) {
-            try DataDeletionService(modelContext: container.mainContext).deleteAllUserData(fileManager: fileManager)
+            try DataDeletion.fullReset.perform(in: container.mainContext, fileManager: fileManager)
         }
 
         #expect(try Data(contentsOf: childURL) == csv)
@@ -173,7 +169,7 @@ struct DataDeletionServiceTests {
         try fileManager.createSymbolicLink(at: exportURL, withDestinationURL: targetURL)
         let container = try SageModelContainer.make(for: .test)
 
-        try DataDeletionService(modelContext: container.mainContext).deleteAllUserData(fileManager: fileManager)
+        try DataDeletion.fullReset.perform(in: container.mainContext, fileManager: fileManager)
 
         #expect(!fileManager.fileExists(atPath: exportURL.path))
         #expect(try Data(contentsOf: targetURL) == csv)
@@ -185,7 +181,7 @@ struct DataDeletionServiceTests {
         let context = container.mainContext
         context.insert(Expense(name: "Unsaved", amount: 5, category: .wants))
 
-        try DataDeletionService(modelContext: context).deleteExpenses(includeRecurringRules: false)
+        try DataDeletion.expensesOnly.perform(in: context)
 
         #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
     }
@@ -202,7 +198,7 @@ struct DataDeletionServiceTests {
         ))
         context.insert(ExpenseAccount(id: UUID(), name: "Unsaved account", type: .bankAccount))
 
-        try DataDeletionService(modelContext: context).deleteAllUserData(fileManager: DeletionFileManager())
+        try DataDeletion.fullReset.perform(in: context, fileManager: DeletionFileManager())
 
         #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<ExpenseTag>()).isEmpty)
