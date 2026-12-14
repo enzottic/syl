@@ -63,7 +63,7 @@ public struct UpdateExpenseIntent: AppIntent {
         }
         var newAmount: Double?
         if let amount {
-            guard let value = IntentAmount.ledgerValue(of: amount, currencyCode: currencyCode) else {
+            guard let value = MonetaryAmount.ledgerValue(amount.amount, currencyCode: currencyCode) else {
                 throw $amount.needsValueError("\(MonetaryAmount.validationMessage(currencyCode: currencyCode))")
             }
             newAmount = value

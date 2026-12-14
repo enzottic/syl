@@ -201,14 +201,7 @@ public enum ExpenseBatchValidation {
 
     /// Validates a `Decimal` against the ledger currency's minor units without rounding.
     public static func validatedAmount(_ decimal: Decimal, currencyCode: String) -> Double? {
-        guard !decimal.isNaN, LedgerCurrency.validatedCode(currencyCode) != nil else { return nil }
-        var original = decimal
-        var rounded = Decimal.zero
-        NSDecimalRound(&rounded, &original, LedgerCurrency.fractionDigits(for: currencyCode), .plain)
-        let value = NSDecimalNumber(decimal: original).doubleValue
-        guard original == rounded,
-              MonetaryAmount.isValid(value, currencyCode: currencyCode) else { return nil }
-        return value
+        MonetaryAmount.ledgerValue(decimal, currencyCode: currencyCode)
     }
 
     public static func parseCategory(_ raw: String) -> ExpenseCategory? {

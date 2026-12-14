@@ -8,6 +8,17 @@ public enum MonetaryAmount {
         return "Please enter a valid amount"
     }
 
+    /// Check minor units before converting to Double, which can hide extra digits.
+    static func ledgerValue(_ amount: Decimal, currencyCode: String) -> Double? {
+        guard !amount.isNaN, LedgerCurrency.validatedCode(currencyCode) != nil else { return nil }
+        var decimal = amount
+        var rounded = Decimal.zero
+        NSDecimalRound(&rounded, &decimal, LedgerCurrency.fractionDigits(for: currencyCode), .plain)
+        guard rounded == amount else { return nil }
+        let value = NSDecimalNumber(decimal: amount).doubleValue
+        return isValid(value, currencyCode: currencyCode) ? value : nil
+    }
+
     /// Expenses may be negative (refunds); budgets and recurrences require positive amounts.
     /// Trailing decimal zeroes are harmless, but nonzero sub-minor-unit digits are rejected.
     public static func isValid(

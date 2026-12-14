@@ -86,7 +86,7 @@ public struct AddExpenseAppIntent: AppIntent {
         guard !amount.amount.isNaN, amount.amount != 0 else {
             throw $amount.needsValueError("What's the amount?")
         }
-        guard let expenseAmount = IntentAmount.ledgerValue(of: amount, currencyCode: currencyCode) else {
+        guard let expenseAmount = MonetaryAmount.ledgerValue(amount.amount, currencyCode: currencyCode) else {
             throw $amount.needsValueError("\(MonetaryAmount.validationMessage(currencyCode: currencyCode))")
         }
         var tagIDs = (tags ?? []).map(\.id)
@@ -125,22 +125,7 @@ public struct AddExpenseAppIntent: AppIntent {
     }
 }
 
-enum IntentAmount {
-    /// The number in the ledger's currency; the spoken currency is never converted.
-    static func ledgerValue(of amount: IntentCurrencyAmount, currencyCode: String) -> Double? {
-        // Checked before converting to Double, which could hide extra fractional digits.
-        var decimalAmount = amount.amount
-        guard !decimalAmount.isNaN else { return nil }
-        var roundedAmount = Decimal.zero
-        NSDecimalRound(&roundedAmount, &decimalAmount, LedgerCurrency.fractionDigits(for: currencyCode), .plain)
-        let value = NSDecimalNumber(decimal: decimalAmount).doubleValue
-        guard decimalAmount == roundedAmount,
-              MonetaryAmount.isValid(value, currencyCode: currencyCode) else { return nil }
-        return value
-    }
-}
-
-// Released Xcode lacks the 27.3 SDK, and the `@AppIntent(.tool)` macro would make the whole type 27.3+.
+// Gate only the ToolIntent conformance. @AppIntent(.tool) would require iOS 27.3 for the whole shortcut.
 #if canImport(AppIntents, _version: 301.2)
 @available(iOS 27.3, *)
 extension AddExpenseAppIntent: ToolIntent { }
