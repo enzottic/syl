@@ -16,18 +16,9 @@ struct DashboardView: View {
                 .background(.sageBackground)
                 .gradientBackground()
                 .toolbar {
-                    SageToolbar(
-                        onPrevious: {
-                            selectedMonth = Calendar.current.date(byAdding: .month, value: -1, to: selectedMonth) ?? selectedMonth
-                        },
-                        onNext: {
-                            selectedMonth = Calendar.current.date(byAdding: .month, value: 1, to: selectedMonth) ?? selectedMonth
-                        },
-                        onAdd: { appRouter.presentSheet(.addExpense(nil)) },
-                        isNextDisabled: isCurrent
-                    )
+                    SageToolbar(month: $selectedMonth, isNextDisabled: isCurrent)
                 }
-                .detailRouteDestinations()
+                .detailRouteDestinations(in: .home)
         }
     }
 

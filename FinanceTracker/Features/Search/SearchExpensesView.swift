@@ -3,7 +3,6 @@ import SwiftData
 import SageKit
 
 struct SearchExpensesView: View {
-    @Environment(AppRouter.self) private var appRouter
     @State private var searchText: String = ""
     @State private var activeSearchText: String = ""
 
@@ -12,8 +11,7 @@ struct SearchExpensesView: View {
     }
     
     var body: some View {
-        @Bindable var appRouter = appRouter
-        NavigationStack(path: $appRouter.searchPath) {
+        NavigationStack {
             VStack {
                 if isSearchEmpty {
                     ContentUnavailableView(
@@ -49,7 +47,7 @@ struct SearchExpensesView: View {
                     // Task.sleep only throws when SwiftUI cancels this task.
                 }
             }
-            .detailRouteDestinations()
+            .detailRouteDestinations(in: .search)
             .gradientBackground()
         }
     }

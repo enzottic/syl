@@ -1,18 +1,17 @@
 import SwiftUI
 
 struct SageToolbar: ToolbarContent {
-    var onPrevious: () -> Void
-    var onNext: () -> Void
-    var onAdd: () -> Void
+    @Environment(AppRouter.self) private var appRouter
+    @Binding var month: Date
     var isNextDisabled: Bool = false
     
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarLeading) {
-            Button(action: onPrevious) {
+            Button { moveMonth(by: -1) } label: {
                 Label("Previous Month", systemImage: "chevron.left")
             }
 
-            Button(action: onNext) {
+            Button { moveMonth(by: 1) } label: {
                 Label("Next Month", systemImage: "chevron.right")
             }
             .disabled(isNextDisabled)
@@ -23,10 +22,13 @@ struct SageToolbar: ToolbarContent {
         }
     }
 
-    @ViewBuilder
+    private func moveMonth(by offset: Int) {
+        month = Calendar.current.date(byAdding: .month, value: offset, to: month) ?? month
+    }
+
     private var addButton: some View {
         Button {
-            onAdd()
+            appRouter.addExpense()
         } label: {
             Image(systemName: "plus")
                 .foregroundStyle(.onSage)

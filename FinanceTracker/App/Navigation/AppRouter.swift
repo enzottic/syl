@@ -8,70 +8,52 @@ final class AppRouter {
 
     var homePath: [AppRoute] = []
     var expensesPath: [AppRoute] = []
-    var searchPath: [AppRoute] = []
-    var settingsPath: [SettingsPage] = []
-
-    /// Single modal presented above any tab.
-    var presentedSheet: SageSheet?
-
-    /// "Show All" courier: hands the dashboard's month to the Expenses tab.
     var expensesMonth: Date = .now
-    var expensesRequestID = UUID()
-
+    var expensesSearch = ""
+    var entry: ExpenseEntryRequest?
     var toast: SageToast?
 
     private var dismissTask: Task<Void, Never>?
-    var expenseDraftNavigationHandler: ((Date) -> Void)?
 
-    // MARK: - Navigation
+    enum Destination: Equatable {
+        case home
+        case expenses(Date, opening: Expense? = nil)
 
-    func showExpenses(for month: Date) {
-        if let expenseDraftNavigationHandler {
-            expenseDraftNavigationHandler(month)
-            return
-        }
-        completeShowExpenses(for: month)
-    }
-
-    func completeShowExpenses(for month: Date) {
-        expensesMonth = month
-        expensesPath.removeAll()
-        expensesRequestID = UUID()
-        selectedTab = .expenses
-    }
-
-    /// Appends a route to the currently visible tab's stack.
-    func push(_ route: AppRoute) {
-        switch selectedTab {
-        case .home: homePath.append(route)
-        case .expenses: expensesPath.append(route)
-        case .search: searchPath.append(route)
-        default: break
+        var tab: SageTab {
+            switch self {
+            case .home: .home
+            case .expenses: .expenses
+            }
         }
     }
 
-    func presentSheet(_ sheet: SageSheet) {
-        presentedSheet = sheet
+    var pendingNavigation: Destination?
+
+    func addExpense(copying expense: Expense? = nil) {
+        guard entry == nil else { return }
+        entry = ExpenseEntryRequest(expense: expense)
     }
 
-    func navigate(to link: SageDeepLink) {
-        switch link {
-        case .addExpense:
-            presentSheet(.addExpense(nil))
+    func navigate(to destination: Destination) {
+        selectedTab = destination.tab
+        let path = selectedTab == .home ? homePath : expensesPath
+        // Let the destination tab's editor decide whether its draft can be replaced.
+        if case .expenseDetail(let editing) = path.last {
+            if case .expenses(_, let requested?) = destination, requested == editing { return }
+            pendingNavigation = destination
+        } else {
+            finishNavigation(to: destination)
         }
     }
 
-    func importReceipt(from url: URL) {
-        do {
-            let receiptData = try ReceiptImageImport.loadData(from: url)
-            presentSheet(.addExpense(nil, receiptData: receiptData))
-        } catch {
-            showToast(
-                SageToast(
-                    message: "Syl could not open that receipt image.",
-                    kind: .error
-                )
-            )
+    func finishNavigation(to destination: Destination) {
+        switch destination {
+        case .home:
+            homePath.removeAll()
+        case .expenses(let month, let expense):
+            expensesMonth = month
+            expensesSearch = ""
+            expensesPath = expense.map { [.expenseDetail($0)] } ?? []
         }
     }
 

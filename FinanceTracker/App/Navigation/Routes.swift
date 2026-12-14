@@ -14,33 +14,10 @@ enum AppRoute: Hashable {
     case categoryDetail(ExpenseCategory, Date)
 }
 
-/// Modally presented flows, hosted once at `RootTabView` so they appear above any tab.
-enum SageSheet: Identifiable, Hashable {
-    case addExpense(
-        Expense?,
-        receiptData: Data? = nil,
-        presentationID: UUID = UUID()
-    )
-
-    var id: UUID {
-        switch self {
-        case .addExpense(_, _, let presentationID): presentationID
-        }
-    }
-}
-
-/// External URLs the app can open. Unknown hosts return `nil`.
-enum SageDeepLink {
-    case addExpense
-
-    init?(url: URL) {
-        guard url.scheme == "sage" || url.scheme == "sage-dev" else { return nil }
-        switch url.host {
-        case "add-expense":
-            self = .addExpense
-        default: return nil
-        }
-    }
+struct ExpenseEntryRequest: Identifiable {
+    let id = UUID()
+    var expense: Expense?
+    var receiptData: Data?
 }
 
 struct SageToast {
@@ -50,13 +27,11 @@ struct SageToast {
 }
 
 extension View {
-    /// Registers every `AppRoute` destination once. Applied at each navigation stack root
-    /// in place of duplicated `.navigationDestination` blocks.
-    func detailRouteDestinations() -> some View {
+    func detailRouteDestinations(in tab: SageTab) -> some View {
         navigationDestination(for: AppRoute.self) { route in
             switch route {
             case .expenseDetail(let expense):
-                EditExpenseView(expense: expense)
+                EditExpenseView(expense: expense, tab: tab)
             case .categoryDetail(let category, let month):
                 CategoryDetailView(category: category, month: month)
             }

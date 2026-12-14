@@ -37,7 +37,7 @@ struct RecentExpensesDashboardWidget: View {
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Show All") {
-                    appRouter.showExpenses(for: selectedMonth)
+                    appRouter.navigate(to: .expenses(selectedMonth))
                 }
                 .accessibilityIdentifier("show-all-expenses-button")
                 .font(.subheadline)

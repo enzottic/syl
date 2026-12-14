@@ -10,6 +10,7 @@ struct EditExpenseView: View {
     @Query private var recurringRules: [RecurringExpenseRule]
     
     let expense: Expense
+    let tab: SageTab
     
     @State private var workingExpense: EditableExpense
     @State private var showingDeleteConfirmation: Bool = false
@@ -17,15 +18,16 @@ struct EditExpenseView: View {
     @State private var isSaving = false
     @State private var showingRecurringRuleConfirmation = false
     @State private var showDiscardConfirmation = false
-    @State private var discardAction: (() -> Void)?
+    @State private var destinationAfterDiscard: AppRouter.Destination?
 
     private var recurringRule: RecurringExpenseRule? {
         guard let ruleID = expense.recurringExpenseId else { return nil }
         return recurringRules.first { $0.id == ruleID }
     }
 
-    init(expense: Expense) {
+    init(expense: Expense, tab: SageTab) {
         self.expense = expense
+        self.tab = tab
         _workingExpense = State(initialValue: EditableExpense(
             name: expense.name,
             amount: expense.amount,
@@ -58,8 +60,11 @@ struct EditExpenseView: View {
         .toolbar {
             if hasChanges {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Back") { requestDismissal { dismiss() } }
-                        .accessibilityIdentifier("back-expense-button")
+                    Button("Back") {
+                        destinationAfterDiscard = nil
+                        showDiscardConfirmation = true
+                    }
+                    .accessibilityIdentifier("back-expense-button")
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
@@ -93,9 +98,11 @@ struct EditExpenseView: View {
         .errorAlert("Could not save expense", message: $saveErrorMessage)
         .confirmationDialog("Discard changes?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) {
-                let action = discardAction
-                discardAction = nil
-                action?()
+                if let destinationAfterDiscard {
+                    appRouter.finishNavigation(to: destinationAfterDiscard)
+                } else {
+                    dismiss()
+                }
             }
             .accessibilityIdentifier("discard-expense-changes-button")
             Button("Keep Editing", role: .cancel) {}
@@ -103,13 +110,15 @@ struct EditExpenseView: View {
         } message: {
             Text("Your unsaved expense changes will be lost.")
         }
-        .onAppear {
-            appRouter.expenseDraftNavigationHandler = { month in
-                requestDismissal { appRouter.completeShowExpenses(for: month) }
+        .onChange(of: appRouter.pendingNavigation, initial: true) { _, destination in
+            guard let destination, destination.tab == tab else { return }
+            appRouter.pendingNavigation = nil
+            if hasChanges {
+                destinationAfterDiscard = destination
+                showDiscardConfirmation = true
+            } else {
+                appRouter.finishNavigation(to: destination)
             }
-        }
-        .onDisappear {
-            appRouter.expenseDraftNavigationHandler = nil
         }
         .gradientBackground()
     }
@@ -123,15 +132,6 @@ struct EditExpenseView: View {
             || workingExpense.tags.map(\.persistentModelID) != (expense.tags ?? []).map(\.persistentModelID)
     }
 
-    private func requestDismissal(_ action: @escaping () -> Void) {
-        guard hasChanges else {
-            action()
-            return
-        }
-        discardAction = action
-        showDiscardConfirmation = true
-    }
-    
     private func saveItem(updateRecurringRule: Bool? = nil) async {
         guard !isSaving else { return }
         let currencyCode = config.ledgerCurrencyCode
@@ -217,7 +217,7 @@ private struct EditableExpense {
     }()
 
     NavigationStack {
-        EditExpenseView(expense: fixture.expense)
+        EditExpenseView(expense: fixture.expense, tab: .expenses)
     }
     .environmentInjection(container: fixture.container)
 }

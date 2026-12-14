@@ -1,9 +1,11 @@
+import Observation
 import UserNotifications
-import SageKit
 
 /// Without a delegate, iOS silently drops notifications that fire while the app is foreground.
+@Observable
 final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
     static let shared = NotificationDelegate()
+    @MainActor var dashboardRequested = false
 
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
@@ -19,10 +21,8 @@ final class NotificationDelegate: NSObject, UNUserNotificationCenterDelegate {
         guard response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
         let identifier = response.notification.request.identifier
         await MainActor.run {
-            if RecurringReminderPlan.owns(identifier) {
-                ReminderNavigation.shared.isRequested = true
-            } else if identifier == DailyExpenseReminderScheduler.identifier {
-                ReminderNavigation.shared.isExpenseEntryRequested = true
+            if RecurringReminderPlan.owns(identifier) || identifier == DailyExpenseReminderScheduler.identifier {
+                dashboardRequested = true
             }
         }
     }

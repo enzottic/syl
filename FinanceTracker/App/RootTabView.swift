@@ -8,9 +8,9 @@ struct RootTabView: View {
 
     @State private var appRouter = AppRouter()
     @State private var whatsNewRelease: WhatsNewRelease?
-    @State private var query: String? = nil
-    @State private var reminderNavigation = ReminderNavigation.shared
-    @State private var expenseOpenRequest = ExpenseOpenRequest.shared
+    @State private var pendingEntries: [ExpenseEntryRequest] = []
+    private let notifications = NotificationDelegate.shared
+    private let expenseOpenRequest = ExpenseOpenRequest.shared
 
     private var isPad: Bool {
         UIDevice.current.userInterfaceIdiom == .pad
@@ -26,7 +26,7 @@ struct RootTabView: View {
             }
 
             Tab("Expenses", systemImage: "list.bullet", value: SageTab.expenses) {
-                ExpensesView(month: appRouter.expensesMonth)
+                ExpensesView()
             }
 
             Tab("Stats", systemImage: "chart.bar", value: SageTab.stats) {
@@ -47,11 +47,8 @@ struct RootTabView: View {
         .modifier(PlatformTabViewStyle(isPad: isPad))
         .tabViewSearchActivation(.searchTabSelection)
         .accessibilityIdentifier("main-tab-view")
-        .sheet(item: $appRouter.presentedSheet) { sheet in
-            switch sheet {
-            case .addExpense(let expense, let receiptData, _):
-                AddExpenseSheet(expense: expense, receiptData: receiptData)
-            }
+        .sheet(item: $appRouter.entry, onDismiss: openPendingRequests) { request in
+            AddExpenseSheet(expense: request.expense, receiptData: request.receiptData)
         }
         .overlay(alignment: .top) {
             ZStack {
@@ -80,13 +77,7 @@ struct RootTabView: View {
         .environment(appRouter)
         .background(.background)
         .tint(.sageTint)
-        .onOpenURL { url in
-            if url.isFileURL {
-                appRouter.importReceipt(from: url)
-            } else if let link = SageDeepLink(url: url) {
-                appRouter.navigate(to: link)
-            }
-        }
+        .onOpenURL(perform: openURL)
         .task {
             #if DEBUG
             // Lets fastlane/capture_duo_open.sh open a tab without UI automation, which folds the iPhone Duo simulator.
@@ -96,50 +87,58 @@ struct RootTabView: View {
                 appRouter.selectedTab = tabs[arguments[index + 1]] ?? .home
             }
             #endif
-            if !reminderNavigation.isRequested && !reminderNavigation.isExpenseEntryRequested {
+            if !notifications.dashboardRequested, expenseOpenRequest.expenseID == nil,
+               appRouter.entry == nil, pendingEntries.isEmpty {
                 whatsNewRelease = WhatsNewStore.releaseToPresent()
             }
             WhatsNewStore.markCurrentVersionSeen()
+            openPendingRequests()
         }
-        .onChange(of: reminderNavigation.isRequested, initial: true) { openReminderDashboardIfReady() }
-        .onChange(of: reminderNavigation.isExpenseEntryRequested, initial: true) { openReminderDashboardIfReady() }
-        .onChange(of: expenseOpenRequest.expenseID, initial: true) { openRequestedExpenseIfReady() }
-        .onChange(of: appRouter.presentedSheet == nil) {
-            openReminderDashboardIfReady()
-            openRequestedExpenseIfReady()
-        }
-        .onChange(of: whatsNewRelease == nil) {
-            openReminderDashboardIfReady()
-            openRequestedExpenseIfReady()
-        }
-        .sheet(item: $whatsNewRelease) { release in
+        .onChange(of: notifications.dashboardRequested) { openPendingRequests() }
+        .onChange(of: expenseOpenRequest.expenseID) { openPendingRequests() }
+        .sheet(item: $whatsNewRelease, onDismiss: openPendingRequests) { release in
             WhatsNewSheet(release: release)
         }
     }
 
-    private func openReminderDashboardIfReady() {
-        // Preserve an open expense draft; cold-launch requests wait for the normal app gates.
-        guard reminderNavigation.isRequested || reminderNavigation.isExpenseEntryRequested,
-              appRouter.presentedSheet == nil,
-              whatsNewRelease == nil else { return }
-        reminderNavigation.isExpenseEntryRequested = false
-        reminderNavigation.isRequested = false
-        appRouter.homePath.removeAll()
-        appRouter.selectedTab = .home
+    private func openURL(_ url: URL) {
+        if url.isFileURL {
+            do {
+                // Read while the security-scoped URL is valid, but never replace an open draft.
+                let data = try ReceiptImageImport.loadData(from: url)
+                pendingEntries.append(ExpenseEntryRequest(receiptData: data))
+            } catch {
+                appRouter.showToast(SageToast(message: "Syl could not open that receipt image.", kind: .error))
+            }
+        } else if (url.scheme == "sage" || url.scheme == "sage-dev"), url.host == "add-expense",
+                  appRouter.entry == nil, pendingEntries.isEmpty {
+            pendingEntries.append(ExpenseEntryRequest())
+        }
+        openPendingRequests()
     }
 
-    /// Waits for any open sheet, so an unsaved draft is never discarded.
-    private func openRequestedExpenseIfReady() {
-        guard let id = expenseOpenRequest.expenseID,
-              appRouter.presentedSheet == nil,
-              whatsNewRelease == nil else { return }
+    private func openPendingRequests() {
+        guard appRouter.entry == nil, whatsNewRelease == nil else { return }
+        if !pendingEntries.isEmpty {
+            appRouter.entry = pendingEntries.removeFirst()
+            return
+        }
+        if notifications.dashboardRequested {
+            notifications.dashboardRequested = false
+            appRouter.navigate(to: .home)
+        }
+        guard let id = expenseOpenRequest.expenseID else { return }
         expenseOpenRequest.expenseID = nil
-        let descriptor = FetchDescriptor<Expense>(predicate: #Predicate { $0.id == id })
-        guard let expense = try? modelContext.fetch(descriptor).first else { return }
-        appRouter.selectedTab = .expenses
-        appRouter.expensesPath = [.expenseDetail(expense)]
+        do {
+            let store = ExpenseStore(modelContainer: modelContext.container)
+            guard let expense = try store.fetchExpenses(with: [id]).first else {
+                throw ExpenseStore.WriteError.expenseNotFound
+            }
+            appRouter.navigate(to: .expenses(expense.date, opening: expense))
+        } catch {
+            appRouter.showToast(SageToast(message: error.localizedDescription, kind: .error))
+        }
     }
-
 }
 
 private struct PlatformTabViewStyle: ViewModifier {

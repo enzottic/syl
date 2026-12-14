@@ -82,7 +82,7 @@ struct ExpenseList: View {
     }
     
     private func duplicate(_ expense: Expense) {
-        appRouter.presentSheet(.addExpense(expense))
+        appRouter.addExpense(copying: expense)
     }
 
     private func confirmDeletion(of expense: Expense) {

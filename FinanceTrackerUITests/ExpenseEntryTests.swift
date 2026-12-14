@@ -80,6 +80,42 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(app.textFields["expense-name-field"].waitForNonExistence(timeout: 5))
     }
 
+    func testShowAllProtectsAnEditOnAnotherTab() {
+        continueAfterFailure = false
+        app.launch()
+        XCTAssertTrue(app.descendants(matching: .any)["main-tab-view"].waitForExistence(timeout: 15))
+        app.selectTab("Expenses")
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'expense-row-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+
+        let note = app.descendants(matching: .any)["expense-note-field"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        note.typeText("Draft")
+        let done = app.buttons["expense-keyboard-continue-button"].firstMatch
+        if done.isHittable { done.tap() }
+        app.selectTab("Home")
+
+        let showAll = app.buttons["show-all-expenses-button"].firstMatch
+        for _ in 0..<4 where !showAll.isHittable { app.swipeUp() }
+        XCTAssertTrue(showAll.isHittable)
+        showAll.tap()
+        let discard = app.buttons["discard-expense-changes-button"].firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        if app.popovers.firstMatch.exists {
+            app.otherElements["PopoverDismissRegion"].firstMatch.tap()
+        } else {
+            app.buttons["Keep Editing"].firstMatch.tap()
+        }
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue((note.value as? String)?.contains("Draft") == true)
+        app.buttons["back-expense-button"].tap()
+        discard.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+    }
+
     func testDashboardPairsCardsAndHidesCurrentOnlyContentInPastMonths() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Wide layout")
         continueAfterFailure = false
