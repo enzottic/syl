@@ -1,102 +1,89 @@
 import SwiftUI
-import SwiftData
-import SageKit
 import UserNotifications
 
 struct NotificationsSettingsSection: View {
+    @Environment(AppConfiguration.self) private var config
     @Environment(\.recurringReminders) private var reminders
+    @State private var requestingPermission = false
+    @State private var permissionError: String?
+
+    private var denied: Bool {
+        reminders?.scheduler.authorizationStatus == .denied || reminders?.dailyScheduler.authorizationStatus == .denied
+    }
 
     var body: some View {
+        @Bindable var config = config
         List {
-            if reminders?.scheduler.authorizationStatus == .denied || reminders?.dailyScheduler.authorizationStatus == .denied {
-                Section {
-                    NotificationPermissionNotice()
+            if denied {
+                Section { NotificationPermissionNotice() }
+            }
+            Section {
+                reminderToggle("Bill Reminders", isOn: $config.billRemindersEnabled)
+                    .accessibilityIdentifier("bill-reminders-toggle")
+
+                if config.billRemindersEnabled && !denied {
+                    Picker("Remind Me", selection: $config.billReminderDaysBefore) {
+                        Text("1 day before").tag(1)
+                        ForEach(2...7, id: \.self) { days in
+                            Text("\(days) days before").tag(days)
+                        }
+                    }
+                    .accessibilityIdentifier("bill-reminder-days")
+
+                    ReminderTimePicker(minutes: $config.billReminderTimeMinutes)
+                        .accessibilityIdentifier("bill-reminder-time")
+
+                    Toggle("Hide Expense Details", isOn: $config.hideBillReminderDetails)
+                        .accessibilityIdentifier("bill-reminder-privacy")
+                }
+            } header: {
+                Text("Recurring Notifications")
+            } footer: {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("One summary at your chosen local time for all recurring expenses scheduled on the target day.")
+                    if let error = reminders?.scheduler.errorMessage { Text(error) }
                 }
             }
-            RecurringNotificationsSettingsSection()
-            DailyExpenseReminderSettingsSection()
+            Section {
+                reminderToggle("Daily Reminder", isOn: $config.dailyExpenseReminderEnabled)
+                    .accessibilityIdentifier("daily-expense-reminder-toggle")
+
+                if config.dailyExpenseReminderEnabled && !denied {
+                    ReminderTimePicker(minutes: $config.dailyExpenseReminderTimeMinutes)
+                        .accessibilityIdentifier("daily-expense-reminder-time")
+                }
+            } header: {
+                Text("Daily Reminder")
+            } footer: {
+                if let error = reminders?.dailyScheduler.errorMessage { Text(error) }
+            }
         }
         .settingsBackground()
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
+        .errorAlert("Could not enable reminders", message: $permissionError)
     }
-}
 
-private struct RecurringNotificationsSettingsSection: View {
-    @Environment(AppConfiguration.self) private var config
-    @Environment(\.recurringReminders) private var reminders
-    @Query private var rules: [RecurringExpenseRule]
-    @State private var isRequestingPermission = false
-    @State private var permissionError: String?
-
-    var body: some View {
-        @Bindable var config = config
-        Section {
-            Toggle("Bill Reminders", isOn: Binding(
-                get: { config.billRemindersEnabled && !permissionDenied },
-                set: { setRemindersEnabled($0) }
-            ))
-            .disabled(isRequestingPermission || permissionDenied)
-            .accessibilityIdentifier("bill-reminders-toggle")
-
-            if config.billRemindersEnabled && !permissionDenied {
-                Picker("Remind Me", selection: $config.billReminderDaysBefore) {
-                    Text("1 day before").tag(1)
-                    ForEach(2...7, id: \.self) { days in
-                        Text("\(days) days before").tag(days)
+    private func reminderToggle(_ title: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
+        Toggle(title, isOn: Binding(
+            get: { isOn.wrappedValue && !denied },
+            set: { enabled in
+                guard enabled, reminders != nil else {
+                    isOn.wrappedValue = enabled
+                    return
+                }
+                requestingPermission = true
+                Task {
+                    defer { requestingPermission = false }
+                    do {
+                        _ = try await UNNotificationClient().requestPermissionIfNeeded()
+                        isOn.wrappedValue = true
+                    } catch {
+                        permissionError = error.localizedDescription
                     }
                 }
-                .accessibilityIdentifier("bill-reminder-days")
-                .accessibilityValue(config.billReminderDaysBefore == 1
-                    ? Text("1 day before")
-                    : Text("\(config.billReminderDaysBefore) days before"))
-
-                ReminderTimePicker(minutes: $config.billReminderTimeMinutes)
-                    .accessibilityIdentifier("bill-reminder-time")
-
-                Toggle("Hide Expense Details", isOn: $config.hideBillReminderDetails)
-                    .accessibilityIdentifier("bill-reminder-privacy")
             }
-        } header: {
-            Text("Recurring Notifications")
-        } footer: {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("One summary at your chosen local time for all recurring expenses scheduled on the target day.")
-                if let permissionError {
-                    Text("Could not enable reminders: \(permissionError)")
-                }
-            }
-        }
-        .onChange(of: config.billReminderDaysBefore) { reminders?.refresh() }
-        .onChange(of: config.billReminderTimeMinutes) { reminders?.refresh() }
-        .onChange(of: config.hideBillReminderDetails) { reminders?.refresh() }
-    }
-
-    private var permissionDenied: Bool {
-        reminders?.scheduler.authorizationStatus == .denied
-    }
-
-    private func setRemindersEnabled(_ enabled: Bool) {
-        config.billRemindersEnabled = enabled
-        permissionError = nil
-        guard enabled, reminders != nil else {
-            reminders?.refresh()
-            return
-        }
-        isRequestingPermission = true
-        Task { @MainActor in
-            defer {
-                isRequestingPermission = false
-                reminders?.refresh()
-            }
-            let center = UNUserNotificationCenter.current()
-            if await center.notificationSettings().authorizationStatus == .notDetermined {
-                do { _ = try await center.requestAuthorization(options: [.alert, .sound]) }
-                catch {
-                    permissionError = error.localizedDescription
-                    config.billRemindersEnabled = false
-                }
-            }
-        }
+        ))
+        .disabled(requestingPermission || denied)
     }
 }

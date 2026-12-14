@@ -144,7 +144,7 @@ struct OnboardingView: View {
         .tint(.sageTint)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            notificationAuthorizationStatus = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+            notificationAuthorizationStatus = await UNNotificationClient().authorizationStatus()
         }
         .onAppear {
             guard !didLoadCurrency else { return }
@@ -547,12 +547,8 @@ struct OnboardingView: View {
             defer {
                 requestingNotificationPermission = false
             }
-            let center = UNUserNotificationCenter.current()
             do {
-                if await center.notificationSettings().authorizationStatus == .notDetermined {
-                    _ = try await center.requestAuthorization(options: [.alert, .sound])
-                }
-                notificationAuthorizationStatus = await center.notificationSettings().authorizationStatus
+                notificationAuthorizationStatus = try await UNNotificationClient().requestPermissionIfNeeded()
             } catch {
                 notificationPermissionError = "Syl could not request notification permission. You can finish setup and try again from Settings. \(error.localizedDescription)"
             }

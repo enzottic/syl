@@ -22,6 +22,13 @@ final class UNNotificationClient: NotificationClient {
         await center.notificationSettings().authorizationStatus
     }
 
+    func requestPermissionIfNeeded() async throws -> UNAuthorizationStatus {
+        let status = await authorizationStatus()
+        guard status == .notDetermined else { return status }
+        _ = try await center.requestAuthorization(options: [.alert, .sound])
+        return await authorizationStatus()
+    }
+
     func pendingRequests() async -> [UNNotificationRequest] {
         await center.pendingNotificationRequests()
     }
