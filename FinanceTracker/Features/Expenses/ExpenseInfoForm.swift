@@ -8,35 +8,13 @@ struct ExpenseInfoForm: View {
     @Environment(\.categoryColors) private var categoryColors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \ExpenseTag.name) private var expenseTags: [ExpenseTag]
-    @Binding var name: String
-    @Binding var amount: Double?
-    @Binding var date: Date
-    @Binding var category: ExpenseCategory
-    @Binding var tags: [ExpenseTag]
-    @Binding var note: String
-
+    @Binding var draft: ExpenseEntryDraft
     @FocusState private var focusedField: Field?
     @State private var suggestionName: String?
     @State private var aiSuggestedTagID: UUID?
     @State private var showDatePicker = false
 
     private enum Field: Hashable { case name, amount, note }
-
-    init(
-        name: Binding<String>,
-        amount: Binding<Double?>,
-        date: Binding<Date>,
-        category: Binding<ExpenseCategory>,
-        tags: Binding<[ExpenseTag]>,
-        note: Binding<String>
-    ) {
-        self._name = name
-        self._amount = amount
-        self._date = date
-        self._category = category
-        self._tags = tags
-        self._note = note
-    }
 
     var body: some View {
         VStack(spacing: 20) {
@@ -47,27 +25,27 @@ struct ExpenseInfoForm: View {
             detailsCard
             sectionHeader(title: "Tags") {
                 TagPicker(
-                    tags: expenseTags, selectedTags: $tags,
+                    tags: expenseTags, selectedTags: $draft.tags,
                     aiSuggestedTagID: aiSuggestedTagID, onInteraction: dismissKeyboard
                 )
                 .padding(.horizontal, 8)
             }
         }
-        .onChange(of: tags) { _, newValue in
+        .onChange(of: draft.tags) { _, newValue in
             if !newValue.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
         }
-        .sensoryFeedback(.selection, trigger: category)
-        .sensoryFeedback(.selection, trigger: tags.map(\.id))
+        .sensoryFeedback(.selection, trigger: draft.category)
+        .sensoryFeedback(.selection, trigger: draft.tags.map(\.id))
         .onChange(of: focusedField) { old, current in
             if current == .name { suggestionName = nil }
-            if old == .name { suggestionName = name }
+            if old == .name { suggestionName = draft.name }
         }
         .task(id: suggestionName) {
-            guard let name = suggestionName, tags.isEmpty,
+            guard let name = suggestionName, draft.tags.isEmpty,
                   let suggestion = await TagSuggestionService().suggestTag(
                     forExpenseNamed: name, tags: expenseTags, in: modelContext, mode: config.smartTaggingMode
-                  ), !Task.isCancelled, self.name == name, tags.isEmpty else { return }
-            tags = [suggestion.tag]
+                  ), !Task.isCancelled, draft.name == name, draft.tags.isEmpty else { return }
+            draft.tags = [suggestion.tag]
             aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
         .toolbar {
@@ -87,7 +65,7 @@ struct ExpenseInfoForm: View {
             nameHeader
                 .padding(20)
             Divider().padding(.horizontal, 20)
-            CentsFirstCurrencyField(amount: $amount, focus: $focusedField, focusValue: .amount)
+            CentsFirstCurrencyField(amount: $draft.amount, focus: $focusedField, focusValue: .amount)
                 .padding(.horizontal, 20)
                 .padding(.top, 4)
                 .padding(.bottom, 20)
@@ -101,7 +79,7 @@ struct ExpenseInfoForm: View {
             Text("Name")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            TextField("What was it for?", text: $name)
+            TextField("What was it for?", text: $draft.name)
                 .accessibilityIdentifier("expense-name-field")
                 .accessibilityLabel("Expense name")
                 .font(.title2.weight(.semibold))
@@ -124,7 +102,7 @@ struct ExpenseInfoForm: View {
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Text(Calendar.current.isDateInToday(date) ? "Today" : date.formatted(date: .abbreviated, time: .omitted))
+                    Text(Calendar.current.isDateInToday(draft.date) ? "Today" : draft.date.formatted(date: .abbreviated, time: .omitted))
                         .font(.subheadline)
                         .foregroundStyle(.primary)
                     Image(systemName: "chevron.down")
@@ -136,16 +114,16 @@ struct ExpenseInfoForm: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Date")
-            .accessibilityValue(date.formatted(date: .long, time: .omitted))
+            .accessibilityValue(draft.date.formatted(date: .long, time: .omitted))
             .accessibilityHint(showDatePicker ? "Closes the date picker" : "Opens the date picker")
 
             if showDatePicker {
-                DatePicker("", selection: $date, displayedComponents: .date)
+                DatePicker("", selection: $draft.date, displayedComponents: .date)
                     .datePickerStyle(.graphical)
                     .labelsHidden()
                     .padding(.horizontal, 8)
                     .padding(.bottom, 8)
-                    .onChange(of: date) {
+                    .onChange(of: draft.date) {
                         withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { showDatePicker = false }
                     }
                     .transition(.opacity.combined(with: .offset(y: -8)))
@@ -161,7 +139,7 @@ struct ExpenseInfoForm: View {
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Spacer()
-                TextField("Optional", text: $note, axis: .vertical)
+                TextField("Optional", text: $draft.note, axis: .vertical)
                     .accessibilityIdentifier("expense-note-field")
                     .accessibilityLabel("Note")
                     .font(.subheadline)
@@ -199,44 +177,34 @@ struct ExpenseInfoForm: View {
             }
         }
         .padding(.horizontal)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: category)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: draft.category)
     }
 
-    @ViewBuilder
     private var inlineCategoryButtons: some View {
-            ForEach(ExpenseCategory.allCases, id: \.self) { cat in
-                let isSelected = category == cat
-                Button {
-                    dismissKeyboard()
-                    category = cat
-                } label: {
-                    HStack(spacing: 8) {
-                        Circle()
-                            .fill(cat.color(in: categoryColors))
-                            .frame(width: 10, height: 10)
-                        Text(cat.rawValue)
-                            .font(.subheadline)
-                            .foregroundStyle(.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(isSelected ? cat.color(in: categoryColors).opacity(0.18) : .cardBackground)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(
-                                isSelected ? cat.color(in: categoryColors).opacity(0.6) : Color.clear,
-                                lineWidth: 1.5
-                            )
-                    )
+        ForEach(ExpenseCategory.allCases, id: \.self) { category in
+            let selected = draft.category == category
+            let color = category.color(in: categoryColors)
+            Button {
+                dismissKeyboard()
+                draft.category = category
+            } label: {
+                HStack(spacing: 8) {
+                    Circle().fill(color).frame(width: 10, height: 10)
+                    Text(category.rawValue).font(.subheadline).foregroundStyle(.primary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("expense-category-\(cat.rawValue.lowercased())")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-                .accessibilityValue(isSelected ? "Selected" : "Not selected")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(selected ? color.opacity(0.18) : .cardBackground, in: .rect(cornerRadius: 12))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(selected ? color.opacity(0.6) : .clear, lineWidth: 1.5)
+                }
             }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("expense-category-\(category.rawValue.lowercased())")
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityValue(selected ? "Selected" : "Not selected")
+        }
     }
 
     @ViewBuilder
@@ -253,51 +221,14 @@ struct ExpenseInfoForm: View {
             content()
         }
     }
-
-    // MARK: - Tag suggestion
-
-}
-
-#Preview("Add") {
-    @Previewable @State var name: String = ""
-    @Previewable @State var amount: Double? = nil
-    @Previewable @State var date: Date = Date.now
-    @Previewable @State var category: ExpenseCategory = .needs
-    @Previewable @State var tags: [ExpenseTag] = []
-    @Previewable @State var note: String = ""
-
-    ScrollView {
-        ExpenseInfoForm(
-            name: $name,
-            amount: $amount,
-            date: $date,
-            category: $category,
-            tags: $tags,
-            note: $note
-        )
-        .padding(.vertical, 20)
-    }
-    .environmentInjection()
 }
 
 #Preview("Edit") {
-    @Previewable @State var name: String = "Safeway"
-    @Previewable @State var amount: Double? = 57.57
-    @Previewable @State var date: Date = Date.now
-    @Previewable @State var category: ExpenseCategory = .needs
-    @Previewable @State var tags: [ExpenseTag] = []
-    @Previewable @State var note: String = "Weekly shop + party stuff"
+    @Previewable @State var draft = ExpenseEntryDraft(expense: .example)
 
     ScrollView {
-        ExpenseInfoForm(
-            name: $name,
-            amount: $amount,
-            date: $date,
-            category: $category,
-            tags: $tags,
-            note: $note
-        )
-        .padding(.vertical, 20)
+        ExpenseInfoForm(draft: $draft)
+            .padding(.vertical, 20)
     }
     .environmentInjection()
 }

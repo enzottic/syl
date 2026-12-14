@@ -10,13 +10,7 @@ struct EditRecurringRuleSheet: View {
 
     let rule: RecurringExpenseRule
 
-    @State private var name: String
-    @State private var amount: Double?
-    @State private var note: String
-    @State private var category: ExpenseCategory
-    @State private var tags: [ExpenseTag]
-    @State private var startDate: Date
-    @State private var frequency: RecurrenceFrequency
+    @State private var draft: ExpenseEntryDraft
     @State private var hasEndDate: Bool
     @State private var endDate: Date
     @State private var showScheduleConfirmation = false
@@ -26,13 +20,7 @@ struct EditRecurringRuleSheet: View {
 
     init(rule: RecurringExpenseRule) {
         self.rule = rule
-        _name = State(initialValue: rule.name)
-        _amount = State(initialValue: rule.amount)
-        _note = State(initialValue: rule.note)
-        _category = State(initialValue: rule.category)
-        _tags = State(initialValue: rule.tags ?? [])
-        _startDate = State(initialValue: rule.startDate)
-        _frequency = State(initialValue: rule.frequency)
+        _draft = State(initialValue: ExpenseEntryDraft(rule: rule))
         _hasEndDate = State(initialValue: rule.endDate != nil)
         _endDate = State(initialValue: rule.endDate ?? Calendar.current.date(byAdding: .month, value: 1, to: Date.now) ?? Date.now)
     }
@@ -41,14 +29,7 @@ struct EditRecurringRuleSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    ExpenseInfoForm(
-                        name: $name,
-                        amount: $amount,
-                        date: $startDate,
-                        category: $category,
-                        tags: $tags,
-                        note: $note
-                    )
+                    ExpenseInfoForm(draft: $draft)
 
                     Divider()
                         .padding(.horizontal)
@@ -63,7 +44,7 @@ struct EditRecurringRuleSheet: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Spacer()
-                            Picker("Frequency", selection: $frequency) {
+                            Picker("Frequency", selection: $draft.recurrenceFrequency) {
                                 ForEach(RecurrenceFrequency.allCases, id: \.self) { freq in
                                     Text(freq.rawValue).tag(freq)
                                 }
@@ -83,7 +64,7 @@ struct EditRecurringRuleSheet: View {
                             DatePicker(
                                 "Ends on",
                                 selection: $endDate,
-                                in: startDate...,
+                                in: draft.date...,
                                 displayedComponents: .date
                             )
                             .font(.subheadline)
@@ -107,7 +88,7 @@ struct EditRecurringRuleSheet: View {
                 Button("Update Future Schedule") { saveChanges(scheduleConfirmed: true) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                if frequency == .monthly {
+                if draft.recurrenceFrequency == .monthly {
                     Text("Existing expenses stay unchanged. Monthly expenses resume after this month or the latest recorded month, whichever is later. A later start date is kept. No past expenses will be added.")
                 } else {
                     Text("Existing expenses stay unchanged. The schedule repeats from the selected start date, beginning after today or the latest recorded expense, whichever is later. No past expenses will be added.")
@@ -125,15 +106,8 @@ struct EditRecurringRuleSheet: View {
         .interactiveDismissDisabled(hasChanges)
     }
 
-    private var changesAnchor: Bool {
-        startDate != rule.startDate || frequency != rule.frequency
-    }
-
     private var hasChanges: Bool {
-        name != rule.name || amount != rule.amount || note != rule.note || category != rule.category
-            || tags.map(\.persistentModelID) != (rule.tags ?? []).map(\.persistentModelID)
-            || startDate != rule.startDate || frequency != rule.frequency || hasEndDate != (rule.endDate != nil)
-            || (hasEndDate && endDate != rule.endDate)
+        draft.hasChanges || (hasEndDate ? endDate : nil) != rule.endDate
     }
 
     private func requestDismissal() {
@@ -141,43 +115,24 @@ struct EditRecurringRuleSheet: View {
     }
 
     private func saveChanges(scheduleConfirmed: Bool = false) {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            errorMessage = "Please enter an expense name"
-            return
-        }
-        let currencyCode = config.ledgerCurrencyCode
-        guard let expenseAmount = amount,
-              expenseAmount == rule.amount || MonetaryAmount.isValid(expenseAmount, currencyCode: currencyCode, requiresPositive: true) else {
-            errorMessage = MonetaryAmount.validationMessage(currencyCode: currencyCode, requiresPositive: true)
-            return
-        }
-
-        guard !hasEndDate || endDate >= startDate else {
+        guard !hasEndDate || endDate >= draft.date else {
             errorMessage = "End date must be on or after the start date."
             return
         }
 
-        let changesSchedule = changesAnchor
-        if changesSchedule && !scheduleConfirmed {
-            showScheduleConfirmation = true
-            return
-        }
-
-        // Fetch before mutating the rule; confirmation alone must not persist any changes.
-        let existingExpenses: [Expense]
+        let expenseAmount: Double
         do {
-            if changesSchedule {
-                existingExpenses = try modelContext.fetch(FetchDescriptor<Expense>())
-            } else {
-                existingExpenses = []
-            }
-        } catch {
-            errorMessage = "Could not check existing occurrences: \(error.localizedDescription)"
-            return
-        }
-        do {
-            if changesSchedule {
-                try rule.editSchedule(startDate: startDate, frequency: frequency,
+            expenseAmount = try draft.validate(currencyCode: config.ledgerCurrencyCode, preserving: rule.amount)
+            if draft.date != rule.startDate || draft.recurrenceFrequency != rule.frequency {
+                guard scheduleConfirmed else {
+                    showScheduleConfirmation = true
+                    return
+                }
+                let ruleID = rule.id
+                let existingExpenses = try modelContext.fetch(FetchDescriptor<Expense>(
+                    predicate: #Predicate { $0.recurringExpenseId == ruleID }
+                ))
+                try rule.editSchedule(startDate: draft.date, frequency: draft.recurrenceFrequency,
                                       endDate: hasEndDate ? endDate : nil,
                                       in: .current, after: .now, existingExpenses: existingExpenses)
             }
@@ -186,11 +141,11 @@ struct EditRecurringRuleSheet: View {
             return
         }
 
-        rule.name = name
+        rule.name = draft.name
         rule.amount = expenseAmount
-        rule.note = note
-        rule.category = category
-        rule.tags = tags
+        rule.note = draft.note
+        rule.category = draft.category
+        rule.tags = draft.tags
         rule.endDate = hasEndDate ? endDate : nil
 
         do {

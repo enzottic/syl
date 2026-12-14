@@ -83,6 +83,22 @@ struct ExpenseEntryDraftTests {
     }
 
     @Test
+    func ruleEditsPreserveTheOriginalAmountButValidateChangesInTheCurrentCurrency() throws {
+        let rule = RecurringExpenseRule(name: "Rent", amount: 12.34, note: "", category: .needs,
+                                        frequency: .weekly, startDate: .now)
+        var draft = ExpenseEntryDraft(rule: rule)
+        #expect(!draft.hasChanges)
+        draft.note = "New note"
+        #expect(draft.hasChanges)
+        #expect(try draft.validate(currencyCode: "JPY", preserving: rule.amount) == 12.34)
+        draft.amount = -12
+        #expect(throws: ExpenseEntryDraft.ValidationError.invalidAmount(currencyCode: "JPY", requiresPositive: true)) {
+            try draft.validate(currencyCode: "JPY", preserving: rule.amount)
+        }
+        #expect(rule.note.isEmpty)
+    }
+
+    @Test
     func validationUsesLedgerMinorUnitsAndDoesNotNormalizeTextOrAmount() throws {
         var draft = ExpenseEntryDraft()
         draft.name = "  Refund  "
