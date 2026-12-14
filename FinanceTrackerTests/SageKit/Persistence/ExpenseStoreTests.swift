@@ -47,12 +47,27 @@ struct ExpenseStoreTests {
         try appContext.save()
 
         let freshContext = ModelContext(widgetContainer)
-        let widgetStore = ExpenseStore(
-            modelContainer: widgetContainer,
-            preferences: .standard,
-            context: freshContext
-        )
+        let widgetStore = ExpenseStore(context: freshContext, preferences: .standard)
         #expect(try widgetStore.fetchExpenses().map(\.name) == ["Imported"])
+    }
+
+    @Test @MainActor
+    func staleShortcutTagDoesNotSilentlyClearTheExistingSelection() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let store = ExpenseStore(modelContainer: container)
+        let tag = ExpenseTag.dining
+        let expense = Expense(name: "Lunch", amount: 14, tags: [tag])
+        store.addExpense(expense)
+        try store.save()
+
+        let missing = UUID()
+        #expect(throws: ExpenseStore.WriteError.missingTag(missing)) {
+            try store.updateExpenseAndSave(id: expense.id) { model, context in
+                model.tags = try ExpenseStore.tags(withIDs: [missing], in: context)
+            }
+        }
+        let saved = try #require(ModelContext(container).fetch(FetchDescriptor<Expense>()).first)
+        #expect(saved.tags?.map(\.id) == [tag.id])
     }
 
     @Test @MainActor

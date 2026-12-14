@@ -272,16 +272,15 @@ struct AddExpenseSheet: View {
     private func saveExpense() {
         guard !isSaving else { return }
         do {
-            let amount = try draft.validate(currencyCode: config.ledgerCurrencyCode)
             isSaving = true
-            try ExpenseEntrySaver(modelContainer: modelContext.container).save(draft, currencyCode: config.ledgerCurrencyCode)
-            donateAddExpense(amount: amount)
+            try ExpenseStore(modelContainer: modelContext.container).save(draft, currencyCode: config.ledgerCurrencyCode)
+            if let amount = draft.amount { donateAddExpense(amount: amount) }
             dismiss()
             appRouter.showToast(SageToast(message: "Expense saved", kind: .success))
         } catch {
             isSaving = false
-            presentError(error is ExpenseEntryDraft.ValidationError ? error.localizedDescription :
-                "Syl could not save this expense. Check available storage and try again.")
+            errorMessage = error is ExpenseEntryDraft.ValidationError || error is ExpenseStore.WriteError
+                ? error.localizedDescription : "Syl could not save this expense. Check available storage and try again."
         }
     }
 

@@ -4,9 +4,9 @@ import Testing
 import UIKit
 @testable import SageKit
 
-@Suite("Expense entry saver")
+@Suite("Expense entry transactions")
 @MainActor
-struct ExpenseEntrySaverTests {
+struct ExpenseEntryStoreTests {
     private enum SaveFailure: Error { case expected }
 
     @Test(arguments: [12.34, -12.34])
@@ -14,7 +14,7 @@ struct ExpenseEntrySaverTests {
         let container = try SageModelContainer.make(for: .test)
         var draft = validDraft()
         draft.amount = amount
-        let id = try ExpenseEntrySaver(modelContainer: container).save(draft, currencyCode: "USD")
+        let id = try ExpenseStore(modelContainer: container).save(draft, currencyCode: "USD")
 
         let reader = ModelContext(container)
         let expenses = try reader.fetch(FetchDescriptor<Expense>())
@@ -49,7 +49,7 @@ struct ExpenseEntrySaverTests {
         var draft = validDraft()
         draft.tags = [tag, secondTag, tag]
 
-        let id = try ExpenseEntrySaver(modelContainer: container).save(draft, currencyCode: "USD")
+        let id = try ExpenseStore(modelContainer: container).save(draft, currencyCode: "USD")
 
         let reader = ModelContext(container)
         let expenses = try reader.fetch(FetchDescriptor<Expense>())
@@ -79,7 +79,7 @@ struct ExpenseEntrySaverTests {
         draft.recurrenceFrequency = frequency
         var commits = 0
 
-        let id = try ExpenseEntrySaver(modelContainer: container).save(draft, currencyCode: "USD") { context in
+        let id = try ExpenseStore(modelContainer: container).save(draft, currencyCode: "USD") { context in
             commits += 1
             #expect(context !== container.mainContext)
             #expect(!context.autosaveEnabled)
@@ -131,7 +131,7 @@ struct ExpenseEntrySaverTests {
         container.mainContext.insert(source)
         try container.mainContext.save()
         let draft = ExpenseEntryDraft(expense: source)
-        let id = try ExpenseEntrySaver(modelContainer: container).save(draft, currencyCode: "USD")
+        let id = try ExpenseStore(modelContainer: container).save(draft, currencyCode: "USD")
         let reader = ModelContext(container)
         let expenses = try reader.fetch(FetchDescriptor<Expense>())
         let duplicate = try #require(expenses.first { $0.id == id })
@@ -148,7 +148,7 @@ struct ExpenseEntrySaverTests {
     @Test
     func validationFailuresNeverReachCommitOrWriteModels() throws {
         let container = try SageModelContainer.make(for: .test)
-        let saver = ExpenseEntrySaver(modelContainer: container)
+        let saver = ExpenseStore(modelContainer: container)
         var cases: [(ExpenseEntryDraft, String, ExpenseEntryDraft.ValidationError)] = []
         var draft = validDraft()
         draft.name = " \n\t "
@@ -196,9 +196,9 @@ struct ExpenseEntrySaverTests {
         var draft = validDraft()
         draft.isRecurring = true
         draft.tags = [tag]
-        let expected: ExpenseEntrySaver.SaveError = ambiguous ? .ambiguousTag(tag.id) : .missingTag(tag.id)
+        let expected: ExpenseStore.WriteError = ambiguous ? .ambiguousTag(tag.id) : .missingTag(tag.id)
         #expect(throws: expected) {
-            try ExpenseEntrySaver(modelContainer: container).save(draft, currencyCode: "USD")
+            try ExpenseStore(modelContainer: container).save(draft, currencyCode: "USD")
         }
         let reader = ModelContext(container)
         #expect(try reader.fetchCount(FetchDescriptor<Expense>()) == 0)
@@ -219,7 +219,7 @@ struct ExpenseEntrySaverTests {
         var draft = validDraft()
         draft.tags = [tag]
         draft.isRecurring = true
-        let saver = ExpenseEntrySaver(modelContainer: container)
+        let saver = ExpenseStore(modelContainer: container)
         var failedContext: ModelContext?
 
         #expect(throws: SaveFailure.expected) {

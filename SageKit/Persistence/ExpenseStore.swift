@@ -1,46 +1,40 @@
 import Foundation
 import SwiftData
 
-@MainActor @Observable
-final public class ExpenseStore {
+@MainActor
+public final class ExpenseStore {
     /// Reuse the process-local container, with a fresh context for each widget timeline.
     public static var shared: ExpenseStore? {
         guard case let .success(container) = SageModelContainer.shared else { return nil }
-        return ExpenseStore(
-            modelContainer: container,
-            preferences: SagePreferences.defaults,
-            context: ModelContext(container)
-        )
+        return ExpenseStore(context: ModelContext(container))
     }
 
+    let context: ModelContext
+    // A container's main context doesn't keep its owning container alive.
     let modelContainer: ModelContainer
-    var context: ModelContext
-    /// Where income and allocations are read from; tests pass an isolated store.
     let preferences: UserDefaults
-    /// Set when the real store couldn't open; reads and writes then throw instead of using empty data.
-    private(set) var isUnavailable = false
+    private let isUnavailable: Bool
 
     /// Registered for App Intents when the store can't open, so Siri reports an error
     /// instead of crashing on an unresolved dependency.
     public static func unavailable() throws -> ExpenseStore {
-        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .previewEmpty),
-                                 preferences: SagePreferences.defaults)
-        store.isUnavailable = true
-        return store
+        let container = try SageModelContainer.make(for: .previewEmpty)
+        return ExpenseStore(context: container.mainContext, isUnavailable: true)
     }
 
     func requireAvailable() throws {
         if isUnavailable { throw StoreError.unavailable }
     }
 
-    public convenience init(modelContainer: ModelContainer) {
-        self.init(modelContainer: modelContainer, preferences: SagePreferences.defaults)
+    public convenience init(modelContainer: ModelContainer, preferences: UserDefaults = SagePreferences.defaults) {
+        self.init(context: modelContainer.mainContext, preferences: preferences)
     }
 
-    init(modelContainer: ModelContainer, preferences: UserDefaults, context: ModelContext? = nil) {
-        self.modelContainer = modelContainer
-        self.context = context ?? modelContainer.mainContext
+    init(context: ModelContext, preferences: UserDefaults = SagePreferences.defaults, isUnavailable: Bool = false) {
+        self.context = context
+        self.modelContainer = context.container
         self.preferences = preferences
+        self.isUnavailable = isUnavailable
     }
 
     public func addExpense(_ expense: Expense) {
@@ -78,10 +72,13 @@ final public class ExpenseStore {
         let tags = try context.fetch(FetchDescriptor<ExpenseTag>(
             predicate: #Predicate { ids.contains($0.id) }
         ))
+        let matches = Dictionary(grouping: tags, by: \.id)
         var seen = Set<UUID>()
-        return ids.compactMap { id in
+        return try ids.compactMap { id in
             guard seen.insert(id).inserted else { return nil }
-            return tags.first { $0.id == id }
+            guard let group = matches[id], let tag = group.first else { throw WriteError.missingTag(id) }
+            guard group.count == 1 else { throw WriteError.ambiguousTag(id) }
+            return tag
         }
     }
 
@@ -97,10 +94,14 @@ final public class ExpenseStore {
 
     public enum WriteError: LocalizedError, Equatable {
         case expenseNotFound
+        case missingTag(UUID)
+        case ambiguousTag(UUID)
 
         public var errorDescription: String? {
             switch self {
             case .expenseNotFound: "That expense no longer exists in Syl."
+            case .missingTag: "A selected tag is no longer available. Review your tags and try again."
+            case .ambiguousTag: "More than one saved tag has the same identity. Review your tags and try again."
             }
         }
     }
