@@ -2,6 +2,17 @@ import Foundation
 
 /// The app and its extensions use one preferences store per build environment.
 public enum SagePreferences {
+    public enum SyncedKey: String, CaseIterable, Sendable {
+        case appearance, totalMonthlyIncome, needsPercent, wantsPercent, savingsPercent
+        case smartTaggingMode, hasCompletedSetup, ledgerCurrency
+
+        public var storageKey: String {
+            self == .ledgerCurrency ? LedgerCurrency.storageKey : rawValue
+        }
+
+        public static let allocation: Set<Self> = [.needsPercent, .wantsPercent, .savingsPercent]
+    }
+
     #if DEBUG
     public static let suiteName = "group.me.enzottic.SageAppGroup.dev"
     #else

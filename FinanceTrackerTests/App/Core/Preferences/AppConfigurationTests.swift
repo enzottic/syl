@@ -17,13 +17,11 @@ struct AppConfigurationTests {
         #expect(config.dashboardWidgetOrder == DashboardWidgetID.defaultOrder)
         #expect(config.selectedAppearance == .system)
         #expect(config.totalMonthlyIncome == 5_000)
-        #expect(config.needsPercent == 0.5)
-        #expect(config.wantsPercent == 0.3)
-        #expect(config.savingsPercent == 0.2)
+        #expect(config.allocation.needs == 0.5)
+        #expect(config.allocation.wants == 0.3)
+        #expect(config.allocation.savings == 0.2)
         #expect(config.smartTaggingMode == .none)
-        #expect(config.needsColor == Color("NeedColor"))
-        #expect(config.wantsColor == Color("WantColor"))
-        #expect(config.savingsColor == Color("SavingColor"))
+        #expect(config.categoryColors == .default)
         #expect(!config.billRemindersEnabled)
         #expect(config.billReminderDaysBefore == 1)
         #expect(config.hideBillReminderDetails)
@@ -31,7 +29,6 @@ struct AppConfigurationTests {
         #expect(!config.dailyExpenseReminderEnabled)
         #expect(config.dailyExpenseReminderTimeMinutes == 1200)
         #expect(config.ledgerCurrencyCode == "USD")
-        #expect(config.cloudSyncStatus == .stopped)
         #expect(config.cloudSyncStatus == .stopped)
         #expect(storedValues.isEqual(to: UserDefaults.standard.dictionaryRepresentation()))
 
@@ -41,9 +38,7 @@ struct AppConfigurationTests {
         config.updateNeeds(0.6)
         config.updateWants(0.2)
         config.dashboardWidgetOrder.reverse()
-        config.needsColor = .red
-        config.wantsColor = .green
-        config.savingsColor = .blue
+        config.categoryColors = CategoryColors(needs: .red, wants: .green, savings: .blue)
         config.billRemindersEnabled = true
         config.billReminderDaysBefore = 7
         config.hideBillReminderDetails = false
@@ -192,15 +187,12 @@ struct AppConfigurationTests {
 
         config.selectedAppearance = .light
         config.totalMonthlyIncome = 4200
-        config.needsPercent = 0.6
-        config.wantsPercent = 0.25
-        config.savingsPercent = 0.15
+        config.allocation = try #require(.init(needs: 0.6, wants: 0.25, savings: 0.15))
         config.updateNeeds(0.55)
         config.updateWants(0.2)
         config.smartTaggingMode = .both
-        config.needsColor = .red
-        config.wantsColor = .green
-        config.savingsColor = .blue
+        config.categoryColors = CategoryColors(needs: .red, wants: .green, savings: .blue)
+        config.expenseColorSource = .tag
         config.billRemindersEnabled = true
         config.billReminderTimeMinutes = 1125
         config.dailyExpenseReminderEnabled = true
@@ -223,6 +215,9 @@ struct AppConfigurationTests {
         #expect(config.totalMonthlyIncome == 0)
         #expect(config.selectedAppearance == .system)
         #expect(config.smartTaggingMode == .history)
+        #expect(config.categoryColors == .default)
+        #expect(config.expenseColorSource == .category)
+        #expect(fixture.defaults.object(forKey: ExpenseColorSource.storageKey) == nil)
         #expect(!config.billRemindersEnabled)
         #expect(config.billReminderTimeMinutes == 540)
         #expect(!config.dailyExpenseReminderEnabled)
@@ -451,7 +446,6 @@ struct AppConfigurationTests {
         #expect(config.smartTaggingMode == .ai)
         #expect(config.hasCompletedSetupOnAnotherDevice)
         #expect(config.cloudSyncStatus == .running)
-        #expect(config.cloudSyncStatus == .running)
         fixture.expectAllocation(0.6, 0.25, 0.15)
         #expect(fixture.defaults.string(forKey: "appearance") == "Dark")
         #expect(fixture.defaults.integer(forKey: "totalMonthlyIncome") == 7300)
@@ -512,9 +506,7 @@ struct AppConfigurationTests {
             #expect(config.totalMonthlyIncome == 0)
             #expect(config.selectedAppearance == .system)
             #expect(config.smartTaggingMode == .history)
-            #expect(config.needsPercent == 0.5)
-            #expect(config.wantsPercent == 0.3)
-            #expect(config.savingsPercent == 0.2)
+            fixture.expectAllocation(0.5, 0.3, 0.2)
             #expect(fixture.defaults.integer(forKey: "totalMonthlyIncome") == 0)
         }
         #expect(fixture.acquisitions == 0)
@@ -576,9 +568,9 @@ struct AppConfigurationTests {
         fixture.cloud.operations.removeAll()
         config.totalMonthlyIncome = -1
         for invalid in [Double.nan, .infinity, -.infinity, -0.1, 1.1] {
-            config.needsPercent = invalid
-            config.wantsPercent = invalid
-            config.savingsPercent = invalid
+            #expect(MonthlyBudget.Allocation(needs: invalid, wants: 0.3, savings: 0.2) == nil)
+            #expect(MonthlyBudget.Allocation(needs: 0.5, wants: invalid, savings: 0.2) == nil)
+            #expect(MonthlyBudget.Allocation(needs: 0.5, wants: 0.3, savings: invalid) == nil)
         }
         config.updateNeeds(.nan)
         config.updateWants(.infinity)
@@ -587,10 +579,9 @@ struct AppConfigurationTests {
         fixture.expectAllocation(0.5, 0.3, 0.2)
         #expect(fixture.cloud.operations.isEmpty)
 
-        config.needsPercent = 0.6
-        config.wantsPercent = 0.25
+        #expect(MonthlyBudget.Allocation(needs: 0.6, wants: 0.25, savings: 0.2) == nil)
         #expect(fixture.cloud.writtenKeys.isEmpty)
-        config.savingsPercent = 0.15
+        config.allocation = try #require(.init(needs: 0.6, wants: 0.25, savings: 0.15))
         #expect(Set(fixture.cloud.writtenKeys) == Set(Key.allocation.map(\.storageKey)))
         #expect(fixture.cloud.writtenKeys.count == 3)
         #expect(fixture.cloud.values["needsPercent"] as? Double == 0.6)
@@ -796,7 +787,7 @@ struct AppConfigurationTests {
         let config = fixture.config
         config.totalMonthlyIncome = 3200
         config.updateNeeds(0.6)
-        let budgets = [config.needsBudget, config.wantsBudget, config.savingsBudget]
+        let budget = config.budget
         fixture.cloud.operations.removeAll()
 
         await confirmation("Currency change is observable") { changed in
@@ -810,7 +801,7 @@ struct AppConfigurationTests {
 
         #expect(config.ledgerCurrencyCode == "JPY")
         #expect(config.totalMonthlyIncome == 3200)
-        #expect([config.needsBudget, config.wantsBudget, config.savingsBudget] == budgets)
+        #expect(config.budget == budget)
         #expect(LedgerCurrency.persistedCode(defaults: fixture.defaults) == "JPY")
         #expect(fixture.cloud.operations == [.write(Key.ledgerCurrency.storageKey)])
         #expect(fixture.makeConfiguration().ledgerCurrencyCode == "JPY")
@@ -882,6 +873,8 @@ struct AppConfigurationTests {
         #expect(config.cloudSyncStatus == .running)
         #expect(config.ledgerCurrencyCode == LedgerCurrency.suggestedCode())
         #expect(config.totalMonthlyIncome == 0)
+        config.recheckPreferences()
+        #expect(Key.allCases.allSatisfy { fixture.defaults.object(forKey: $0.storageKey) == nil })
         config.totalMonthlyIncome = 4200
         #expect(fixture.cloud.values["totalMonthlyIncome"] as? Int == 4200)
         #expect(fixture.acquisitions == 1)
@@ -946,9 +939,9 @@ struct AppConfigurationTests {
         }
 
         func expectAllocation(_ needs: Double, _ wants: Double, _ savings: Double, sourceLocation: SourceLocation = #_sourceLocation) {
-            #expect(abs(config.needsPercent - needs) < 0.000001, sourceLocation: sourceLocation)
-            #expect(abs(config.wantsPercent - wants) < 0.000001, sourceLocation: sourceLocation)
-            #expect(abs(config.savingsPercent - savings) < 0.000001, sourceLocation: sourceLocation)
+            #expect(abs(config.allocation.needs - needs) < 0.000001, sourceLocation: sourceLocation)
+            #expect(abs(config.allocation.wants - wants) < 0.000001, sourceLocation: sourceLocation)
+            #expect(abs(config.allocation.savings - savings) < 0.000001, sourceLocation: sourceLocation)
             #expect(abs(defaults.double(forKey: "needsPercent") - needs) < 0.000001, sourceLocation: sourceLocation)
             #expect(abs(defaults.double(forKey: "wantsPercent") - wants) < 0.000001, sourceLocation: sourceLocation)
             #expect(abs(defaults.double(forKey: "savingsPercent") - savings) < 0.000001, sourceLocation: sourceLocation)

@@ -38,14 +38,7 @@ struct SingleCategoryUtilizationWidget: View {
         }
     }
 
-    private var budget: Double {
-        switch category {
-        case .wants: config.wantsBudget
-        case .needs: config.needsBudget
-        case .savings: config.savingsBudget
-        @unknown default: 0
-        }
-    }
+    private var budget: Double { config.budget.amount(for: category) }
 
     private var utilization: Double {
         budget == 0 ? 0 : spent / budget

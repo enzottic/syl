@@ -42,41 +42,32 @@ struct BudgetSettingsSection: View {
             }
             
             Section {
-                    AllocationSlider(
-                        title: "Wants",
-                        color: .want,
-                        icon: "cart.fill",
-                        percentage: Binding(
-                            get: { config.wantsPercent * 100 },
-                            set: { config.updateWants($0 / 100) }
-                        )
+                AllocationSlider(
+                    title: "Wants", color: .want, icon: "cart.fill",
+                    percentage: Binding(
+                        get: { config.allocation.wants * 100 },
+                        set: { config.updateWants($0 / 100) }
                     )
-
-                    AllocationSlider(
-                        title: "Needs",
-                        color: .need,
-                        icon: "house.fill",
-                        percentage: Binding(
-                            get: { config.needsPercent * 100 },
-                            set: { config.updateNeeds($0 / 100) }
-                        )
+                )
+                AllocationSlider(
+                    title: "Needs", color: .need, icon: "house.fill",
+                    percentage: Binding(
+                        get: { config.allocation.needs * 100 },
+                        set: { config.updateNeeds($0 / 100) }
                     )
+                )
 
-                    HStack {
-                        Image(systemName: "banknote.fill")
-                            .foregroundStyle(.teal)
-                            .frame(width: 30)
+                HStack {
+                    Image(systemName: "banknote.fill")
+                        .foregroundStyle(.teal)
+                        .frame(width: 30)
 
-                        Text("Savings")
-                            .font(.headline)
+                    Text("Savings").font(.headline)
+                    Spacer()
 
-                        Spacer()
-
-                        Text(config.savingsPercent, format: .percent.precision(.fractionLength(0)))
-                            .font(.title2)
-                            .fontWeight(.bold)
-                            .foregroundStyle(.primary)
-                    }
+                    Text(config.allocation.savings, format: .percent.precision(.fractionLength(0)))
+                        .font(.title2.bold())
+                }
             } header: {
                 Text("Budget Allocation")
             }

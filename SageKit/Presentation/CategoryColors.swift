@@ -17,13 +17,26 @@ public struct CategoryColors: Equatable {
         savings: Color("SavingColor")
     )
 
-    public static func load() -> CategoryColors {
-        let defaults = SagePreferences.defaults
+    private static let needsKey = "categoryColorNeeds"
+    private static let wantsKey = "categoryColorWants"
+    private static let savingsKey = "categoryColorSavings"
+
+    public static func load(from defaults: UserDefaults = SagePreferences.defaults) -> CategoryColors {
         return CategoryColors(
-            needs: defaults.sageColor(forKey: "categoryColorNeeds") ?? Color("NeedColor"),
-            wants: defaults.sageColor(forKey: "categoryColorWants") ?? Color("WantColor"),
-            savings: defaults.sageColor(forKey: "categoryColorSavings") ?? Color("SavingColor")
+            needs: defaults.sageColor(forKey: needsKey) ?? Self.default.needs,
+            wants: defaults.sageColor(forKey: wantsKey) ?? Self.default.wants,
+            savings: defaults.sageColor(forKey: savingsKey) ?? Self.default.savings
         )
+    }
+
+    public func save(to defaults: UserDefaults) {
+        defaults.setSageColor(needs, forKey: Self.needsKey)
+        defaults.setSageColor(wants, forKey: Self.wantsKey)
+        defaults.setSageColor(savings, forKey: Self.savingsKey)
+    }
+
+    public static func reset(in defaults: UserDefaults) {
+        for key in [needsKey, wantsKey, savingsKey] { defaults.removeObject(forKey: key) }
     }
 
     public func color(for category: ExpenseCategory) -> Color {
@@ -35,13 +48,6 @@ public struct CategoryColors: Equatable {
     }
 }
 
-private struct CategoryColorsKey: EnvironmentKey {
-    static let defaultValue = CategoryColors.default
-}
-
 public extension EnvironmentValues {
-    var categoryColors: CategoryColors {
-        get { self[CategoryColorsKey.self] }
-        set { self[CategoryColorsKey.self] = newValue }
-    }
+    @Entry var categoryColors = CategoryColors.default
 }

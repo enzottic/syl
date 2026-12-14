@@ -54,8 +54,8 @@ struct TagsSettingsSection: View {
         }
     }
 
-    private var availableTaggingModes: [AppConfiguration.SmartTaggingMode] {
-        AppConfiguration.SmartTaggingMode.allCases.filter { mode in
+    private var availableTaggingModes: [SmartTaggingMode] {
+        SmartTaggingMode.allCases.filter { mode in
             mode == .ai || mode == .both ? TagSuggestionService.isAIAvailable : true
         }
     }

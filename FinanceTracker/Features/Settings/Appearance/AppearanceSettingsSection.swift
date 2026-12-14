@@ -129,9 +129,9 @@ struct AppearanceSettingsSection: View {
                         ForEach(ColorPalette.presets) { palette in
                             Button {
                                 withAnimation(.spring(duration: 0.25)) {
-                                    config.needsColor   = palette.needs
-                                    config.wantsColor   = palette.wants
-                                    config.savingsColor = palette.savings
+                                    config.categoryColors = CategoryColors(
+                                        needs: palette.needs, wants: palette.wants, savings: palette.savings
+                                    )
                                 }
                             } label: {
                                 VStack(spacing: 6) {
@@ -166,13 +166,13 @@ struct AppearanceSettingsSection: View {
                         Spacer()
                         switch category {
                         case .needs:
-                            ColorPicker("Needs color", selection: $config.needsColor, supportsOpacity: false)
+                            ColorPicker("Needs color", selection: $config.categoryColors.needs, supportsOpacity: false)
                                 .labelsHidden()
                         case .wants:
-                            ColorPicker("Wants color", selection: $config.wantsColor, supportsOpacity: false)
+                            ColorPicker("Wants color", selection: $config.categoryColors.wants, supportsOpacity: false)
                                 .labelsHidden()
                         case .savings:
-                            ColorPicker("Savings color", selection: $config.savingsColor, supportsOpacity: false)
+                            ColorPicker("Savings color", selection: $config.categoryColors.savings, supportsOpacity: false)
                                 .labelsHidden()
                         @unknown default:
                             EmptyView()

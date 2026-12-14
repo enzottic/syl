@@ -556,7 +556,13 @@ struct OnboardingView: View {
     }
 
     private func completeOnboarding() {
-        guard (monthlyIncome ?? 0) > 0 else { return }
+        guard let monthlyIncome, monthlyIncome > 0,
+              let allocation = MonthlyBudget.Allocation(
+                needs: needsPercent / 100, wants: wantsPercent / 100, savings: savingsPercent / 100
+              ) else {
+            completionErrorMessage = "Enter a monthly income and allocate 100% of your budget."
+            return
+        }
         do {
             // Tags from another device may have synced in already.
             let existingNames = Set(try modelContext.fetch(FetchDescriptor<ExpenseTag>()).map { $0.name.lowercased() })
@@ -572,10 +578,8 @@ struct OnboardingView: View {
         }
 
         config.ledgerCurrencyCode = currencyCode
-        config.totalMonthlyIncome = monthlyIncome ?? 0
-        config.needsPercent = needsPercent / 100
-        config.wantsPercent = wantsPercent / 100
-        config.savingsPercent = savingsPercent / 100
+        config.totalMonthlyIncome = monthlyIncome
+        config.allocation = allocation
         config.billRemindersEnabled = recurringRemindersEnabled
         config.dailyExpenseReminderEnabled = dailyReminderEnabled
         reminders?.refresh()

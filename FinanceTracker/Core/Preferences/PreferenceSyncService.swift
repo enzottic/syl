@@ -5,6 +5,7 @@ nonisolated protocol CloudPreferenceStore: AnyObject {
     func object(forKey key: String) -> Any?
     func set(_ value: Any?, forKey key: String)
     func removeObject(forKey key: String)
+    /// Success means delivery was requested, not that the server acknowledged it.
     @discardableResult func synchronize() -> Bool
 }
 
@@ -12,16 +13,7 @@ extension NSUbiquitousKeyValueStore: CloudPreferenceStore {}
 
 @MainActor
 final class PreferenceSyncService {
-    enum Key: String, CaseIterable, Sendable {
-        case appearance, totalMonthlyIncome, needsPercent, wantsPercent, savingsPercent
-        case smartTaggingMode, hasCompletedSetup, ledgerCurrency
-
-        var storageKey: String {
-            self == .ledgerCurrency ? LedgerCurrency.storageKey : rawValue
-        }
-
-        static let allocation: Set<Key> = [.needsPercent, .wantsPercent, .savingsPercent]
-    }
+    typealias Key = SagePreferences.SyncedKey
 
     struct Snapshot {
         let keys: Set<Key>
@@ -146,9 +138,8 @@ final class PreferenceSyncService {
         }
     }
 
-    @discardableResult
-    private func read(_ changedKeys: Set<Key>) -> Snapshot? {
-        guard !changedKeys.isEmpty, let store = activeStore else { return nil }
+    private func read(_ changedKeys: Set<Key>) {
+        guard !changedKeys.isEmpty, let store = activeStore else { return }
         
         var keys = changedKeys
         
@@ -160,9 +151,7 @@ final class PreferenceSyncService {
             values[key] = store.object(forKey: key.storageKey)
         }
         
-        let snapshot = Snapshot(keys: keys, values: values)
-        onChange?(snapshot)
-        return snapshot
+        onChange?(Snapshot(keys: keys, values: values))
     }
 
     func publish(_ values: [Key: Any]) {

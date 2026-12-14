@@ -1,242 +1,180 @@
-import Foundation
 import CoreFoundation
+import SageKit
 import SwiftUI
 import WidgetKit
-import SageKit
 
-
-// Handles preserving settings for Sage, including wants/needs/savings percentages, smart tagging preferences, appearance, and more.
-// Saves settings locally and automatically syncs supported preferences through iCloud.
 @MainActor @Observable
-class AppConfiguration {
-    private typealias Key = PreferenceSyncService.Key
-    
-    private let isPreview: Bool
-    let supportsCloudSync: Bool
-    private let defaults: UserDefaults
-    private let preferenceSync: PreferenceSyncService
-    
-    // Locks for cloud sync
-    private var isApplyingRemote = false
-    private var isRestoringValue = false
+final class AppConfiguration {
+    private typealias Key = SagePreferences.SyncedKey
 
-    var ledgerCurrencyCode: String {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard LedgerCurrency.validatedCode(ledgerCurrencyCode) != nil else {
-                isRestoringValue = true
-                ledgerCurrencyCode = oldValue
-                isRestoringValue = false
-                return
+    enum Appearance: String, CaseIterable {
+        case system = "System"
+        case light = "Light"
+        case dark = "Dark"
+
+        var colorScheme: ColorScheme? {
+            switch self {
+            case .light: .light
+            case .dark: .dark
+            case .system: nil
             }
-            persist(ledgerCurrencyCode, key: .ledgerCurrency)
-            if !isPreview { WidgetCenter.shared.reloadAllTimelines() }
         }
     }
+
+    private let defaults: UserDefaults?
+    private let preferenceSync: PreferenceSyncService
+    let supportsCloudSync: Bool
     private(set) var hasCompletedSetupOnAnotherDevice = false
     private(set) var cloudSyncStatus: PreferenceSyncService.Status = .stopped
 
-    func recheckPreferences() { preferenceSync.recheck() }
+    // Only local edits publish to iCloud. Loading, remote updates and reset
+    // assign the stored values directly, without triggering another upload.
+    private var currency = "USD"
+    private var appearance: Appearance = .system
+    private var tagging: SmartTaggingMode = .history
+    private(set) var budget = MonthlyBudget()
 
-    // Deliberately excluded from PreferenceSyncService.Key and all cloud snapshots.
-    var dashboardWidgetOrder: [DashboardWidgetID] = DashboardWidgetID.defaultOrder {
-        didSet {
-            if !isPreview {
-                defaults.set(dashboardWidgetOrder.map(\.rawValue), forKey: Keys.dashboardWidgetOrder)
-            }
+    var ledgerCurrencyCode: String {
+        get { currency }
+        set {
+            guard let code = LedgerCurrency.validatedCode(newValue) else { return }
+            currency = code
+            publish([.ledgerCurrency: code])
+            if defaults != nil { WidgetCenter.shared.reloadAllTimelines() }
         }
-    }
-
-    var selectedAppearance: Appearance = .system {
-        didSet { persist(selectedAppearance.rawValue, key: .appearance) }
-    }
-    
-    var totalMonthlyIncome: Int = 0 {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard totalMonthlyIncome >= 0 else {
-                isRestoringValue = true
-                totalMonthlyIncome = oldValue
-                isRestoringValue = false
-                return
-            }
-            persist(totalMonthlyIncome, key: .totalMonthlyIncome)
-        }
-    }
-    
-    var needsPercent: Double = 0.5 {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard needsPercent.isFinite, (0...1).contains(needsPercent) else {
-                isRestoringValue = true
-                needsPercent = oldValue
-                isRestoringValue = false
-                return
-            }
-            persist(needsPercent, key: .needsPercent)
-        }
-    }
-    
-    var wantsPercent: Double = 0.3 {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard wantsPercent.isFinite, (0...1).contains(wantsPercent) else {
-                isRestoringValue = true
-                wantsPercent = oldValue
-                isRestoringValue = false
-                return
-            }
-            persist(wantsPercent, key: .wantsPercent)
-        }
-    }
-    
-    var savingsPercent: Double = 0.2 {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard savingsPercent.isFinite, (0...1).contains(savingsPercent) else {
-                isRestoringValue = true
-                savingsPercent = oldValue
-                isRestoringValue = false
-                return
-            }
-            persist(savingsPercent, key: .savingsPercent)
-        }
-    }
-    
-    var smartTaggingMode: SmartTaggingMode = .history {
-        didSet { persist(smartTaggingMode.rawValue, key: .smartTaggingMode) }
     }
 
-    var needsColor: Color = Color("NeedColor") {
+    var selectedAppearance: Appearance {
+        get { appearance }
+        set {
+            appearance = newValue
+            publish([.appearance: newValue.rawValue])
+        }
+    }
+
+    var smartTaggingMode: SmartTaggingMode {
+        get { tagging }
+        set {
+            tagging = newValue
+            publish([.smartTaggingMode: newValue.rawValue])
+        }
+    }
+
+    var totalMonthlyIncome: Int {
+        get { budget.income }
+        set {
+            guard newValue >= 0 else { return }
+            budget.income = newValue
+            publish([.totalMonthlyIncome: newValue])
+        }
+    }
+
+    var allocation: MonthlyBudget.Allocation {
+        get { budget.allocation }
+        set {
+            budget.allocation = newValue
+            publish(allocationValues)
+            if defaults != nil { WidgetCenter.shared.reloadAllTimelines() }
+        }
+    }
+
+    private var allocationValues: [Key: Any] {
+        [.needsPercent: allocation.needs, .wantsPercent: allocation.wants, .savingsPercent: allocation.savings]
+    }
+
+    func updateNeeds(_ value: Double) {
+        guard value.isFinite else { return }
+        let needs = min(max(value, 0), 1)
+        setAllocation(needs: needs, wants: adjusted(allocation.wants, remaining: 1 - needs))
+    }
+
+    func updateWants(_ value: Double) {
+        guard value.isFinite else { return }
+        let wants = min(max(value, 0), 1)
+        setAllocation(needs: adjusted(allocation.needs, remaining: 1 - wants), wants: wants)
+    }
+
+    private func adjusted(_ current: Double, remaining: Double) -> Double {
+        current <= remaining ? current : min(round(remaining / 0.05) * 0.05, remaining)
+    }
+
+    private func setAllocation(needs: Double, wants: Double) {
+        if let split = MonthlyBudget.Allocation(needs: needs, wants: wants, savings: max(1 - needs - wants, 0)) {
+            allocation = split
+        }
+    }
+
+    // MARK: - Device-local settings
+
+    private enum LocalKey: String, CaseIterable {
+        case dashboardWidgetOrder, billRemindersEnabled, billReminderDaysBefore, hideBillReminderDetails
+        case billReminderTimeMinutes, dailyExpenseReminderEnabled, dailyExpenseReminderTimeMinutes
+    }
+
+    var dashboardWidgetOrder = DashboardWidgetID.defaultOrder {
+        didSet { defaults?.set(dashboardWidgetOrder.map(\.rawValue), forKey: LocalKey.dashboardWidgetOrder.rawValue) }
+    }
+
+    var categoryColors = CategoryColors.default {
         didSet {
-            guard !isPreview else { return }
-            defaults.setSageColor(needsColor, forKey: Keys.needsColor)
+            guard let defaults else { return }
+            categoryColors.save(to: defaults)
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
-    
-    var wantsColor: Color = Color("WantColor") {
-        didSet {
-            guard !isPreview else { return }
-            defaults.setSageColor(wantsColor, forKey: Keys.wantsColor)
-            WidgetCenter.shared.reloadAllTimelines()
-        }
-    }
-    
-    var savingsColor: Color = Color("SavingColor") {
-        didSet {
-            guard !isPreview else { return }
-            defaults.setSageColor(savingsColor, forKey: Keys.savingsColor)
-            WidgetCenter.shared.reloadAllTimelines()
-        }
-    }
-    
+
     var expenseColorSource: ExpenseColorSource = .category {
         didSet {
-            guard !isPreview else { return }
+            guard let defaults else { return }
             defaults.set(expenseColorSource.rawValue, forKey: ExpenseColorSource.storageKey)
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
 
-    var billRemindersEnabled: Bool = false {
-        didSet {
-            guard !isPreview else { return }
-            defaults.set(billRemindersEnabled, forKey: Keys.billRemindersEnabled)
+    var billRemindersEnabled = false {
+        didSet { defaults?.set(billRemindersEnabled, forKey: LocalKey.billRemindersEnabled.rawValue) }
+    }
+
+    var hideBillReminderDetails = true {
+        didSet { defaults?.set(hideBillReminderDetails, forKey: LocalKey.hideBillReminderDetails.rawValue) }
+    }
+
+    var dailyExpenseReminderEnabled = false {
+        didSet { defaults?.set(dailyExpenseReminderEnabled, forKey: LocalKey.dailyExpenseReminderEnabled.rawValue) }
+    }
+
+    private var billDays = 1
+    private var billTime = 540
+    private var dailyTime = 1200
+
+    var billReminderDaysBefore: Int {
+        get { billDays }
+        set {
+            guard (1...7).contains(newValue) else { return }
+            billDays = newValue
+            defaults?.set(newValue, forKey: LocalKey.billReminderDaysBefore.rawValue)
         }
     }
 
-    var billReminderDaysBefore: Int = 1 {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard (1...7).contains(billReminderDaysBefore) else {
-                isRestoringValue = true
-                billReminderDaysBefore = oldValue
-                isRestoringValue = false
-                return
-            }
-            if !isPreview { defaults.set(billReminderDaysBefore, forKey: Keys.billReminderDaysBefore) }
+    var billReminderTimeMinutes: Int {
+        get { billTime }
+        set {
+            guard (0..<1440).contains(newValue) else { return }
+            billTime = newValue
+            defaults?.set(newValue, forKey: LocalKey.billReminderTimeMinutes.rawValue)
         }
     }
 
-    var hideBillReminderDetails: Bool = true {
-        didSet {
-            if !isPreview { defaults.set(hideBillReminderDetails, forKey: Keys.hideBillReminderDetails) }
+    var dailyExpenseReminderTimeMinutes: Int {
+        get { dailyTime }
+        set {
+            guard (0..<1440).contains(newValue) else { return }
+            dailyTime = newValue
+            defaults?.set(newValue, forKey: LocalKey.dailyExpenseReminderTimeMinutes.rawValue)
         }
     }
 
-    var billReminderTimeMinutes: Int = 540 {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard (0..<1440).contains(billReminderTimeMinutes) else {
-                isRestoringValue = true
-                billReminderTimeMinutes = oldValue
-                isRestoringValue = false
-                return
-            }
-            if !isPreview { defaults.set(billReminderTimeMinutes, forKey: Keys.billReminderTimeMinutes) }
-        }
-    }
-
-    var dailyExpenseReminderEnabled: Bool = false {
-        didSet {
-            if !isPreview { defaults.set(dailyExpenseReminderEnabled, forKey: Keys.dailyExpenseReminderEnabled) }
-        }
-    }
-
-    var dailyExpenseReminderTimeMinutes: Int = 1200 {
-        didSet {
-            guard !isRestoringValue else { return }
-            guard (0..<1440).contains(dailyExpenseReminderTimeMinutes) else {
-                isRestoringValue = true
-                dailyExpenseReminderTimeMinutes = oldValue
-                isRestoringValue = false
-                return
-            }
-            if !isPreview { defaults.set(dailyExpenseReminderTimeMinutes, forKey: Keys.dailyExpenseReminderTimeMinutes) }
-        }
-    }
-
-    @discardableResult
-    func resetAllSettings() -> Bool {
-        // Reset local values without uploading fallback defaults after removing cloud keys.
-        let wasApplyingRemote = isApplyingRemote
-        isApplyingRemote = true
-        defer { isApplyingRemote = wasApplyingRemote }
-        let cloudPreferencesQueued = preferenceSync.reset()
-        selectedAppearance = .system
-        totalMonthlyIncome = 0
-        needsPercent = 0.5
-        wantsPercent = 0.3
-        savingsPercent = 0.2
-        smartTaggingMode = .history
-        needsColor = Color("NeedColor")
-        wantsColor = Color("WantColor")
-        savingsColor = Color("SavingColor")
-        billRemindersEnabled = false
-        billReminderDaysBefore = 1
-        hideBillReminderDetails = true
-        billReminderTimeMinutes = 540
-        dailyExpenseReminderEnabled = false
-        dailyExpenseReminderTimeMinutes = 1200
-        dashboardWidgetOrder = DashboardWidgetID.defaultOrder
-        ledgerCurrencyCode = isPreview ? "USD" : LedgerCurrency.suggestedCode()
-        hasCompletedSetupOnAnotherDevice = false
-        
-        guard !isPreview else { return cloudPreferencesQueued }
-        
-        LedgerCurrency.reset(defaults: defaults)
-        let localKeys = Key.allCases.filter { $0 != .ledgerCurrency }.map(\.storageKey) + [
-            Keys.needsColor, Keys.wantsColor, Keys.savingsColor, ExpenseColorSource.storageKey, Keys.billRemindersEnabled,
-            Keys.billReminderDaysBefore, Keys.hideBillReminderDetails,
-            Keys.billReminderTimeMinutes, Keys.dailyExpenseReminderEnabled, Keys.dailyExpenseReminderTimeMinutes,
-        ]
-        
-        for key in localKeys { defaults.removeObject(forKey: key) }
-        
-        WidgetCenter.shared.reloadAllTimelines()
-        return cloudPreferencesQueued
-    }
+    // MARK: - Loading and sync
 
     convenience init() {
         if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
@@ -246,19 +184,14 @@ class AppConfiguration {
         }
     }
 
-    static var preview: AppConfiguration {
-        AppConfiguration(preview: ())
-    }
+    static var preview: AppConfiguration { AppConfiguration(preview: ()) }
 
     private init(preview: Void) {
-        isPreview = true
+        defaults = nil
         supportsCloudSync = SageModelContainer.supportsCloudSync
-        defaults = .standard
         preferenceSync = PreferenceSyncService(isEnabled: { false })
-
-        _ledgerCurrencyCode = "USD"
-        _totalMonthlyIncome = 5_000
-        _smartTaggingMode = .none
+        budget.income = 5_000
+        tagging = .none
     }
 
     init(
@@ -267,222 +200,119 @@ class AppConfiguration {
         makeCloudStore: (() -> any CloudPreferenceStore)? = nil,
         notificationCenter: NotificationCenter = .default
     ) {
-        self.isPreview = false
-        self.supportsCloudSync = supportsCloudSync
         self.defaults = defaults
+        self.supportsCloudSync = supportsCloudSync
         preferenceSync = PreferenceSyncService(
             isEnabled: { supportsCloudSync },
             makeStore: makeCloudStore,
             notificationCenter: notificationCenter
         )
-        
-        // Initialize @Observable storage directly so loading never invokes persistence observers.
-        _ledgerCurrencyCode = LedgerCurrency.persistedCode(defaults: defaults)
-            ?? LedgerCurrency.suggestedCode()
 
-        _dashboardWidgetOrder = DashboardWidgetID.resolvedOrder(
-            defaults.stringArray(forKey: Keys.dashboardWidgetOrder) ?? []
+        currency = LedgerCurrency.persistedCode(defaults: defaults) ?? LedgerCurrency.suggestedCode()
+        appearance = defaults.string(forKey: Key.appearance.storageKey).flatMap(Appearance.init(rawValue:)) ?? .system
+        tagging = SmartTaggingMode.stored(in: defaults) ?? .history
+        budget = MonthlyBudget(defaults: defaults)
+        dashboardWidgetOrder = DashboardWidgetID.resolvedOrder(
+            defaults.stringArray(forKey: LocalKey.dashboardWidgetOrder.rawValue) ?? []
         )
-        
-        if let raw = defaults.string(forKey: Key.appearance.storageKey), let appearance = Appearance(rawValue: raw) {
-            _selectedAppearance = appearance
-        }
-        
-        if let number = Self.number(defaults.object(forKey: Key.totalMonthlyIncome.storageKey)),
-           number >= 0, let income = Int(exactly: number) {
-            _totalMonthlyIncome = income
-        }
-        
-        let needs = Self.number(defaults.object(forKey: Key.needsPercent.storageKey)) ?? _needsPercent
-        let wants = Self.number(defaults.object(forKey: Key.wantsPercent.storageKey)) ?? _wantsPercent
-        let savings = Self.number(defaults.object(forKey: Key.savingsPercent.storageKey)) ?? _savingsPercent
-        if [needs, wants, savings].allSatisfy({ (0...1).contains($0) }),
-           abs(needs + wants + savings - 1) < 0.000001 {
-            _needsPercent = needs
-            _wantsPercent = wants
-            _savingsPercent = savings
-        }
-        
-        if let mode = SmartTaggingMode.stored(in: defaults) {
-            _smartTaggingMode = mode
-        }
-        
-        _needsColor = defaults.sageColor(forKey: Keys.needsColor) ?? _needsColor
-        _wantsColor = defaults.sageColor(forKey: Keys.wantsColor) ?? _wantsColor
-        _savingsColor = defaults.sageColor(forKey: Keys.savingsColor) ?? _savingsColor
+        categoryColors = CategoryColors.load(from: defaults)
         _expenseColorSource = ExpenseColorSource.load(from: defaults)
-        
-        _billRemindersEnabled = defaults.bool(forKey: Keys.billRemindersEnabled)
-        
-        let reminderDays = defaults.integer(forKey: Keys.billReminderDaysBefore)
-        if (1...7).contains(reminderDays) { _billReminderDaysBefore = reminderDays }
-        
-        _hideBillReminderDetails = defaults.object(forKey: Keys.hideBillReminderDetails) as? Bool ?? _hideBillReminderDetails
-        
-        if let minutes = defaults.object(forKey: Keys.billReminderTimeMinutes) as? Int, (0..<1440).contains(minutes) {
-            _billReminderTimeMinutes = minutes
+        _billRemindersEnabled = defaults.bool(forKey: LocalKey.billRemindersEnabled.rawValue)
+        _hideBillReminderDetails = defaults.object(forKey: LocalKey.hideBillReminderDetails.rawValue) as? Bool ?? true
+        _dailyExpenseReminderEnabled = defaults.bool(forKey: LocalKey.dailyExpenseReminderEnabled.rawValue)
+
+        func stored(_ key: LocalKey, in range: Range<Int>, fallback: Int) -> Int {
+            guard let value = defaults.object(forKey: key.rawValue) as? Int, range.contains(value) else { return fallback }
+            return value
         }
-        
-        _dailyExpenseReminderEnabled = defaults.bool(forKey: Keys.dailyExpenseReminderEnabled)
-        
-        if let minutes = defaults.object(forKey: Keys.dailyExpenseReminderTimeMinutes) as? Int, (0..<1440).contains(minutes) {
-            _dailyExpenseReminderTimeMinutes = minutes
-        }
+        billDays = stored(.billReminderDaysBefore, in: 1..<8, fallback: billDays)
+        billTime = stored(.billReminderTimeMinutes, in: 0..<1440, fallback: billTime)
+        dailyTime = stored(.dailyExpenseReminderTimeMinutes, in: 0..<1440, fallback: dailyTime)
+        saveLocally([.ledgerCurrency: currency, .appearance: appearance.rawValue,
+                     .smartTaggingMode: tagging.rawValue, .totalMonthlyIncome: budget.income])
+        saveLocally(allocationValues)
 
         preferenceSync.onChange = { [weak self] in self?.applyRemote($0) }
         preferenceSync.onStatusChange = { [weak self] status in
-            guard let self else { return }
-            if status == .accountChanged { self.hasCompletedSetupOnAnotherDevice = false }
-            self.cloudSyncStatus = status
+            if status == .accountChanged { self?.hasCompletedSetupOnAnotherDevice = false }
+            self?.cloudSyncStatus = status
         }
-        
         preferenceSync.start()
-        
-        // Keep widget-facing defaults populated without sending fallback values to iCloud.
-        defaults.set(dashboardWidgetOrder.map(\.rawValue), forKey: Keys.dashboardWidgetOrder)
-        let localValues: [Key: Any] = [
-            .ledgerCurrency: ledgerCurrencyCode,
-            .appearance: selectedAppearance.rawValue, .totalMonthlyIncome: totalMonthlyIncome,
-            .needsPercent: needsPercent, .wantsPercent: wantsPercent, .savingsPercent: savingsPercent,
-            .smartTaggingMode: smartTaggingMode.rawValue,
-        ]
-        for (key, value) in localValues { defaults.set(value, forKey: key.storageKey) }
-        defaults.setSageColor(needsColor, forKey: Keys.needsColor)
-        defaults.setSageColor(wantsColor, forKey: Keys.wantsColor)
-        defaults.setSageColor(savingsColor, forKey: Keys.savingsColor)
     }
 
-    private static func number(_ value: Any?) -> Double? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              number.doubleValue.isFinite else { return nil }
-        return number.doubleValue
+    private func publish(_ values: [Key: Any]) {
+        saveLocally(values)
+        preferenceSync.publish(values)
     }
 
+    private func saveLocally(_ values: [Key: Any]) {
+        guard let defaults else { return }
+        for (key, value) in values { defaults.set(value, forKey: key.storageKey) }
+    }
+
+    private func applyRemote(_ snapshot: PreferenceSyncService.Snapshot) {
+        if let code = LedgerCurrency.validatedCode(snapshot[.ledgerCurrency] as? String), code != currency {
+            currency = code
+            saveLocally([.ledgerCurrency: code])
+        }
+        if let raw = snapshot[.appearance] as? String, let value = Appearance(rawValue: raw), value != appearance {
+            appearance = value
+            saveLocally([.appearance: raw])
+        }
+        if let raw = snapshot[.smartTaggingMode] as? String, let mode = SmartTaggingMode(rawValue: raw), mode != tagging {
+            tagging = mode
+            saveLocally([.smartTaggingMode: raw])
+        }
+        if snapshot.keys.contains(.hasCompletedSetup) {
+            let value = snapshot[.hasCompletedSetup] as? NSNumber
+            hasCompletedSetupOnAnotherDevice = value.map { CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue } ?? false
+        }
+        var updated = budget
+        updated.apply { snapshot[$0] }
+        if updated.income != budget.income {
+            budget.income = updated.income
+            saveLocally([.totalMonthlyIncome: budget.income])
+        }
+        if updated.allocation != budget.allocation {
+            budget.allocation = updated.allocation
+            saveLocally(allocationValues)
+        }
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    func recheckPreferences() { preferenceSync.recheck() }
     func markSetupComplete() { preferenceSync.markSetupComplete() }
 
     func resetRemoteSetup() {
         preferenceSync.publish([.hasCompletedSetup: false])
         hasCompletedSetupOnAnotherDevice = false
     }
-}
 
-// Wants/Needs updating clamping logic
-extension AppConfiguration {
-    func updateNeeds(_ newNeeds: Double) {
-        guard newNeeds.isFinite else { return }
-        let needs = min(max(newNeeds, 0), 1)
-        let wants = needs + wantsPercent > 1
-            ? min(round((1 - needs) / 0.05) * 0.05, 1 - needs) : wantsPercent
-        needsPercent = needs
-        wantsPercent = wants
-        savingsPercent = max(1 - needs - wants, 0)
-        if !isPreview { WidgetCenter.shared.reloadAllTimelines() }
-    }
+    @discardableResult
+    func resetAllSettings() -> Bool {
+        let queued = preferenceSync.reset()
+        currency = defaults == nil ? "USD" : LedgerCurrency.suggestedCode()
+        appearance = .system
+        budget = MonthlyBudget()
+        tagging = .history
+        hasCompletedSetupOnAnotherDevice = false
+        categoryColors = .default
+        expenseColorSource = .category
+        dashboardWidgetOrder = DashboardWidgetID.defaultOrder
+        billRemindersEnabled = false
+        hideBillReminderDetails = true
+        dailyExpenseReminderEnabled = false
+        billDays = 1
+        billTime = 540
+        dailyTime = 1200
 
-    func updateWants(_ newWants: Double) {
-        guard newWants.isFinite else { return }
-        let wants = min(max(newWants, 0), 1)
-        let needs = needsPercent + wants > 1
-            ? min(round((1 - wants) / 0.05) * 0.05, 1 - wants) : needsPercent
-        needsPercent = needs
-        wantsPercent = wants
-        savingsPercent = max(1 - needs - wants, 0)
-        if !isPreview { WidgetCenter.shared.reloadAllTimelines() }
-    }
-}
-
-// Sync helper functions
-extension AppConfiguration {
-    
-    // Persist locally before publishing.
-    private func persist(_ value: Any, key: Key) {
-        guard !isPreview else { return }
-        
-        defaults.set(value, forKey: key.storageKey)
-        
-        // If we're applying a change from elsewhere already, then skip publishing
-        guard !isApplyingRemote else { return }
-        
-        var values = [key: value]
-        if Key.allocation.contains(key) {
-            guard abs(needsPercent + wantsPercent + savingsPercent - 1) < 0.000001 else { return }
-            values = [.needsPercent: needsPercent, .wantsPercent: wantsPercent, .savingsPercent: savingsPercent]
-        }
-        
-        preferenceSync.publish(values)
-    }
-
-    // Apply changes from remote to the local config
-    private func applyRemote(_ snapshot: PreferenceSyncService.Snapshot) {
-        isApplyingRemote = true
-        defer { isApplyingRemote = false }
-        if let code = LedgerCurrency.validatedCode(snapshot[.ledgerCurrency] as? String) {
-            ledgerCurrencyCode = code
-        }
-        if let raw = snapshot[.appearance] as? String, let value = Appearance(rawValue: raw) {
-            selectedAppearance = value
-        }
-        if let raw = snapshot[.smartTaggingMode] as? String, let value = SmartTaggingMode(rawValue: raw) {
-            smartTaggingMode = value
-        }
-        if snapshot.keys.contains(.hasCompletedSetup) {
-            let value = snapshot[.hasCompletedSetup] as? NSNumber
-            hasCompletedSetupOnAnotherDevice = value.map { CFGetTypeID($0) == CFBooleanGetTypeID() && $0.boolValue } ?? false
-        }
-        if let number = Self.number(snapshot[.totalMonthlyIncome]), number >= 0, let income = Int(exactly: number) {
-            totalMonthlyIncome = income
-        }
-        if let needs = Self.number(snapshot[.needsPercent]), let wants = Self.number(snapshot[.wantsPercent]),
-           let savings = Self.number(snapshot[.savingsPercent]),
-           [needs, wants, savings].allSatisfy({ (0...1).contains($0) }),
-           abs(needs + wants + savings - 1) < 0.000001 {
-            needsPercent = needs
-            wantsPercent = wants
-            savingsPercent = savings
-        }
+        guard let defaults else { return queued }
+        LedgerCurrency.reset(defaults: defaults)
+        CategoryColors.reset(in: defaults)
+        defaults.removeObject(forKey: ExpenseColorSource.storageKey)
+        for key in Key.allCases where key != .ledgerCurrency { defaults.removeObject(forKey: key.storageKey) }
+        for key in LocalKey.allCases where key != .dashboardWidgetOrder { defaults.removeObject(forKey: key.rawValue) }
         WidgetCenter.shared.reloadAllTimelines()
+        return queued
     }
-}
-
-// Computed properties
-extension AppConfiguration {
-    var categoryColors: CategoryColors {
-        CategoryColors(needs: needsColor, wants: wantsColor, savings: savingsColor)
-    }
-    
-    var needsBudget: Double { Double(totalMonthlyIncome) * needsPercent }
-    var wantsBudget: Double { Double(totalMonthlyIncome) * wantsPercent }
-    var savingsBudget: Double { Double(totalMonthlyIncome) * savingsPercent }
-}
-
-// Enums
-extension AppConfiguration {
-    enum Keys {
-        static let dashboardWidgetOrder = "dashboardWidgetOrder"
-        static let needsColor = "categoryColorNeeds"
-        static let wantsColor = "categoryColorWants"
-        static let savingsColor = "categoryColorSavings"
-        static let billRemindersEnabled = "billRemindersEnabled"
-        static let billReminderDaysBefore = "billReminderDaysBefore"
-        static let hideBillReminderDetails = "hideBillReminderDetails"
-        static let billReminderTimeMinutes = "billReminderTimeMinutes"
-        static let dailyExpenseReminderEnabled = "dailyExpenseReminderEnabled"
-        static let dailyExpenseReminderTimeMinutes = "dailyExpenseReminderTimeMinutes"
-    }
-    
-    enum Appearance: String, CaseIterable {
-        case system = "System"
-        case light = "Light"
-        case dark = "Dark"
-
-        var colorScheme: ColorScheme? {
-            switch self {
-            case .light: return .light
-            case .dark: return .dark
-            case .system: return nil
-            }
-        }
-    }
-
-    typealias SmartTaggingMode = SageKit.SmartTaggingMode
 }

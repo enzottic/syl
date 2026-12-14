@@ -60,12 +60,7 @@ struct StatsView: View {
                      isVisible: selectedCategory == nil, kind: .income)]
             : []
         return incomeLine + ExpenseCategory.allCases.compactMap { category in
-            let amount: Double = switch category {
-            case .needs: config.needsBudget
-            case .wants: config.wantsBudget
-            case .savings: config.savingsBudget
-            @unknown default: 0
-            }
+            let amount = config.budget.amount(for: category)
             guard amount > 0 else { return nil }
             return .init(id: category.rawValue, amount: amount, color: category.color(in: categoryColors),
                          isVisible: category == selectedCategory)
