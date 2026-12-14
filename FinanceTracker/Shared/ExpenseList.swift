@@ -5,97 +5,99 @@ import SageKit
 struct ExpenseList: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppRouter.self) private var appRouter
-    @Query private var recurringRules: [RecurringExpenseRule]
 
     let expenses: [Expense]
-    var rowStyle: ExpenseRowItem.Style = .regular
+    var groupedByDay = false
     var onRowHeightChange: ((PersistentIdentifier, CGFloat) -> Void)? = nil
 
-    @State private var expenseToDelete: Expense? = nil
-    @State private var showingDeleteConfirmation: Bool = false
+    private struct Deletion {
+        let expense: Expense
+        let rule: RecurringExpenseRule?
+    }
+
+    @State private var deletion: Deletion?
     @State private var deleteErrorMessage: String?
     /// Hides a row while SwiftData removes it from the parent query. Its
     /// persistent identifier is safe to read after model detachment.
     @State private var deletingExpenseIDs: Set<PersistentIdentifier> = []
 
-    private var visibleExpenses: [Expense] {
-        expenses.filter { !deletingExpenseIDs.contains($0.persistentModelID) }
-    }
-
-    private var recurringRuleToDelete: RecurringExpenseRule? {
-        guard let ruleID = expenseToDelete?.recurringExpenseId else { return nil }
-        return recurringRules.first { $0.id == ruleID }
-    }
-
     var body: some View {
+        let visible = expenses.filter { !deletingExpenseIDs.contains($0.persistentModelID) }
         Group {
-            ForEach(visibleExpenses) { expense in
-                NavigationLink(value: AppRoute.expenseDetail(expense)) {
-                    ExpenseRowItem(expense: expense, style: rowStyle)
-                        .onGeometryChange(for: CGFloat.self) { geometry in
-                            geometry.size.height
-                        } action: { height in
-                            onRowHeightChange?(expense.persistentModelID, height)
-                        }
+            if groupedByDay {
+                let days = Dictionary(grouping: visible) { Calendar.current.startOfDay(for: $0.date) }
+                ForEach(days.sorted { $0.key > $1.key }, id: \.key) { day in
+                    Section {
+                        rows(day.value)
+                    } header: {
+                        Text(day.key.formatted(date: .abbreviated, time: .omitted)).font(.caption)
+                    }
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("expense-row-\(expense.name)")
-                .swipeActions {
-                    Button("Delete") { confirmDeletion(of: expense) }
-                        .tint(.red)
-                        .accessibilityIdentifier("delete-expense-action")
-
-                    Button("Duplicate") { duplicate(expense) }
-                        .accessibilityIdentifier("duplicate-expense-action")
-                }
-                // Swipe isn't reachable with a mouse on Mac.
-                .contextMenu {
-                    Button("Duplicate", systemImage: "plus.square.on.square") { duplicate(expense) }
-                    Button("Delete", systemImage: "trash", role: .destructive) { confirmDeletion(of: expense) }
-                }
+            } else {
+                rows(visible)
             }
         }
-        .alert("Delete Expense?", isPresented: $showingDeleteConfirmation, actions: {
-            Button(recurringRuleToDelete == nil ? "Delete" : "Delete Expense Only", role: .destructive) {
-                if let expense = expenseToDelete {
-                    deleteExpense(expense)
-                }
+        .alert("Delete Expense?", isPresented: $deletion.isPresent(), presenting: deletion) { item in
+            Button(item.rule == nil ? "Delete" : "Delete Expense Only", role: .destructive) {
+                deleteExpense(item.expense)
             }
             .accessibilityIdentifier("confirm-delete-expense-button")
-            if let rule = recurringRuleToDelete {
+            if let rule = item.rule {
                 Button("Delete Expense and Rule", role: .destructive) {
-                    if let expense = expenseToDelete {
-                        deleteExpense(expense, recurringRule: rule)
-                    }
+                    deleteExpense(item.expense, recurringRule: rule)
                 }
                 .accessibilityIdentifier("confirm-delete-expense-and-rule-button")
             }
-            Button("Cancel", role: .cancel) {
-                expenseToDelete = nil
-            }
-        }, message: {
-            if recurringRuleToDelete != nil {
+            Button("Cancel", role: .cancel) {}
+        } message: { item in
+            if item.rule != nil {
                 Text("This expense is recurring. Delete its recurring rule to stop future expenses. Previous expenses will not be deleted.")
             }
-        })
+        }
         .errorAlert("Could not delete expense", message: $deleteErrorMessage)
     }
-    
-    private func duplicate(_ expense: Expense) {
-        appRouter.addExpense(copying: expense)
+
+    private func rows(_ items: [Expense]) -> some View {
+        ForEach(items) { expense in
+            NavigationLink(value: AppRoute.expenseDetail(expense)) {
+                if let onRowHeightChange {
+                    ExpenseRowItem(expense: expense)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                            onRowHeightChange(expense.persistentModelID, height)
+                        }
+                } else {
+                    ExpenseRowItem(expense: expense)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("expense-row-\(expense.name)")
+            .swipeActions {
+                Button("Delete") { confirmDeletion(of: expense) }
+                    .tint(.red)
+                    .accessibilityIdentifier("delete-expense-action")
+                Button("Duplicate") { appRouter.addExpense(copying: expense) }
+                    .accessibilityIdentifier("duplicate-expense-action")
+            }
+            .contextMenu {
+                Button("Duplicate", systemImage: "plus.square.on.square") { appRouter.addExpense(copying: expense) }
+                Button("Delete", systemImage: "trash", role: .destructive) { confirmDeletion(of: expense) }
+            }
+        }
     }
 
     private func confirmDeletion(of expense: Expense) {
-        expenseToDelete = expense
-        showingDeleteConfirmation = true
+        do {
+            let rule = try RecurringExpenseService(modelContext: modelContext).rule(for: expense)
+            deletion = Deletion(expense: expense, rule: rule)
+        } catch {
+            deleteErrorMessage = error.localizedDescription
+        }
     }
 
     private func deleteExpense(_ expense: Expense, recurringRule: RecurringExpenseRule? = nil) {
         let expenseID = expense.persistentModelID
 
-        // Do not keep a deleted SwiftData model in view state. SwiftUI can
-        // otherwise update the row after its attribute faults are removed.
-        expenseToDelete = nil
+        deletion = nil
         withAnimation {
             _ = deletingExpenseIDs.insert(expenseID)
         }
