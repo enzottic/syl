@@ -97,33 +97,7 @@ struct CategorySpotlightWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: CategorySpotlightAppIntent.self, provider: CategorySpotlightProvider()) { entry in
-            Group {
-                if entry.isUnavailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .accessibilityHidden(true)
-                        Text("Spending unavailable")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to reload your data.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if entry.currencyCode == nil {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Confirm currency")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to confirm your currency.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    CategorySpotlightEntryView(entry: entry)
-                        .privacySensitive()
-                }
-            }
-            .fontDesign(.rounded)
-            .environment(\.categoryColors, CategoryColors.load())
-            .containerBackground(.sageBackground, for: .widget)
+            entry.widgetContent { CategorySpotlightEntryView(entry: entry) }
         }
         .configurationDisplayName("Category Spotlight")
         .description(Text("Track spending for a specific budget category"))

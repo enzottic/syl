@@ -40,34 +40,8 @@ struct RecentExpensesWidget: Widget {
     let kind: String = "SageRecentExpensesWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: RecentExpensesProvider()) { entry in
-            Group {
-                if entry.isUnavailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .accessibilityHidden(true)
-                        Text("Spending unavailable")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to reload your data.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if entry.currencyCode == nil {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Confirm currency")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to confirm your currency.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    RecentExpensesEntryView(entry: entry)
-                        .privacySensitive()
-                }
-            }
-            .fontDesign(.rounded)
-            .environment(\.categoryColors, CategoryColors.load())
-            .containerBackground(.sageBackground, for: .widget)
+        StaticConfiguration(kind: kind, provider: SpendingTimeline(preview: RecentExpensesEntry.preview, load: RecentExpensesEntry.load)) { entry in
+            entry.widgetContent { RecentExpensesEntryView(entry: entry) }
         }
         .configurationDisplayName("Recent Expenses")
         .description(Text("View your most recent expenses"))

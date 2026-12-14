@@ -8,15 +8,15 @@ struct DailyChartEntry: TimelineEntry {
     let days: [SpendingMonthSummary.Point]
     let averageDays: [SpendingMonthSummary.Point]
     let historicalMonthCount: Int
-    let daysInMonth: Int
     let hasExpenses: Bool
     let currencyCode: String?
     var isUnavailable = false
 
-    static func empty(at date: Date, isUnavailable: Bool = false) -> DailyChartEntry {
+    var daysInMonth: Int { Calendar.current.range(of: .day, in: .month, for: date)?.count ?? 31 }
+
+    static func unavailable(at date: Date) -> DailyChartEntry {
         DailyChartEntry(date: date, total: 0, days: [], averageDays: [], historicalMonthCount: 0,
-                        daysInMonth: Calendar.current.range(of: .day, in: .month, for: date)?.count ?? 31,
-                        hasExpenses: false, currencyCode: LedgerCurrency.currentCode, isUnavailable: isUnavailable)
+                        hasExpenses: false, currencyCode: LedgerCurrency.currentCode, isUnavailable: true)
     }
 
     static var preview: DailyChartEntry {
@@ -28,35 +28,19 @@ struct DailyChartEntry: TimelineEntry {
         }
         return DailyChartEntry(date: date, total: days.last?.total ?? 0, days: days,
                                averageDays: (1...daysInMonth).map { .init(day: $0, total: Double($0) * 105) },
-                               historicalMonthCount: 6, daysInMonth: daysInMonth, hasExpenses: true, currencyCode: "USD")
-    }
-}
-
-struct DailyChartProvider: TimelineProvider {
-    func placeholder(in context: Context) -> DailyChartEntry { .preview }
-
-    func getSnapshot(in context: Context, completion: @escaping (DailyChartEntry) -> Void) {
-        Task { @MainActor in completion(context.isPreview ? .preview : loadEntry()) }
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<DailyChartEntry>) -> Void) {
-        Task { @MainActor in
-            let entry = context.isPreview ? .preview : loadEntry()
-            completion(Timeline(entries: [entry], policy: WidgetRefreshPolicy.standard(after: entry.date)))
-        }
+                               historicalMonthCount: 6, hasExpenses: true, currencyCode: "USD")
     }
 
     @MainActor
-    private func loadEntry() -> DailyChartEntry {
+    static func load(at date: Date) -> Self {
         if ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
             return .preview
         }
-        let date = Date.now
         let calendar = Calendar.current
         guard let store = ExpenseStore.shared,
               let monthStart = calendar.dateInterval(of: .month, for: date)?.start,
               let historyStart = calendar.date(byAdding: .month, value: -6, to: monthStart) else {
-            return .empty(at: date, isUnavailable: true)
+            return .unavailable(at: date)
         }
         do {
             let expenses = try store.fetchExpenses(from: historyStart, to: date)
@@ -65,10 +49,9 @@ struct DailyChartProvider: TimelineProvider {
                                                now: date, calendar: calendar)
             return DailyChartEntry(date: date, total: summary.total, days: summary.days,
                                    averageDays: summary.averageDays, historicalMonthCount: summary.historicalMonthCount,
-                                   daysInMonth: Calendar.current.range(of: .day, in: .month, for: date)?.count ?? 31,
                                    hasExpenses: !summary.expenses.isEmpty, currencyCode: LedgerCurrency.currentCode)
         } catch {
-            return .empty(at: date, isUnavailable: true)
+            return .unavailable(at: date)
         }
     }
 }
@@ -140,7 +123,7 @@ struct DailyChartWidget: Widget {
     let kind = "SageDailyChartWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: DailyChartProvider()) { entry in
+        StaticConfiguration(kind: kind, provider: SpendingTimeline(preview: DailyChartEntry.preview, load: DailyChartEntry.load)) { entry in
             DailyChartEntryView(entry: entry)
                 .privacySensitive()
                 .containerBackground(.sageBackground, for: .widget)
