@@ -184,10 +184,10 @@ struct ExpenseStoreTests {
         #expect(try store.fetchExpenses(for: interval.end).map(\.id) == [atEnd.id])
 
         let snapshot = try store.monthlySnapshot(for: month)
-        #expect(snapshot.totalSpent == 60)
-        #expect(snapshot.needsSpent == 10)
-        #expect(snapshot.wantsSpent == 20)
-        #expect(snapshot.savingsSpent == 30)
+        #expect(snapshot.spent.total == 60)
+        #expect(snapshot.spent[.needs] == 10)
+        #expect(snapshot.spent[.wants] == 20)
+        #expect(snapshot.spent[.savings] == 30)
         #expect(snapshot.recentExpenses.map(\.id) == [beforeEnd.id, middle.id, atStart.id])
     }
 
@@ -232,7 +232,7 @@ struct ExpenseStoreTests {
         let store = try ExpenseStore.unavailable()
 
         #expect(throws: ExpenseStore.StoreError.unavailable) { try store.fetchExpenses() }
-        #expect(throws: ExpenseStore.StoreError.unavailable) { try store.monthlyTotal() }
+        #expect(throws: ExpenseStore.StoreError.unavailable) { try store.monthlySnapshot() }
         #expect(throws: ExpenseStore.StoreError.unavailable) {
             try store.addExpenseAndSave(Expense(name: "Coffee", amount: 4), tagIDs: [])
         }

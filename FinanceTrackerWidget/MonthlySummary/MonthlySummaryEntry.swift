@@ -4,39 +4,26 @@ import SageKit
 
 struct MonthlySummaryEntry: WidgetCurrencyEntry {
     let date: Date
-    let totalSpent: Double
-    let totalIncome: Int
-    let wantsSpent: Double
-    let wantsBudget: Double
-    let needsSpent: Double
-    let needsBudget: Double
-    let savingsSpent: Double
-    let savingsBudget: Double
-    let recentExpenses: [ExpenseSnapshot]
-    var isUnavailable = false
+    let month: ExpenseStore.MonthlySnapshot?
+    var isUnavailable: Bool { month == nil }
     var currencyCode: String? = LedgerCurrency.currentCode
 
+    @MainActor
+    static func load(at date: Date) -> Self {
+        Self(date: date, month: try? ExpenseStore.shared?.monthlySnapshot(for: date))
+    }
+
     static let preview = MonthlySummaryEntry(
-        date: .now, totalSpent: 3562.23, totalIncome: 7000,
-        wantsSpent: 1045.32, wantsBudget: 2100,
-        needsSpent: 2016.91, needsBudget: 3500,
-        savingsSpent: 500.0, savingsBudget: 1400,
-        recentExpenses: [
-            ExpenseSnapshot(id: UUID(), name: "Groceries", amount: 87.43, category: .needs, date: .now),
-            ExpenseSnapshot(id: UUID(), name: "Netflix", amount: 15.99, category: .wants, date: .now),
-            ExpenseSnapshot(id: UUID(), name: "Savings Transfer", amount: 200.0, category: .savings, date: .now),
-            ExpenseSnapshot(id: UUID(), name: "Electric Bill", amount: 94.00, category: .needs, date: .now),
-            ExpenseSnapshot(id: UUID(), name: "Dinner Out", amount: 62.15, category: .wants, date: .now),
-        ],
+        date: .now,
+        month: .init(spent: .init(categories: [.needs: 2016.91, .wants: 1045.32, .savings: 500]),
+                     budget: MonthlyBudget(income: 7000), recentExpenses: RecentExpensesEntry.preview.expenses),
         currencyCode: "USD"
     )
 
     static let noIncomePreview = MonthlySummaryEntry(
-        date: .now, totalSpent: 243.57, totalIncome: 0,
-        wantsSpent: 62.15, wantsBudget: 0,
-        needsSpent: 181.42, needsBudget: 0,
-        savingsSpent: 0, savingsBudget: 0,
-        recentExpenses: Array(preview.recentExpenses.prefix(2)),
+        date: .now,
+        month: .init(spent: .init(categories: [.needs: 181.42, .wants: 62.15]), budget: MonthlyBudget(),
+                     recentExpenses: Array(RecentExpensesEntry.preview.expenses.prefix(2))),
         currencyCode: "USD"
     )
 }

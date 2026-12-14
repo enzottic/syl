@@ -14,10 +14,11 @@ struct GetBudgetRemainingIntentTests {
         store.addExpense(Expense(name: "Transfer", amount: 50, category: .savings))
         try store.save()
 
-        #expect(try store.budgetStatus(for: .needs) == .noBudget)
-        #expect(try store.budgetStatus(for: .wants) == .noBudget)
-        #expect(try store.budgetStatus(for: .savings) == .noTarget)
-        #expect(try store.budgetStatus(for: nil) == .noBudget)
+        let month = try store.monthlySnapshot()
+        #expect(month.status(for: .needs) == .noBudget)
+        #expect(month.status(for: .wants) == .noBudget)
+        #expect(month.status(for: .savings) == .noTarget)
+        #expect(month.status(for: nil) == .noBudget)
     }
 
     @Test @MainActor
@@ -27,8 +28,9 @@ struct GetBudgetRemainingIntentTests {
         store.addExpense(Expense(name: "Cinema", amount: 20, category: .wants))
         try store.save()
 
-        #expect(try store.budgetStatus(for: .wants) == .noBudget)
-        #expect(try store.budgetStatus(for: .needs) == .underBudget(remaining: 800))
+        let month = try store.monthlySnapshot()
+        #expect(month.status(for: .wants) == .noBudget)
+        #expect(month.status(for: .needs) == .underBudget(remaining: 800))
     }
 
     @Test @MainActor
@@ -43,10 +45,22 @@ struct GetBudgetRemainingIntentTests {
         store.addExpense(Expense(name: "Last month", amount: 900, category: .needs, date: month.start.addingTimeInterval(-1)))
         try store.save()
 
-        #expect(try store.budgetStatus(for: .needs) == .underBudget(remaining: 420))
-        #expect(try store.budgetStatus(for: .wants) == .overBudget(by: 50))
-        #expect(try store.budgetStatus(for: .savings) == .targetReached)
-        #expect(try store.budgetStatus(for: nil) == .underBudget(remaining: 320))
+        let snapshot = try store.monthlySnapshot()
+        #expect(snapshot.status(for: .needs) == .underBudget(remaining: 420))
+        #expect(snapshot.status(for: .wants) == .overBudget(by: 50))
+        #expect(snapshot.status(for: .savings) == .targetReached)
+        #expect(snapshot.status(for: nil) == .underBudget(remaining: 320))
+    }
+
+    @Test @MainActor
+    func inconsistentLocalAllocationNeverProducesInflatedCategoryBudgets() throws {
+        let (store, cleanUp) = try makeStore(income: 1000, allocation: (0.8, 0.4, 0.2))
+        defer { cleanUp() }
+        let month = try store.monthlySnapshot()
+        #expect(month.status(for: .needs) == .underBudget(remaining: 500))
+        #expect(month.status(for: nil) == .underBudget(remaining: 1000))
+        store.preferences.set(true, forKey: "totalMonthlyIncome")
+        #expect(try store.monthlySnapshot().status(for: nil) == .noBudget)
     }
 
     @Test

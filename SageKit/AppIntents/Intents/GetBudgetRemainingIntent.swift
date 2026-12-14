@@ -29,10 +29,10 @@ public struct GetBudgetRemainingIntent: AppIntent {
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-        let status = try expenseStore.budgetStatus(for: category)
-        let spent = try category.map { try expenseStore.monthlyTotal(category: $0) } ?? expenseStore.monthlyTotal()
-        let budget = category.map(expenseStore.budget(for:)) ?? expenseStore.totalBudget()
-        let summary = BudgetSummary(status: status, category: category, spent: spent, budget: budget)
+        let month = try expenseStore.monthlySnapshot()
+        let status = month.status(for: category)
+        let summary = BudgetSummary(status: status, category: category, spent: month.spent[category],
+                                    budget: month.budget.amount(for: category))
         return .result(
             dialog: IntentDialog(Self.dialog(for: status, category: category)),
             view: AmountSummarySnippetView(

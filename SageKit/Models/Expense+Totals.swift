@@ -1,6 +1,33 @@
-import SwiftData
 import Foundation
+import SwiftData
 import SwiftUI
+
+/// Full-period totals include refunds and any future-dated entries in the query.
+public struct SpendingTotals: Sendable {
+    public let total: Double
+    private let categories: [ExpenseCategory: Double]
+
+    public init(_ expenses: [Expense]) {
+        var categories: [ExpenseCategory: Double] = [:]
+        var total = 0.0
+        for expense in expenses {
+            categories[expense.category, default: 0] += expense.amount
+            total += expense.amount
+        }
+        self.categories = categories
+        self.total = total
+    }
+
+    public init(categories: [ExpenseCategory: Double]) {
+        self.categories = categories
+        total = categories.values.reduce(0, +)
+    }
+
+    public subscript(_ category: ExpenseCategory?) -> Double {
+        guard let category else { return total }
+        return categories[category, default: 0]
+    }
+}
 
 public extension [Expense] {
     var total: Double {

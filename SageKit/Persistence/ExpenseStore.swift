@@ -192,61 +192,20 @@ public final class ExpenseStore {
         return try context.fetch(StatsExpenseFetchDescriptors.earliest(category: nil, tagID: nil)).first?.date
     }
 
-    public func monthlyTotal(for month: Date = .now) throws -> Double {
-        try fetchExpenses(for: month).total
-    }
-
-    public func monthlyTotal(category: ExpenseCategory, month: Date = .now) throws -> Double {
-        try fetchExpenses(for: month).filter { $0.category == category }.total
-    }
-
-    // MARK: - Budget
-
-    public func budget(for category: ExpenseCategory) -> Double {
-        let income = Double(preferences.integer(forKey: "totalMonthlyIncome"))
-        switch category {
-        case .needs:
-            return income * (preferences.object(forKey: "needsPercent") as? Double ?? 0.5)
-        case .wants:
-            return income * (preferences.object(forKey: "wantsPercent") as? Double ?? 0.3)
-        case .savings:
-            return income * (preferences.object(forKey: "savingsPercent") as? Double ?? 0.2)
-        }
-    }
-
-    public func totalBudget() -> Double {
-        ExpenseCategory.allCases.map { budget(for: $0) }.reduce(0, +)
-    }
-
-    /// How the month's spending compares with a category's budget (or savings target),
-    /// or with the total budget when `category` is nil.
-    public func budgetStatus(for category: ExpenseCategory?, month: Date = .now) throws -> BudgetStatus {
-        guard let category else {
-            return BudgetStatus(spent: try monthlyTotal(for: month), budget: totalBudget())
-        }
-        return BudgetStatus(
-            spent: try monthlyTotal(category: category, month: month),
-            budget: budget(for: category),
-            goal: category.budgetGoal
-        )
-    }
-
-    public var totalMonthlyIncome: Int {
-        preferences.integer(forKey: "totalMonthlyIncome")
-    }
-
-    // MARK: - Widget snapshot
-
     public struct MonthlySnapshot {
-        public let totalSpent: Double
-        public let wantsSpent: Double
-        public let needsSpent: Double
-        public let savingsSpent: Double
-        public let totalIncome: Int
-        public let needsBudget: Double
-        public let wantsBudget: Double
-        public let savingsBudget: Double
+        public let spent: SpendingTotals
+        public let budget: MonthlyBudget
         public let recentExpenses: [ExpenseSnapshot]
+
+        public init(spent: SpendingTotals, budget: MonthlyBudget, recentExpenses: [ExpenseSnapshot] = []) {
+            self.spent = spent
+            self.budget = budget
+            self.recentExpenses = recentExpenses
+        }
+
+        public func status(for category: ExpenseCategory?) -> BudgetStatus {
+            BudgetStatus(spent: spent[category], budget: budget.amount(for: category), goal: category?.budgetGoal ?? .limit)
+        }
     }
 
     public func monthlySnapshot(for month: Date = .now) throws -> MonthlySnapshot {
@@ -254,17 +213,8 @@ public final class ExpenseStore {
         let recentExpenses = expenses.prefix(5).map {
             ExpenseSnapshot(id: $0.id, name: $0.name, amount: $0.amount, category: $0.category, date: $0.date)
         }
-        return MonthlySnapshot(
-            totalSpent: expenses.total,
-            wantsSpent: expenses.wantsUsed,
-            needsSpent: expenses.needsUsed,
-            savingsSpent: expenses.savingsUsed,
-            totalIncome: totalMonthlyIncome,
-            needsBudget: budget(for: .needs),
-            wantsBudget: budget(for: .wants),
-            savingsBudget: budget(for: .savings),
-            recentExpenses: recentExpenses
-        )
+        return MonthlySnapshot(spent: SpendingTotals(expenses), budget: MonthlyBudget(defaults: preferences),
+                               recentExpenses: recentExpenses)
     }
 
     public func deleteExpense(_ expense: Expense) {

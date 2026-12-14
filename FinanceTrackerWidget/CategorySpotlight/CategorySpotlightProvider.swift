@@ -21,9 +21,9 @@ struct CategorySpotlightProvider: AppIntentTimelineProvider {
             return CategorySpotlightEntry(date: date, category: category, spent: 0, budget: 0, isUnavailable: true)
         }
         do {
-            return CategorySpotlightEntry(date: date, category: category,
-                                          spent: try store.monthlyTotal(category: category, month: date),
-                                          budget: store.budget(for: category))
+            let month = try store.monthlySnapshot(for: date)
+            return CategorySpotlightEntry(date: date, category: category, spent: month.spent[category],
+                                          budget: month.budget.amount(for: category))
         } catch {
             return CategorySpotlightEntry(date: date, category: category, spent: 0, budget: 0, isUnavailable: true)
         }

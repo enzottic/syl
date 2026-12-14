@@ -3,229 +3,100 @@ import WidgetKit
 import SageKit
 
 struct MonthlySummaryEntryView: View {
-    @Environment(\.widgetFamily) var family
+    @Environment(\.widgetFamily) private var family
     @Environment(\.categoryColors) private var categoryColors
     let entry: MonthlySummaryEntry
+    let month: ExpenseStore.MonthlySnapshot
 
-    /// Income is the overall budget, so the total only turns red once income is set and exceeded.
-    var isOverBudget: Bool { BudgetStatus(spent: entry.totalSpent, budget: Double(entry.totalIncome)).isOverBudget }
+    private var small: Bool { family == .systemSmall }
+    private var large: Bool { family == .systemLarge }
 
     var body: some View {
-        Group {
-            switch family {
-            case .systemSmall: smallBody
-            case .systemMedium: mediumBody
-            default: largeBody
-            }
-        }
-    }
-
-    // MARK: - Small: spending + compact category bars
-
-    var smallBody: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: small ? 5 : 8) {
+            VStack(alignment: .leading, spacing: small ? 1 : 2) {
                 Text(entry.date.formatted(.dateTime.month(.wide).year()))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                HStack(alignment: .firstTextBaseline) {
-                    Text(entry.currencyString(entry.totalSpent))
-                        .font(.title3)
-                        .fontWeight(.black)
-                        .foregroundStyle(isOverBudget ? .red : .primary)
-                        .minimumScaleFactor(0.7)
-                        .lineLimit(1)
-                    Text("spent")
-                        .font(.caption)
-                        .fixedSize()
-                }
-            }
-
-            VStack(spacing: 6) {
-                compactCategoryRow(.needs, spent: entry.needsSpent, budget: entry.needsBudget)
-                compactCategoryRow(.wants, spent: entry.wantsSpent, budget: entry.wantsBudget)
-                compactCategoryRow(.savings, spent: entry.savingsSpent, budget: entry.savingsBudget)
-            }
-        }
-    }
-
-    func compactCategoryRow(_ category: ExpenseCategory, spent: Double, budget: Double) -> some View {
-        let name = category.rawValue
-        let color = category.color(in: categoryColors)
-        let utilization = budget > 0 ? spent / budget : 0
-        let status = BudgetStatus(spent: spent, budget: budget, goal: category.budgetGoal)
-        let isOverBudget = status.isOverBudget
-        
-        return VStack(spacing: 3) {
-            HStack {
-                Text(name)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Text(status.hasBudget ? utilization.formatted(.percent.precision(.fractionLength(0))) : entry.description(of: status))
-                    .font(.caption2)
-                    .fontWeight(.medium)
-                    .foregroundStyle(isOverBudget ? .red : .primary)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(color.opacity(0.15))
-                        .frame(height: 4)
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(isOverBudget ? .red : color)
-                        .frame(width: geo.size.width * min(max(utilization, 0), 1), height: 4)
-                }
-            }
-            .frame(height: 4)
-            .accessibilityHidden(true)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(name)
-        .accessibilityValue(categoryAccessibilityValue(spent: spent, budget: budget, status: status))
-    }
-
-    // MARK: - Medium/Large: header + full category rows
-
-    var mediumBody: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.date.formatted(.dateTime.month(.wide).year()))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(entry.currencyString(entry.totalSpent))
-                            .font(.title2)
-                            .fontWeight(.black)
-                            .foregroundStyle(isOverBudget ? .red : .primary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text("spent")
-                            .fixedSize()
-                    }
-                }
-                Spacer()
-            }
-
-            VStack(spacing: 8) {
-                fullCategoryRow(.needs, spent: entry.needsSpent, budget: entry.needsBudget)
-                fullCategoryRow(.wants, spent: entry.wantsSpent, budget: entry.wantsBudget)
-                fullCategoryRow(.savings, spent: entry.savingsSpent, budget: entry.savingsBudget)
-            }
-        }
-    }
-
-    var largeBody: some View {
-        VStack(alignment: .leading) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(entry.date.formatted(.dateTime.month(.wide).year()))
-                    .font(.subheadline)
+                    .font(small ? .caption2 : large ? .subheadline : .caption)
                     .foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(entry.currencyString(entry.totalSpent))
-                        .font(.title)
+                    Text(entry.currencyString(month.spent.total))
+                        .font(small ? .title3 : large ? .title : .title2)
                         .fontWeight(.black)
-                        .foregroundStyle(isOverBudget ? .red : .primary)
-                        .lineLimit(1)
+                        .foregroundStyle(month.status(for: nil).isOverBudget ? .red : .primary)
                         .minimumScaleFactor(0.7)
+                        .lineLimit(1)
                     Text("spent")
+                        .font(small ? .caption : .body)
                         .fixedSize()
                 }
             }
-            
-            Spacer()
 
-            VStack(spacing: 10) {
-                fullCategoryRow(.needs, spent: entry.needsSpent, budget: entry.needsBudget)
-                fullCategoryRow(.wants, spent: entry.wantsSpent, budget: entry.wantsBudget)
-                fullCategoryRow(.savings, spent: entry.savingsSpent, budget: entry.savingsBudget)
+            if large { Spacer() }
+            VStack(spacing: small ? 6 : large ? 10 : 8) {
+                ForEach(ExpenseCategory.allCases, id: \.self) { category in
+                    categoryRow(category)
+                }
             }
-            
-            Spacer()
-            
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Recent Expenses")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                ForEach(entry.recentExpenses.prefix(3)) { expense in
-                    RecentExpenseRow(expense: expense, entry: entry)
+            if large {
+                Spacer()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Recent Expenses")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    ForEach(month.recentExpenses.prefix(3)) { expense in
+                        RecentExpenseRow(expense: expense, entry: entry)
+                    }
                 }
             }
         }
     }
 
-    func fullCategoryRow(_ category: ExpenseCategory, spent: Double, budget: Double) -> some View {
-        let name = category.rawValue
-        let color = category.color(in: categoryColors)
+    private func categoryRow(_ category: ExpenseCategory) -> some View {
+        let spent = month.spent[category]
+        let budget = month.budget.amount(for: category)
+        let status = month.status(for: category)
         let utilization = budget > 0 ? spent / budget : 0
-        let status = BudgetStatus(spent: spent, budget: budget, goal: category.budgetGoal)
-        let isOverBudget = status.isOverBudget
-        return VStack(spacing: 4) {
+        let name = category.rawValue
+
+        return VStack(spacing: small ? 3 : 4) {
             HStack {
-                Text(isOverBudget ? "\(name) (over)" : name)
-                    .font(.caption)
-                    .foregroundStyle(isOverBudget ? .red : .secondary)
+                Text(!small && status.isOverBudget ? "\(name) (over)" : name)
+                    .foregroundStyle(!small && status.isOverBudget ? .red : .secondary)
                     .layoutPriority(-1)
                 Spacer()
-                Text(entry.currencyString(spent))
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundStyle(isOverBudget ? .red : .primary)
-                Text(status.hasBudget ? "/ \(entry.currencyString(budget))" : entry.description(of: status))
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                if small {
+                    Text(status.hasBudget ? utilization.formatted(.percent.precision(.fractionLength(0))) : entry.description(of: status))
+                        .fontWeight(.medium)
+                        .foregroundStyle(status.isOverBudget ? .red : .primary)
+                } else {
+                    Text(entry.currencyString(spent))
+                        .fontWeight(.medium)
+                        .foregroundStyle(status.isOverBudget ? .red : .primary)
+                    Text(status.hasBudget ? "/ \(entry.currencyString(budget))" : entry.description(of: status))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
+            .font(small ? .caption2 : .caption)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            ProgressView(value: min(max(utilization, 0), 1), total: 1)
-                .tint(isOverBudget ? .red : color)
+            ProgressView(value: min(max(utilization, 0), 1))
+                .tint(status.isOverBudget ? .red : category.color(in: categoryColors))
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(name)
-        .accessibilityValue(categoryAccessibilityValue(spent: spent, budget: budget, status: status))
-    }
-
-    func categoryAccessibilityValue(spent: Double, budget: Double, status: BudgetStatus) -> String {
-        "\(entry.currencyString(spent)) spent, budget \(entry.currencyString(budget)), \(entry.description(of: status))"
+        .accessibilityValue("\(entry.currencyString(spent)) spent, budget \(entry.currencyString(budget)), \(entry.description(of: status))")
     }
 }
 
 struct MonthlySummaryWidget: Widget {
-    let kind: String = "SageMonthlySummaryWidget"
+    let kind = "SageMonthlySummaryWidget"
 
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: MonthlySummaryProvider()) { entry in
-            Group {
-                if entry.isUnavailable {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .accessibilityHidden(true)
-                        Text("Spending unavailable")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to reload your data.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else if entry.currencyCode == nil {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Confirm currency")
-                            .font(.caption.weight(.semibold))
-                        Text("Open Syl to confirm your currency.")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    MonthlySummaryEntryView(entry: entry)
-                        .privacySensitive()
-                }
+        StaticConfiguration(kind: kind, provider: SpendingTimeline(preview: MonthlySummaryEntry.preview, load: MonthlySummaryEntry.load)) { entry in
+            entry.widgetContent {
+                if let month = entry.month { MonthlySummaryEntryView(entry: entry, month: month) }
             }
-            .fontDesign(.rounded)
-            .environment(\.categoryColors, CategoryColors.load())
-            .containerBackground(.sageBackground, for: .widget)
         }
         .configurationDisplayName("Monthly Category Overview")
         .description(Text("View spending across all budget categories"))

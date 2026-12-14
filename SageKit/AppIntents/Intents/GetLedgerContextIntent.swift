@@ -45,7 +45,64 @@ public struct GetLedgerContextIntent: AppIntent {
     }
 }
 
-// Released Xcode lacks the 27.3 SDK, and the `@AppIntent(.tool)` macro would make the whole type 27.3+.
+public struct LedgerTagSummary: Codable, Equatable, Sendable {
+    public let id: UUID
+    public let name: String
+    public let emoji: String
+    public let symbolName: String?
+    public let isHiddenFromExpenseEntry: Bool
+    public let budget: Double?
+}
+
+public struct LedgerCategorySummary: Codable, Equatable, Sendable {
+    public let name: String
+    public let description: String
+    public let monthlyBudget: Double
+    public let monthlySpent: Double
+    public let monthlyRemaining: Double
+}
+
+public struct LedgerContextSnapshot: Codable, Equatable, Sendable {
+    public let currencyCode: String
+    public let fractionDigits: Int
+    public let monthlyIncome: Int
+    public let totalBudget: Double
+    public let totalSpentThisMonth: Double
+    public let categories: [LedgerCategorySummary]
+    public let tags: [LedgerTagSummary]
+    public let recentExpenses: [ExpenseRecord]
+}
+
+extension ExpenseStore {
+    public func ledgerContext(
+        currencyCode: String, recentLimit: Int = 20, month: Date = .now
+    ) throws -> LedgerContextSnapshot {
+        try requireAvailable()
+        guard LedgerCurrency.validatedCode(currencyCode) != nil else {
+            throw ExpenseBatchError.invalidCurrency(currencyCode)
+        }
+        let tags = try fetchAllTags().map { tag in
+            LedgerTagSummary(id: tag.id, name: tag.name, emoji: tag.emoji, symbolName: tag.symbolName,
+                             isHiddenFromExpenseEntry: tag.isHiddenFromExpenseEntry, budget: tag.budget)
+        }
+        let recent = recentLimit > 0
+            ? try fetchRecentExpenses(limit: min(100, recentLimit)).map { ExpenseRecord(expense: $0) }
+            : []
+        let snapshot = try monthlySnapshot(for: month)
+        let categories = ExpenseCategory.allCases.map { category in
+            let budget = snapshot.budget.amount(for: category)
+            let spent = snapshot.spent[category]
+            return LedgerCategorySummary(name: category.rawValue, description: category.description,
+                                         monthlyBudget: budget, monthlySpent: spent, monthlyRemaining: budget - spent)
+        }
+        return LedgerContextSnapshot(
+            currencyCode: currencyCode, fractionDigits: LedgerCurrency.fractionDigits(for: currencyCode),
+            monthlyIncome: snapshot.budget.income, totalBudget: snapshot.budget.amount(for: nil),
+            totalSpentThisMonth: snapshot.spent.total, categories: categories, tags: tags, recentExpenses: recent
+        )
+    }
+}
+
 #if canImport(AppIntents, _version: 301.2)
 @available(iOS 27.3, *)
 extension GetLedgerContextIntent: ToolIntent { }
