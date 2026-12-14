@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import SwiftData
 #if canImport(FoundationModels)
 import FoundationModels
@@ -23,50 +24,39 @@ public final class TagSuggestionService {
     }
     #endif
 
-    // MARK: - Public interface
-
+    @MainActor
     public func suggestTag(
-        for expenseName: String,
-        existingExpenses: [(name: String, tagName: String?)],
-        tagNames: [String],
-        smartTaggingMode: SmartTaggingMode
-    ) async -> (tagName: String, source: SuggestionSource)? {
-        let trimmed = expenseName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !tagNames.isEmpty else { return nil }
+        forExpenseNamed name: String,
+        tags: [ExpenseTag],
+        in context: ModelContext,
+        mode: SmartTaggingMode
+    ) async -> (tag: ExpenseTag, source: SuggestionSource)? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard mode != .none, !trimmed.isEmpty else { return nil }
+        let eligible = tags.filter { !$0.isDeleted && !$0.isHiddenFromExpenseEntry }
+        guard !eligible.isEmpty else { return nil }
 
-        // History — always available, runs for .history and .both
-        if smartTaggingMode == .history || smartTaggingMode == .both {
-            if let match = suggestTagFromHistory(trimmed, existingExpenses, tagNames) {
-                return (match, .history)
+        if mode == .history || mode == .both {
+            do {
+                let match = try ExpenseSuggestionHistory.newestMatch(for: trimmed, requiringTag: true, in: context)
+                if let name = match?.tags?.first?.name,
+                   let tag = eligible.first(where: { $0.name.lowercased() == name.lowercased() }) {
+                    return (tag, .history)
+                }
+            } catch {
+                Logger().error("Unable to load tag history: \(error.localizedDescription, privacy: .private)")
             }
         }
 
         #if canImport(FoundationModels)
-        if smartTaggingMode == .ai || smartTaggingMode == .both {
-            if let match = await suggestTagWithAI(trimmed, tagNames) {
-                return (match, .ai)
-            }
+        if mode == .ai || mode == .both,
+           let name = await suggestTagWithAI(trimmed, eligible.map(\.name)), !Task.isCancelled,
+           let tag = eligible.first(where: { !$0.isDeleted && !$0.isHiddenFromExpenseEntry && $0.name == name }) {
+            return (tag, .ai)
         }
         #endif
-
         return nil
     }
-
-    // MARK: - History
-
-    private func suggestTagFromHistory(
-        _ expenseName: String,
-        _ existingExpenses: [(name: String, tagName: String?)],
-        _ tagNames: [String]
-    ) -> String? {
-        guard let historyTag = existingExpenses.first(where: {
-            $0.name.lowercased() == expenseName.lowercased() && $0.tagName != nil
-        })?.tagName else { return nil }
-
-        return tagNames.first { $0.lowercased() == historyTag.lowercased() }
-    }
-
-    // MARK: - AI
 
     #if canImport(FoundationModels)
     private func suggestTagWithAI(
@@ -92,28 +82,13 @@ public final class TagSuggestionService {
             let suggested = response.content.tagName.trimmingCharacters(in: .whitespacesAndNewlines)
             return tagNames.first { $0.lowercased() == suggested.lowercased() }
         } catch {
+            if !Task.isCancelled {
+                Logger().error("Unable to suggest a tag: \(error.localizedDescription, privacy: .private)")
+            }
             return nil
         }
     }
     #endif
-}
-
-extension TagSuggestionService {
-    /// Shared by the add sheet and Siri. Hidden tags are never suggested.
-    @MainActor
-    public func suggestTag(
-        forExpenseNamed name: String,
-        tags: [ExpenseTag],
-        in context: ModelContext,
-        mode: SmartTaggingMode
-    ) async -> (tag: ExpenseTag, source: SuggestionSource)? {
-        let eligible = tags.filter { !$0.isHiddenFromExpenseEntry }
-        let history = (try? ExpenseSuggestionHistory.newestTaggedMatch(for: name, in: context)).map { [$0] } ?? []
-        guard let suggestion = await suggestTag(
-                for: name, existingExpenses: history, tagNames: eligible.map(\.name), smartTaggingMode: mode),
-              let tag = eligible.first(where: { $0.name == suggestion.tagName }) else { return nil }
-        return (tag, suggestion.source)
-    }
 }
 
 public enum SuggestionSource: Sendable {

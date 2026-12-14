@@ -2,10 +2,11 @@ import SwiftUI
 import SageKit
 
 struct ExpenseDetailsPage: View {
+    let allTags: [ExpenseTag]
     @Binding var tags: [ExpenseTag]
     @Binding var note: String
     var isNoteFocused: FocusState<Bool>.Binding
-    var aiSuggestedTagIDs: Set<UUID> = []
+    let aiSuggestedTagID: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -18,7 +19,7 @@ struct ExpenseDetailsPage: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
-                TagPicker(selectedTags: $tags, aiSuggestedTagIDs: aiSuggestedTagIDs) {
+                TagPicker(tags: allTags, selectedTags: $tags, aiSuggestedTagID: aiSuggestedTagID) {
                     isNoteFocused.wrappedValue = false
                 }
             }

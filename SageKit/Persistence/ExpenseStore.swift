@@ -133,18 +133,8 @@ public final class ExpenseStore {
     /// The newest same-name expense's category, otherwise the one most used with `tagID`.
     public func inferredCategory(forName name: String, tagID: UUID?) throws -> ExpenseCategory? {
         try requireAvailable()
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty {
-            var descriptor = FetchDescriptor<Expense>(
-                predicate: #Predicate { $0.name.localizedStandardContains(trimmed) },
-                sortBy: [SortDescriptor(\.date, order: .reverse)]
-            )
-            descriptor.fetchLimit = 50
-            if let match = try context.fetch(descriptor).first(where: {
-                $0.name.compare(trimmed, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
-            }) {
-                return match.category
-            }
+        if let match = try ExpenseSuggestionHistory.newestMatch(for: name, in: context) {
+            return match.category
         }
 
         guard let tagID,

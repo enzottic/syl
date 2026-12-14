@@ -5,38 +5,12 @@ import SageKit
 struct TagPicker: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    let tags: [ExpenseTag]
     @Binding var selectedTags: [ExpenseTag]
-    /// IDs of currently-selected tags that were suggested by the AI (shows rainbow border).
-    var aiSuggestedTagIDs: Set<UUID> = []
+    var aiSuggestedTagID: UUID?
     var onInteraction: () -> Void = {}
 
-    @State private var newTagSheetIsPresented: Bool = false
-
-    /// Alphabetical, including hidden tags only while they are selected.
-    @Query private var expenseTags: [ExpenseTag]
-
-    init(
-        selectedTags: Binding<Array<ExpenseTag>>,
-        aiSuggestedTagIDs: Set<UUID> = [],
-        onInteraction: @escaping () -> Void = {}
-    ) {
-        self._selectedTags = selectedTags
-        self.aiSuggestedTagIDs = aiSuggestedTagIDs
-        self.onInteraction = onInteraction
-
-        let selectedTagIDs = selectedTags.wrappedValue.map(\.id)
-        let descriptor = FetchDescriptor<ExpenseTag>(
-            predicate: #Predicate { tag in
-                !tag.isHiddenFromExpenseEntry || selectedTagIDs.contains(tag.id)
-            },
-            sortBy: [SortDescriptor(\ExpenseTag.name)]
-        )
-        self._expenseTags = Query(descriptor)
-    }
-
-    private func isSelected(_ tag: ExpenseTag) -> Bool {
-        selectedTags.contains { $0.id == tag.id }
-    }
+    @State private var newTagSheetIsPresented = false
 
     private func toggle(_ tag: ExpenseTag) {
         if let index = selectedTags.firstIndex(where: { $0.id == tag.id }) {
@@ -47,11 +21,12 @@ struct TagPicker: View {
     }
 
     var body: some View {
-        // Every tag wraps into view rather than scrolling off the edge, so a selected tag can
-        // never end up hidden.
+        let selectedIDs = Set(selectedTags.map(\.id))
+        // A hidden tag must still be removable from an older expense.
+        let choices = tags.filter { !$0.isDeleted && (!$0.isHiddenFromExpenseEntry || selectedIDs.contains($0.id)) }
         FlowLayout(spacing: 8, alignment: .leading) {
-            ForEach(expenseTags, id: \.self) { option in
-                let selected = isSelected(option)
+            ForEach(choices, id: \.self) { option in
+                let selected = selectedIDs.contains(option.id)
                 Button {
                     onInteraction()
                     withAnimation(reduceMotion ? nil : .spring(duration: 0.2)) {
@@ -61,7 +36,7 @@ struct TagPicker: View {
                     TagCapsule(
                         tag: option,
                         .medium,
-                        aiSuggested: aiSuggestedTagIDs.contains(option.id),
+                        aiSuggested: selected && aiSuggestedTagID == option.id,
                         isSelected: selected
                     )
                 }
@@ -107,11 +82,11 @@ struct TagPicker: View {
         let tags = [dining, ExpenseTag.groceries, ExpenseTag.shopping]
         tags.forEach { container.mainContext.insert($0) }
         try! container.mainContext.save()
-        return (container: container, selectedTags: [dining])
+        return (container: container, tags: tags, selectedTags: [dining])
     }()
 
     VStack(spacing: 20) {
-        TagPicker(selectedTags: $fixture.selectedTags)
+        TagPicker(tags: fixture.tags, selectedTags: $fixture.selectedTags)
         Text("Item down here)")
     }
     .environmentInjection(container: fixture.container)

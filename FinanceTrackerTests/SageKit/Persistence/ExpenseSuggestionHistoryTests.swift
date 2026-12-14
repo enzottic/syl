@@ -36,8 +36,19 @@ struct ExpenseSuggestionHistoryTests {
         context.insert(Expense(name: "Coffee", amount: 5, date: newest.addingTimeInterval(-41), tags: [tag]))
         try context.save()
 
-        let match = try ExpenseSuggestionHistory.newestTaggedMatch(for: "COFFEE", in: context)
+        let match = try ExpenseSuggestionHistory.newestMatch(for: "COFFEE", requiringTag: true, in: context)
         #expect(match?.name == "Coffee")
-        #expect(match?.tagName == tag.name)
+        #expect(match?.tags?.first?.id == tag.id)
+    }
+
+    @Test @MainActor
+    func categoryInferenceSkipsMoreThanFiftyNewerPartialMatches() throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        store.addExpense(Expense(name: "Café", amount: 5, category: .needs, date: .distantPast))
+        for index in 0..<60 {
+            store.addExpense(Expense(name: "Cafe \(index)", amount: 5, category: .wants))
+        }
+        try store.save()
+        #expect(try store.inferredCategory(forName: " Cafe ", tagID: nil) == .needs)
     }
 }

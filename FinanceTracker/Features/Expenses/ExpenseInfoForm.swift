@@ -4,12 +4,10 @@ import SageKit
 
 struct ExpenseInfoForm: View {
     @Environment(AppConfiguration.self) private var config
+    @Environment(\.modelContext) private var modelContext
     @Environment(\.categoryColors) private var categoryColors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Query(filter: #Predicate<ExpenseTag> { !$0.isHiddenFromExpenseEntry }, sort: \ExpenseTag.name)
-    private var expenseTags: [ExpenseTag]
-    @Query(sort: \Expense.date, order: .reverse) private var expenses: [Expense]
-
+    @Query(sort: \ExpenseTag.name) private var expenseTags: [ExpenseTag]
     @Binding var name: String
     @Binding var amount: Double?
     @Binding var date: Date
@@ -17,14 +15,13 @@ struct ExpenseInfoForm: View {
     @Binding var tags: [ExpenseTag]
     @Binding var note: String
 
-    private let tagSuggestionService = TagSuggestionService()
     @FocusState private var focusedField: Field?
-    /// IDs of currently-selected tags that were suggested by the AI (drives the rainbow border).
-    @State private var aiSuggestedTagIDs: Set<UUID> = []
+    @State private var suggestionName: String?
+    @State private var aiSuggestedTagID: UUID?
+    @State private var showDatePicker = false
 
     private enum Field: Hashable { case name, amount, note }
-    
-    @State private var showDatePicker = false
+
     init(
         name: Binding<String>,
         amount: Binding<Double?>,
@@ -50,22 +47,28 @@ struct ExpenseInfoForm: View {
             detailsCard
             sectionHeader(title: "Tags") {
                 TagPicker(
-                    selectedTags: $tags,
-                    aiSuggestedTagIDs: aiSuggestedTagIDs,
-                    onInteraction: dismissKeyboard
+                    tags: expenseTags, selectedTags: $tags,
+                    aiSuggestedTagID: aiSuggestedTagID, onInteraction: dismissKeyboard
                 )
-                    .padding(.horizontal, 8)
+                .padding(.horizontal, 8)
             }
         }
         .onChange(of: tags) { _, newValue in
-            // Keep the AI-suggested highlight only for tags that are still selected.
-            let selectedIDs = Set(newValue.map(\.id))
-            aiSuggestedTagIDs.formIntersection(selectedIDs)
+            if !newValue.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
         }
         .sensoryFeedback(.selection, trigger: category)
         .sensoryFeedback(.selection, trigger: tags.map(\.id))
-        .onChange(of: focusedField) { old, _ in
-            if old == .name { suggestTagIfNeeded() }
+        .onChange(of: focusedField) { old, current in
+            if current == .name { suggestionName = nil }
+            if old == .name { suggestionName = name }
+        }
+        .task(id: suggestionName) {
+            guard let name = suggestionName, tags.isEmpty,
+                  let suggestion = await TagSuggestionService().suggestTag(
+                    forExpenseNamed: name, tags: expenseTags, in: modelContext, mode: config.smartTaggingMode
+                  ), !Task.isCancelled, self.name == name, tags.isEmpty else { return }
+            tags = [suggestion.tag]
+            aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -253,33 +256,6 @@ struct ExpenseInfoForm: View {
 
     // MARK: - Tag suggestion
 
-    private func suggestTagIfNeeded() {
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              tags.isEmpty,
-              config.smartTaggingMode != .none else { return }
-
-        let tagNames = expenseTags.map(\.name)
-        let currentName = name
-        let history = expenses.map { (name: $0.name, tagName: $0.tags?.first?.name) }
-
-        Task {
-            if let result = await tagSuggestionService.suggestTag(
-                for: currentName,
-                existingExpenses: history,
-                tagNames: tagNames,
-                smartTaggingMode: config.smartTaggingMode
-            ) {
-                await MainActor.run {
-                    if tags.isEmpty, let suggested = expenseTags.first(where: { $0.name == result.tagName && !$0.isHiddenFromExpenseEntry }) {
-                        tags = [suggested]
-                        if result.source == .ai {
-                            aiSuggestedTagIDs = [suggested.id]
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 #Preview("Add") {

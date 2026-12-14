@@ -1,4 +1,5 @@
 import AppIntents
+import OSLog
 import SwiftUI
 import SwiftData
 import SageKit
@@ -15,7 +16,7 @@ struct AddExpenseSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppConfiguration.self) private var config
     @Environment(AppRouter.self) private var appRouter
-    @Query private var allTags: [ExpenseTag]
+    @Query(sort: \ExpenseTag.name) private var allTags: [ExpenseTag]
 
     @State private var draft: ExpenseEntryDraft
     @State private var currentStep: AddExpenseStep = .name
@@ -26,10 +27,8 @@ struct AddExpenseSheet: View {
     @State private var attachment = ReceiptAttachmentState()
     @State private var showPhotoLibrary = false
     @State private var photoItem: PhotosPickerItem?
-    @State private var suggestionTask: Task<Void, Never>?
-    @State private var debouncedName = ""
     @State private var recentSuggestions: [Expense] = []
-    @State private var aiSuggestedTagIDs: Set<UUID> = []
+    @State private var aiSuggestedTagID: UUID?
     @State private var showDiscardConfirmation = false
     @FocusState private var isNameFocused: Bool
     @FocusState private var isNoteFocused: Bool
@@ -127,24 +126,31 @@ struct AddExpenseSheet: View {
             self.receipt = nil
         }
         .task(id: draft.name) {
-            suggestionTask?.cancel()
-            do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-            withAnimation(pageAnimation) { debouncedName = draft.name }
+            do {
+                try await Task.sleep(for: .milliseconds(300))
+                let matches = try ExpenseSuggestionHistory.recentDistinctMatches(
+                    for: draft.name, limit: dynamicTypeSize.isAccessibilitySize ? 1 : 3, in: modelContext
+                )
+                withAnimation(pageAnimation) { recentSuggestions = matches }
+            } catch is CancellationError {
+                return
+            } catch {
+                recentSuggestions = []
+                Logger().error("Unable to load expense suggestions: \(error.localizedDescription, privacy: .private)")
+            }
         }
-        .task(id: debouncedName) {
-            let name = debouncedName
-            let limit = dynamicTypeSize.isAccessibilitySize ? 1 : 3
-            recentSuggestions = (try? ExpenseSuggestionHistory.recentDistinctMatches(
-                for: name, limit: limit, in: modelContext
-            )) ?? []
+        .task(id: suggestionName) {
+            guard let name = suggestionName, draft.tags.isEmpty,
+                  let suggestion = await TagSuggestionService().suggestTag(
+                    forExpenseNamed: name, tags: allTags, in: modelContext, mode: config.smartTaggingMode
+                  ), !Task.isCancelled, suggestionName == name, draft.tags.isEmpty else { return }
+            draft.tags = [suggestion.tag]
+            aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
         .onChange(of: draft.amount) {
             if let amount = draft.amount, amount < 0 { draft.isRecurring = false }
         }
-        .onDisappear {
-            attachment.tearDown()
-            suggestionTask?.cancel()
-        }
+        .onDisappear { attachment.tearDown() }
     }
 
     private var pageAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
@@ -165,8 +171,8 @@ struct AddExpenseSheet: View {
             ExpenseDatePage(date: $draft.date, isRecurring: $draft.isRecurring,
                             frequency: $draft.recurrenceFrequency, allowsRecurrence: (draft.amount ?? 0) > 0)
         case .details:
-            ExpenseDetailsPage(tags: $draft.tags, note: $draft.note, isNoteFocused: $isNoteFocused,
-                            aiSuggestedTagIDs: aiSuggestedTagIDs)
+            ExpenseDetailsPage(allTags: allTags, tags: $draft.tags, note: $draft.note,
+                               isNoteFocused: $isNoteFocused, aiSuggestedTagID: aiSuggestedTagID)
         }
     }
 
@@ -190,20 +196,8 @@ struct AddExpenseSheet: View {
         clearFocus()
     }
 
-    private func suggestTag() {
-        guard draft.tags.isEmpty else { return }
-        let name = draft.name
-        let tags = allTags
-        suggestionTask?.cancel()
-        suggestionTask = Task {
-            let suggestion = await TagSuggestionService().suggestTag(
-                forExpenseNamed: name, tags: tags, in: modelContext, mode: config.smartTaggingMode)
-            guard !Task.isCancelled, draft.name == name, draft.tags.isEmpty,
-                  currentStep.rawValue < AddExpenseStep.details.rawValue,
-                  let suggestion else { return }
-            draft.tags = [suggestion.tag]
-            aiSuggestedTagIDs = suggestion.source == .ai ? [suggestion.tag.id] : []
-        }
+    private var suggestionName: String? {
+        currentStep == .name || currentStep == .details ? nil : draft.name
     }
 
     private func clearFocus() {
@@ -218,7 +212,6 @@ struct AddExpenseSheet: View {
                 errorMessage = "Please enter an expense name"
                 return
             }
-            suggestTag()
         }
         if currentStep == .amount {
             guard let amount = draft.amount, MonetaryAmount.isValid(amount, currencyCode: config.ledgerCurrencyCode) else {
