@@ -22,7 +22,6 @@ struct EditRecurringRuleSheet: View {
     @State private var endDate: Date
     @State private var showScheduleConfirmation = false
 
-    @State private var showError = false
     @State private var errorMessage: String?
     @State private var showDiscardConfirmation = false
 
@@ -104,11 +103,7 @@ struct EditRecurringRuleSheet: View {
                     Button("Save") { saveChanges() }
                 }
             }
-            .alert("Error", isPresented: $showError) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(errorMessage ?? "An unexpected error occurred")
-            }
+            .errorAlert("Error", message: $errorMessage)
             .confirmationDialog("Update Future Schedule?", isPresented: $showScheduleConfirmation, titleVisibility: .visible) {
                 Button("Update Future Schedule") { saveChanges(scheduleConfirmed: true) }
                 Button("Cancel", role: .cancel) {}
@@ -149,20 +144,17 @@ struct EditRecurringRuleSheet: View {
     private func saveChanges(scheduleConfirmed: Bool = false) {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             errorMessage = "Please enter an expense name"
-            showError = true
             return
         }
         let currencyCode = config.ledgerCurrencyCode
         guard let expenseAmount = amount,
               expenseAmount == rule.amount || MonetaryAmount.isValid(expenseAmount, currencyCode: currencyCode, requiresPositive: true) else {
             errorMessage = MonetaryAmount.validationMessage(currencyCode: currencyCode, requiresPositive: true)
-            showError = true
             return
         }
 
         guard !hasEndDate || endDate >= startDate else {
             errorMessage = "End date must be on or after the start date."
-            showError = true
             return
         }
 
@@ -182,7 +174,6 @@ struct EditRecurringRuleSheet: View {
             }
         } catch {
             errorMessage = "Could not check existing occurrences: \(error.localizedDescription)"
-            showError = true
             return
         }
         do {
@@ -193,7 +184,6 @@ struct EditRecurringRuleSheet: View {
             }
         } catch {
             errorMessage = error.localizedDescription
-            showError = true
             return
         }
 
@@ -211,7 +201,6 @@ struct EditRecurringRuleSheet: View {
         } catch {
             modelContext.rollback()
             errorMessage = "Failed to save: \(error.localizedDescription)"
-            showError = true
         }
     }
 }

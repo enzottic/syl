@@ -125,14 +125,7 @@ struct TagEditorSheet: View {
         .sheet(isPresented: $showingGlyphPicker) {
             TagGlyphPickerSheet(glyph: $glyph, tint: color)
         }
-        .alert("Could not save tag", isPresented: Binding(
-            get: { saveErrorMessage != nil },
-            set: { if !$0 { saveErrorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(saveErrorMessage ?? "Please try again.")
-        }
+        .errorAlert("Could not save tag", message: $saveErrorMessage)
         .confirmationDialog("Discard changes?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) { dismiss() }
                 .accessibilityIdentifier("discard-tag-button")

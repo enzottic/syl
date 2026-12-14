@@ -19,7 +19,6 @@ struct RecurringExpensesSettingsSection: View {
 
     @State private var ruleToEdit: RecurringExpenseRule? = nil
     @State private var ruleToDelete: RecurringExpenseRule? = nil
-    @State private var showDeleteConfirmation = false
 
     var body: some View {
         List {
@@ -36,18 +35,12 @@ struct RecurringExpensesSettingsSection: View {
                             .contentShape(Rectangle())
                             .onTapGesture { ruleToEdit = rule }
                             .swipeActions {
-                                Button("Delete") {
-                                    ruleToDelete = rule
-                                    showDeleteConfirmation = true
-                                }
+                                Button("Delete") { ruleToDelete = rule }
                                 .tint(.red)
                             }
                             .contextMenu {
                                 Button("Edit") { ruleToEdit = rule }
-                                Button("Delete", role: .destructive) {
-                                    ruleToDelete = rule
-                                    showDeleteConfirmation = true
-                                }
+                                Button("Delete", role: .destructive) { ruleToDelete = rule }
                             }
                     }
                 } header: {
@@ -63,7 +56,7 @@ struct RecurringExpensesSettingsSection: View {
         }
         .navigationTitle("Recurring Expenses")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Delete Recurring Rule?", isPresented: $showDeleteConfirmation, presenting: ruleToDelete) { rule in
+        .alert("Delete Recurring Rule?", isPresented: $ruleToDelete.isPresent(), presenting: ruleToDelete) { rule in
             Button("Delete Rule", role: .destructive) {
                 ruleToDelete = nil
                 modelContext.delete(rule)

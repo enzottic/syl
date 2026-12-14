@@ -138,15 +138,7 @@ struct OnboardingView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .task(id: currentStep) { headingFocused = true }
-            .alert("Could not finish setup", isPresented: Binding(
-                get: { completionErrorMessage != nil },
-                set: { if !$0 { completionErrorMessage = nil } }
-            )) {
-                Button("OK", role: .cancel) {}
-            } message: {
-                Text(completionErrorMessage ?? "Check available storage and try again.")
-            }
-
+            .errorAlert("Could not finish setup", message: $completionErrorMessage)
         }
         .fontDesign(.rounded)
         .tint(.sageTint)

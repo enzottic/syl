@@ -22,7 +22,6 @@ struct AddExpenseSheet: View {
     @State private var draft: ExpenseEntryDraft
     @State private var currentStep: AddExpenseStep = .name
     @State private var errorMessage: String?
-    @State private var showError = false
     @State private var isSaving = false
     @State private var importer = ExpenseReceiptImporter()
     @State private var attachment = ReceiptAttachmentState()
@@ -104,11 +103,7 @@ struct AddExpenseSheet: View {
         } message: {
             Text("The details you've entered will be lost.")
         }
-        .alert("Expense", isPresented: $showError) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text(errorMessage ?? "Please try again.")
-        }
+        .errorAlert("Expense", message: $errorMessage)
         .photosPicker(isPresented: $showPhotoLibrary, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
@@ -239,14 +234,14 @@ struct AddExpenseSheet: View {
         guard !isSaving, !importer.isImporting else { return }
         if currentStep == .name {
             guard !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                presentError("Please enter an expense name")
+                errorMessage = "Please enter an expense name"
                 return
             }
             suggestTag()
         }
         if currentStep == .amount {
             guard let amount = draft.amount, MonetaryAmount.isValid(amount, currencyCode: config.ledgerCurrencyCode) else {
-                presentError(MonetaryAmount.validationMessage(currencyCode: config.ledgerCurrencyCode))
+                errorMessage = MonetaryAmount.validationMessage(currencyCode: config.ledgerCurrencyCode)
                 return
             }
         }
@@ -318,7 +313,6 @@ struct AddExpenseSheet: View {
 
     private func presentError(_ message: String) {
         errorMessage = message
-        showError = true
     }
 }
 

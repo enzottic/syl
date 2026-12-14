@@ -80,14 +80,7 @@ struct ExpenseList: View {
                 Text("This expense is recurring. Delete its recurring rule to stop future expenses. Previous expenses will not be deleted.")
             }
         })
-        .alert("Could not delete expense", isPresented: Binding(
-            get: { deleteErrorMessage != nil },
-            set: { if !$0 { deleteErrorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(deleteErrorMessage ?? "Please try again.")
-        }
+        .errorAlert("Could not delete expense", message: $deleteErrorMessage)
     }
     
     private func duplicate(_ expense: Expense) {

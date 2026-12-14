@@ -15,9 +15,7 @@ struct TagsSettingsSection: View {
     @State private var deleteErrorMessage: String?
     @State private var deletingTagIDs: Set<PersistentIdentifier> = []
     @State private var tagPendingHide: ExpenseTag?
-    @State private var showHideConfirmation = false
     @State private var visibilityErrorMessage: String?
-    @State private var showVisibilityError = false
 
     /// This month's spend against `tag` versus its cap. Over-budget reads in red.
     @ViewBuilder
@@ -125,49 +123,24 @@ struct TagsSettingsSection: View {
                 .presentationBackground(.background)
                 .presentationDetents([.large])
         }
-        .alert("Remove Tag from Expenses?", isPresented: Binding(
-            get: { tagPendingDelete != nil },
-            set: { if !$0 { tagPendingDelete = nil } }
-        )) {
+        .alert("Remove Tag from Expenses?", isPresented: $tagPendingDelete.isPresent(), presenting: tagPendingDelete) { tag in
             Button("Delete Tag", role: .destructive) {
-                if let tag = tagPendingDelete {
-                    tagPendingDelete = nil
-                    deleteTag(tag)
-                }
-            }
-            Button("Cancel", role: .cancel) {
                 tagPendingDelete = nil
+                deleteTag(tag)
             }
-        } message: {
-            if let tag = tagPendingDelete {
-                let count = tag.taggedExpenses?.count ?? 0
-                Text("\(count) expenses have the \(tag.name) tag. Deleting it will remove the tag from those expenses.")
-            }
+            Button("Cancel", role: .cancel) {}
+        } message: { tag in
+            let count = tag.taggedExpenses?.count ?? 0
+            Text("\(count) expenses have the \(tag.name) tag. Deleting it will remove the tag from those expenses.")
         }
-        .alert("Hide Tag?", isPresented: $showHideConfirmation, presenting: tagPendingHide) { tag in
-            Button("Hide Tag") {
-                setHidden(true, for: tag)
-                tagPendingHide = nil
-            }
-            Button("Cancel", role: .cancel) {
-                tagPendingHide = nil
-            }
+        .alert("Hide Tag?", isPresented: $tagPendingHide.isPresent(), presenting: tagPendingHide) { tag in
+            Button("Hide Tag") { setHidden(true, for: tag) }
+            Button("Cancel", role: .cancel) {}
         } message: { tag in
             Text("\(tag.name) will still appear on existing expenses, but will be hidden from the expense creator. You can show it again in tag settings.")
         }
-        .alert("Could not update tag", isPresented: $showVisibilityError) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(visibilityErrorMessage ?? "Please try again.")
-        }
-        .alert("Could not delete tag", isPresented: Binding(
-            get: { deleteErrorMessage != nil },
-            set: { if !$0 { deleteErrorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(deleteErrorMessage ?? "Please try again.")
-        }
+        .errorAlert("Could not update tag", message: $visibilityErrorMessage)
+        .errorAlert("Could not delete tag", message: $deleteErrorMessage)
     }
 
     private var visibleTags: [ExpenseTag] {
@@ -216,6 +189,7 @@ struct TagsSettingsSection: View {
             visibilityButton(for: tag)
         }
         .swipeActions {
+            // A destructive swipe would hide the row before the user confirms deletion.
             Button("Delete") {
                 if (tag.taggedExpenses ?? []).isEmpty {
                     deleteTag(tag)
@@ -250,7 +224,6 @@ struct TagsSettingsSection: View {
                 setHidden(false, for: tag)
             } else {
                 tagPendingHide = tag
-                showHideConfirmation = true
             }
         }
     }
@@ -263,7 +236,6 @@ struct TagsSettingsSection: View {
         } catch {
             tag.isHiddenFromExpenseEntry = previousValue
             visibilityErrorMessage = "The tag's visibility could not be saved. Please try again."
-            showVisibilityError = true
         }
     }
 }

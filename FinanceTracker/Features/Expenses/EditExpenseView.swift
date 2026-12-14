@@ -92,14 +92,7 @@ struct EditExpenseView: View {
         } message: {
             Text("Future expenses will use these details. The schedule and other existing expenses will stay unchanged.")
         }
-        .alert("Could not save expense", isPresented: Binding(
-            get: { saveErrorMessage != nil },
-            set: { if !$0 { saveErrorMessage = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(saveErrorMessage ?? "Please try again.")
-        }
+        .errorAlert("Could not save expense", message: $saveErrorMessage)
         .confirmationDialog("Discard changes?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) {
                 let action = discardAction

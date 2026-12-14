@@ -84,17 +84,11 @@ struct BudgetSettingsSection: View {
         .settingsBackground()
         .navigationTitle("Budget and Allocation")
         .navigationBarTitleDisplayMode(.inline)
-        .alert("Change Ledger Currency?", isPresented: Binding(
-            get: { pendingCurrencyCode != nil },
-            set: { if !$0 { pendingCurrencyCode = nil } }
-        ), presenting: pendingCurrencyCode) { code in
+        .alert("Change Ledger Currency?", isPresented: $pendingCurrencyCode.isPresent(), presenting: pendingCurrencyCode) { code in
             Button("Change Currency") {
                 config.ledgerCurrencyCode = code
-                pendingCurrencyCode = nil
             }
-            Button("Cancel", role: .cancel) {
-                pendingCurrencyCode = nil
-            }
+            Button("Cancel", role: .cancel) {}
         } message: { code in
             Text("Use \(code) for existing and future expenses, income, budgets, and recurring expenses? All amounts stay unchanged. No currency conversion is performed.")
         }
