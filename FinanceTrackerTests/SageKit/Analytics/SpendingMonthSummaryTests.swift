@@ -41,6 +41,28 @@ struct SpendingMonthSummaryTests {
     }
 
     @Test
+    func categoryFilterChangesInsightsAndBaselineWithoutChangingOtherChartLines() throws {
+        let now = try date(2026, 8, 3, hour: 12)
+        let expenses = [
+            Expense(name: "First need", amount: 1200, category: .needs, date: try date(2025, 4, 1)),
+            Expense(name: "July wants", amount: 40, category: .wants, date: try date(2026, 7, 2)),
+            Expense(name: "August need", amount: 60, category: .needs, date: try date(2026, 8, 1)),
+            Expense(name: "August want", amount: 20, category: .wants, date: now),
+            Expense(name: "Tomorrow", amount: 50, category: .wants, date: try date(2026, 8, 4))
+        ]
+        let result = SpendingMonthSummary(month: now, expenses: expenses, category: .wants, now: now, calendar: calendar)
+
+        #expect(result.expenses.map(\.name) == ["August want"])
+        #expect(result.total == 20)
+        #expect(result.change == -0.5)
+        #expect(result.historicalMonthCount == 1)
+        #expect(result.averageDays.prefix(2).map(\.total) == [0, 40])
+        #expect(result.days.map(\.total) == [60, 60, 80])
+        #expect(result.categoryDays[.needs]?.map(\.total) == [60, 60, 60])
+        #expect(result.categoryDays[.wants]?.map(\.total) == [0, 0, 20])
+    }
+
+    @Test
     func completedMonthIncludesLastSecondButExcludesNextMonth() throws {
         let start = try date(2026, 8, 1)
         let end = try date(2026, 9, 1)

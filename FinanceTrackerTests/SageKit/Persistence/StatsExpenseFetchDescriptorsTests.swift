@@ -51,6 +51,11 @@ struct StatsExpenseFetchDescriptorsTests {
         #expect(try context.fetch(StatsExpenseFetchDescriptors.earliest(category: .wants, tagID: nil)).first?.name == "Second")
         #expect(try context.fetch(StatsExpenseFetchDescriptors.earliest(category: nil, tagID: shopping.id)).first?.name == "Third")
         #expect(try context.fetch(StatsExpenseFetchDescriptors.earliest(category: .wants, tagID: dining.id)).first?.name == "Second")
+        let window = try StatsExpenseFetchDescriptors.window(
+            selectedMonth: Self.date(2025, 1), currentMonth: Self.date(2025, 1),
+            tagID: dining.id, calendar: Self.calendar
+        )
+        #expect(try context.fetch(window).map(\.name) == ["Second"])
     }
 
     private static var calendar: Calendar {

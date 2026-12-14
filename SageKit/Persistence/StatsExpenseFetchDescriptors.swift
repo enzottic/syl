@@ -2,16 +2,29 @@ import Foundation
 import SwiftData
 
 public enum StatsExpenseFetchDescriptors {
+    /// Selecting a recent bar leaves the six-month window in place.
+    public static func lastBarMonth(selectedMonth: Date, currentMonth: Date, calendar: Calendar = .current) -> Date {
+        let recentStart = calendar.date(byAdding: .month, value: -5, to: currentMonth)!
+        return selectedMonth < recentStart ? selectedMonth : currentMonth
+    }
+
     public static func window(
         selectedMonth: Date,
         currentMonth: Date,
+        tagID: UUID? = nil,
         calendar: Calendar = .current
     ) -> FetchDescriptor<Expense> {
-        let recentStart = calendar.date(byAdding: .month, value: -5, to: currentMonth)!
-        let chartEnd = selectedMonth < recentStart ? selectedMonth : currentMonth
+        let chartEnd = lastBarMonth(selectedMonth: selectedMonth, currentMonth: currentMonth, calendar: calendar)
         let start = calendar.date(byAdding: .month, value: -6, to: selectedMonth)!
         let end = calendar.date(byAdding: .month, value: 1, to: chartEnd)!
-        return ExpenseFetchDescriptors.range(start: start, end: end)
+        var descriptor = ExpenseFetchDescriptors.range(start: start, end: end)
+        if let tagID {
+            descriptor.predicate = #Predicate { expense in
+                expense.date >= start && expense.date < end &&
+                (expense.tags?.contains { $0.id == tagID } == true)
+            }
+        }
+        return descriptor
     }
 
     /// Empty months count toward the average only after the first matching expense.

@@ -13,8 +13,7 @@ struct InsightsCard: View {
                 ContentUnavailableView("No insights", systemImage: "lightbulb.max.fill", description: Text("Add some expenses to gain insights into your spending"))
             }
             
-            if summary.previousTotal > 0 {
-                let change = (summary.total - summary.previousTotal) / summary.previousTotal
+            if let change = summary.change {
                 let percent = abs(change).formatted(.percent.precision(.fractionLength(0)))
                 let comparison = isCurrentMonth ? "at this point last month" : "the previous month"
                 

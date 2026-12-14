@@ -15,7 +15,7 @@ struct StatsExpenseHistory<Content: View>: View {
         @ViewBuilder content: @escaping ([Expense], Date?) -> Content
     ) {
         _windowExpenses = Query(StatsExpenseFetchDescriptors.window(
-            selectedMonth: selectedMonth, currentMonth: currentMonth
+            selectedMonth: selectedMonth, currentMonth: currentMonth, tagID: tagID
         ))
         _earliestExpense = Query(StatsExpenseFetchDescriptors.earliest(
             category: category, tagID: tagID

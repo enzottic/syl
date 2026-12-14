@@ -3,12 +3,9 @@ import SwiftData
 import Charts
 import SageKit
 
-
-
 struct StatsView: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.categoryColors) private var categoryColors
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     
     @AppStorage("statsShowsNeedsLine") private var showsNeedsLine = true
     @AppStorage("statsShowsWantsLine") private var showsWantsLine = true
@@ -20,13 +17,8 @@ struct StatsView: View {
     @State private var selectedTag: ExpenseTag?
     @State private var selectedBar: String?
     @State private var showsMonthPicker = false
-    @State private var chartHover: ChartSelection?
-    @State private var dailyOverviewHeight: CGFloat = 220
     @State private var statsViewport: CGRect = .zero
-    @GestureState private var chartTouch: ChartSelection?
-    
-    private var chartSelection: ChartSelection? { chartTouch ?? chartHover }
-    private var selectedDay: Int? { chartSelection?.day }
+
     private var visibleCategories: [ExpenseCategory] {
         ExpenseCategory.allCases.filter { category in
             switch category {
@@ -47,63 +39,26 @@ struct StatsView: View {
         return .sage
     }
 
-    /// Fades for filter changes. Month changes keep their own, longer morph on the chart.
-    /// A bounce-free spring: starts promptly and settles with a long, soft deceleration.
-    private var filterAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.45) }
-
-    /// The income line, shown when no category is filtered, and every category budget, shown only
-    /// for the filtered category. All are always passed so filter changes cross-fade between them.
-    private var chartBudgets: [DailySpendingChart.Budget] {
-        let income = config.totalMonthlyIncome
-        let incomeLine: [DailySpendingChart.Budget] = income > 0
-            ? [.init(id: "Income", amount: Double(income), color: .secondary,
-                     isVisible: selectedCategory == nil, kind: .income)]
-            : []
-        return incomeLine + ExpenseCategory.allCases.compactMap { category in
-            let amount = config.budget.amount(for: category)
-            guard amount > 0 else { return nil }
-            return .init(id: category.rawValue, amount: amount, color: category.color(in: categoryColors),
-                         isVisible: category == selectedCategory)
-        }
-    }
-
-    /// Fits income, budgets, and every line, including hidden ones, so the scale doesn't jump
-    /// when filters change and overspending stays visible above the income line.
-    private func chartCeiling(lines: [SpendingChartSeries], average: [SpendingMonthSummary.Point]) -> Double {
-        let lineTotals = lines.flatMap(\.points).map(\.total) + average.map(\.total)
-        let highest = (lineTotals + chartBudgets.map(\.amount)).max() ?? 0
-        return highest > 0 ? highest * 1.05 : 1
-    }
-
-    private func tagFilteredExpenses(from expenses: [Expense]) -> [Expense] {
-        guard let selectedTag, !selectedTag.isDeleted else { return expenses }
-        return expenses.filter { ($0.tags ?? []).contains { $0.id == selectedTag.id } }
-    }
-
-    private func filteredExpenses(from expenses: [Expense]) -> [Expense] {
-        let tagged = tagFilteredExpenses(from: expenses)
-        guard let selectedCategory else { return tagged }
-        return tagged.filter { $0.category == selectedCategory }
-    }
-    
-    private var daysInMonth: Int { calendar.range(of: .day, in: .month, for: selectedMonth)!.count }
-
-    private func chartData(for expenses: [Expense]) -> [SpendingPeriodData] {
-        let now = Date()
-        
+    private func chartData(history: [Expense], selected: SpendingMonthSummary, now: Date) -> [SpendingPeriodData] {
+        var totals: [Date: Double] = [:]
         if timeframe == .monthly {
-            // Keep the recent window stable when selecting its bars. Older months get their own window.
-            let earliestRecent = calendar.date(byAdding: .month, value: -5, to: currentMonth)!
-            let end = selectedMonth < earliestRecent ? selectedMonth : currentMonth
+            let end = StatsExpenseFetchDescriptors.lastBarMonth(selectedMonth: selectedMonth, currentMonth: currentMonth)
+            for expense in history where expense.date <= now && (selectedCategory == nil || expense.category == selectedCategory) {
+                let start = calendar.dateInterval(of: .month, for: expense.date)!.start
+                totals[start, default: 0] += expense.amount
+            }
             return (0..<6).reversed().map { offset in
                 let start = calendar.date(byAdding: .month, value: -offset, to: end)!
-                let interval = calendar.dateInterval(of: .month, for: start)!
-                let total = expenses.filter { $0.date >= start && $0.date < interval.end && $0.date <= now }.total
-                return SpendingPeriodData(periodStart: start, label: start.formatted(.dateTime.month(.abbreviated)), total: total)
+                return SpendingPeriodData(periodStart: start, label: start.formatted(.dateTime.month(.abbreviated)),
+                                          total: totals[start, default: 0])
             }
         }
-        
+
         let month = calendar.dateInterval(of: .month, for: selectedMonth)!
+        for expense in selected.expenses {
+            let week = calendar.dateInterval(of: .weekOfYear, for: expense.date)!
+            totals[max(week.start, month.start), default: 0] += expense.amount
+        }
         var start = month.start
         var result: [SpendingPeriodData] = []
         while start < month.end {
@@ -111,36 +66,35 @@ struct StatsView: View {
             let end = min(week.end, month.end)
             let lastDay = calendar.component(.day, from: calendar.date(byAdding: .day, value: -1, to: end)!)
             let label = "\(calendar.component(.day, from: start))–\(lastDay)"
-            let total = expenses.filter { $0.date >= start && $0.date < end && $0.date <= now }.total
-            result.append(SpendingPeriodData(periodStart: start, label: label, total: total))
+            result.append(SpendingPeriodData(periodStart: start, label: label, total: totals[start, default: 0]))
             start = end
         }
         return result
     }
 
     var body: some View {
+        let tagID = selectedTag?.isDeleted == false ? selectedTag?.id : nil
         StatsExpenseHistory(selectedMonth: selectedMonth, currentMonth: currentMonth,
-                            category: selectedCategory,
-                            tagID: selectedTag?.isDeleted == true ? nil : selectedTag?.id) { expenses, firstRecordedDate in
-            let tagged = tagFilteredExpenses(from: expenses)
-            let filtered = filteredExpenses(from: expenses)
-            let monthSummary = SpendingMonthSummary(month: selectedMonth, expenses: filtered,
-                                                    firstRecordedDate: firstRecordedDate)
-            let periods = chartData(for: filtered)
+                            category: selectedCategory, tagID: tagID) { expenses, firstRecordedDate in
+            let now = Date.now
+            let monthSummary = SpendingMonthSummary(month: selectedMonth, expenses: expenses, category: selectedCategory,
+                                                    firstRecordedDate: firstRecordedDate, now: now)
+            let periods = chartData(history: expenses, selected: monthSummary, now: now)
 
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         VStack(alignment: .leading, spacing: 4) {
                             StatsActiveFilters(selectedCategory: $selectedCategory, selectedTag: $selectedTag)
-                            monthlyChart(monthSummary, tagFiltered: tagged)
+                            StatsMonthlyChart(summary: monthSummary, selectedMonth: selectedMonth, isCurrentMonth: isCurrentMonth,
+                                              selectedCategory: $selectedCategory, tagID: tagID,
+                                              visibleCategories: visibleCategories, statsViewport: statsViewport)
                         }
-                        // Lift the group too, so the chart's day overview draws above the cards below.
-                        .zIndex(chartSelection == nil ? 0 : 1)
+                        .zIndex(1)
 
                         InsightsCard(summary: monthSummary, isCurrentMonth: isCurrentMonth)
 
-                        if selectedTag == nil || selectedTag?.isDeleted == true {
+                        if tagID == nil {
                             topTags(monthSummary)
                         }
 
@@ -161,25 +115,15 @@ struct StatsView: View {
                         selectedBar = nil
                     }
                 }
-                .onChange(of: selectedMonth) { chartHover = nil }
                 .sheet(isPresented: $showsMonthPicker) {
                     MonthPicker(month: selectedMonth) { selectedMonth = $0 }
                 }
-                .onDisappear { chartHover = nil }
             }
         }
     }
 
     private func changeMonth(by offset: Int) {
         selectedMonth = min(calendar.date(byAdding: .month, value: offset, to: selectedMonth)!, currentMonth)
-    }
-
-    /// The legend and chart lines share the toolbar's category filter. Selecting the active
-    /// category, or Total, clears it.
-    private func selectCategory(_ category: ExpenseCategory?) {
-        withAnimation(filterAnimation) {
-            selectedCategory = selectedCategory == category ? nil : category
-        }
     }
 
     @ToolbarContentBuilder
@@ -208,17 +152,59 @@ struct StatsView: View {
             .accessibilityIdentifier("stats-chart-options")
         }
     }
+}
 
-    private func monthlyChart(_ summary: SpendingMonthSummary, tagFiltered: [Expense]) -> some View {
-        // Every line is always drawn, from data that ignores the category filter, so lines that
-        // a filter hides keep their shape and fade out in place. The filtered category's own line
-        // matches the filtered summary exactly.
-        let lineSummary = selectedCategory == nil ? summary
-            : SpendingMonthSummary(month: selectedMonth, expenses: tagFiltered)
-        let chartSeries = [SpendingChartSeries(category: nil, points: lineSummary.days, color: .primary,
+private struct StatsMonthlyChart: View {
+    @Environment(AppConfiguration.self) private var config
+    @Environment(\.categoryColors) private var categoryColors
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    let summary: SpendingMonthSummary
+    let selectedMonth: Date
+    let isCurrentMonth: Bool
+    @Binding var selectedCategory: ExpenseCategory?
+    let tagID: UUID?
+    let visibleCategories: [ExpenseCategory]
+    let statsViewport: CGRect
+
+    private struct ChartSelection {
+        let day: Int
+        let location: CGPoint
+        let highestLineY: CGFloat
+    }
+
+    @State private var chartHover: ChartSelection?
+    @State private var dailyOverviewHeight: CGFloat = 220
+    @GestureState private var chartTouch: ChartSelection?
+    private var chartSelection: ChartSelection? { chartTouch ?? chartHover }
+    private let calendar = Calendar.current
+    private var filterAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.45) }
+
+    private func selectCategory(_ category: ExpenseCategory?) {
+        withAnimation(filterAnimation) {
+            selectedCategory = selectedCategory == category ? nil : category
+        }
+    }
+
+    private var chartBudgets: [DailySpendingChart.Budget] {
+        let income = config.totalMonthlyIncome
+        let incomeLine: [DailySpendingChart.Budget] = income > 0
+            ? [.init(id: "Income", amount: Double(income), color: .secondary,
+                     isVisible: selectedCategory == nil, kind: .income)]
+            : []
+        return incomeLine + ExpenseCategory.allCases.compactMap { category in
+            let amount = config.budget.amount(for: category)
+            guard amount > 0 else { return nil }
+            return .init(id: category.rawValue, amount: amount, color: category.color(in: categoryColors),
+                         isVisible: category == selectedCategory)
+        }
+    }
+
+    var body: some View {
+        let chartSeries = [SpendingChartSeries(category: nil, points: summary.days, color: .primary,
                                                isVisible: selectedCategory == nil)] +
             ExpenseCategory.allCases.map { category in
-                SpendingChartSeries(category: category, points: lineSummary.categoryDays[category] ?? [],
+                SpendingChartSeries(category: category, points: summary.categoryDays[category] ?? [],
                                     color: category.color(in: categoryColors),
                                     isVisible: selectedCategory.map { $0 == category } ?? visibleCategories.contains(category))
             }
@@ -237,17 +223,16 @@ struct StatsView: View {
             
             DailySpendingChart(series: chartSeries,
                                averageDays: summary.averageDays,
-                               daysInMonth: daysInMonth, currencyCode: config.ledgerCurrencyCode,
-                               selectedDay: selectedDay,
+                               daysInMonth: calendar.range(of: .day, in: .month, for: selectedMonth)!.count,
+                               currencyCode: config.ledgerCurrencyCode, selectedDay: chartSelection?.day,
                                budgets: chartBudgets)
-                .chartYScale(domain: 0...chartCeiling(lines: chartSeries, average: summary.averageDays))
                 .chartPlotStyle { plot in plot.clipped() }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: selectedMonth)
                 .animation(filterAnimation, value: selectedCategory)
-                .animation(filterAnimation, value: selectedTag?.id)
+                .animation(filterAnimation, value: tagID)
                 .animation(filterAnimation, value: visibleCategories)
                 .chartOverlay { proxy in
-                    chartInteractionOverlay(summary, proxy: proxy, series: visibleSeries)
+                    chartInteractionOverlay(proxy: proxy, series: visibleSeries)
                 }
                 .frame(height: 200)
                 .accessibilityIdentifier("stats-daily-chart")
@@ -286,13 +271,13 @@ struct StatsView: View {
                     let visibleFrame = statsViewport.isEmpty ? cardFrame : statsViewport
                     let bounds = CGRect(x: 0, y: visibleFrame.minY - cardFrame.minY,
                                         width: geometry.size.width, height: visibleFrame.height)
-                    dailyOverview(summary, day: chartSelection.day, category: selectedCategory,
-                                  finger: chartSelection.location, highestLineY: chartSelection.highestLineY, bounds: bounds)
+                    dailyOverview(selection: chartSelection, bounds: bounds)
                 }
             }
             .allowsHitTesting(false)
         }
-        .zIndex(chartSelection == nil ? 0 : 1)
+        .onChange(of: selectedMonth) { chartHover = nil }
+        .onDisappear { chartHover = nil }
     }
 
     private func legendButton(category: ExpenseCategory?, color: Color) -> some View {
@@ -315,19 +300,17 @@ struct StatsView: View {
         .accessibilityHint(isSelected || category == nil ? "Show all categories" : "Filter by this category")
     }
 
-    private func chartInteractionOverlay(_ summary: SpendingMonthSummary, proxy: ChartProxy,
-                                         series: [SpendingChartSeries]) -> some View {
+    private func chartInteractionOverlay(proxy: ChartProxy, series: [SpendingChartSeries]) -> some View {
         GeometryReader { geometry in
             if let plotFrame = proxy.plotFrame {
                 let frame = geometry[plotFrame]
+                let chartOrigin = geometry.frame(in: .named("stats-chart-card")).origin
+                let points = series.flatMap(\.points) + summary.averageDays
+                let highestLineY = proxy.position(forY: points.map(\.total).max() ?? 0) ?? 0
                 let selectionAt: (CGPoint) -> ChartSelection? = { location in
                     guard let lastDay = summary.days.last?.day,
                           let chartDay = proxy.value(atX: min(max(location.x, 0), frame.width), as: Double.self)
                     else { return nil }
-                    // Touch and hover coordinates are local to the plot, not the chart axes.
-                    let chartOrigin = geometry.frame(in: .named("stats-chart-card")).origin
-                    let points = series.flatMap(\.points) + summary.averageDays
-                    let highestLineY = points.compactMap { proxy.position(forY: $0.total) }.min() ?? 0
                     return ChartSelection(
                         day: min(max(Int(chartDay.rounded()), 1), lastDay),
                         location: CGPoint(x: chartOrigin.x + frame.minX + location.x,
@@ -365,18 +348,17 @@ struct StatsView: View {
         }
     }
 
-    private func dailyOverview(_ summary: SpendingMonthSummary, day: Int, category: ExpenseCategory?,
-                               finger: CGPoint, highestLineY: CGFloat, bounds: CGRect) -> some View {
+    private func dailyOverview(selection: ChartSelection, bounds: CGRect) -> some View {
         let inset: CGFloat = 8
         let gap: CGFloat = 16
         let width = min(260, bounds.width - inset * 2)
         let height = dailyOverviewHeight
-        let x = min(max(finger.x, inset + width / 2), bounds.width - inset - width / 2)
+        let x = min(max(selection.location.x, inset + width / 2), bounds.width - inset - width / 2)
         // Anchor to the highest visible line, never the finger's vertical position.
         // Keep the overview readable at the top edge rather than flipping below the chart.
-        let y = max(bounds.minY + inset + height / 2, highestLineY - gap - height / 2)
+        let y = max(bounds.minY + inset + height / 2, selection.highestLineY - gap - height / 2)
 
-        return dailySpendingDetails(summary, day: day, category: category)
+        return dailySpendingDetails(day: selection.day)
             .padding(12)
             .frame(width: width)
             .fixedSize(horizontal: false, vertical: true)
@@ -414,18 +396,18 @@ struct StatsView: View {
         }
     }
 
-    private func dailySpendingDetails(_ summary: SpendingMonthSummary, day: Int, category: ExpenseCategory?) -> some View {
+    private func dailySpendingDetails(day: Int) -> some View {
         let date = calendar.date(byAdding: .day, value: day - 1, to: selectedMonth)!
-        let expenses = summary.expenses.filter {
-            calendar.isDate($0.date, inSameDayAs: date) && (category == nil || $0.category == category)
-        }
+        let expenses = summary.expenses.filter { calendar.isDate($0.date, inSameDayAs: date) }
             .sorted { $0.amount == $1.amount ? $0.date > $1.date : $0.amount > $1.amount }
 
         return DailySpendingDetails(date: date, total: expenses.total, expenses: expenses,
-                                    category: category, style: .topExpenses,
+                                    category: selectedCategory, style: .topExpenses,
                                     accessibilityPrefix: "stats-day")
     }
+}
 
+private extension StatsView {
     private func topTags(_ summary: SpendingMonthSummary) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Top Tags").font(.headline)
@@ -489,14 +471,6 @@ struct StatsView: View {
         }
         .padding(16)
         .background(.cardBackground, in: .rect(cornerRadius: 15))
-    }
-}
-
-extension StatsView {
-    struct ChartSelection {
-        let day: Int
-        let location: CGPoint
-        let highestLineY: CGFloat
     }
     
     enum StatsTimeframe: String, CaseIterable, Identifiable {
