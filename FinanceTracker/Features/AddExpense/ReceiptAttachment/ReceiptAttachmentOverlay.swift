@@ -3,6 +3,7 @@ import Photos
 
 struct ReceiptAttachmentOverlay: View {
     let state: ReceiptAttachmentState
+    let isBusy: Bool
     var onSelectAsset: (PHAsset) -> Void
     var onCapture: (UIImage) -> Void
     var onAllPhotos: () -> Void
@@ -49,7 +50,7 @@ struct ReceiptAttachmentOverlay: View {
 
     private func panel(rect: CGRect, expanded: CGRect) -> some View {
         ZStack(alignment: .topTrailing) {
-            ReceiptAttachmentIcon(isBusy: state.isBusy)
+            ReceiptAttachmentIcon(isBusy: isBusy)
                 .opacity(state.mode == .closed ? 1 : 0)
                 .accessibilityHidden(true)
 

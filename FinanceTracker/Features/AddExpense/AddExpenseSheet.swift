@@ -3,7 +3,6 @@ import SwiftUI
 import SwiftData
 import SageKit
 import PhotosUI
-import Photos
 
 struct AddExpenseSheet: View {
     enum AddExpenseStep: Int {
@@ -22,25 +21,23 @@ struct AddExpenseSheet: View {
     @State private var currentStep: AddExpenseStep = .name
     @State private var errorMessage: String?
     @State private var isSaving = false
-    @State private var importer = ExpenseReceiptImporter()
+    @State private var receipt: ReceiptSource?
     @State private var attachment = ReceiptAttachmentState()
     @State private var showPhotoLibrary = false
-    @State private var isLoadingPhoto = false
     @State private var photoItem: PhotosPickerItem?
-    @State private var importTask: Task<Void, Never>?
     @State private var suggestionTask: Task<Void, Never>?
     @State private var debouncedName = ""
     @State private var recentSuggestions: [Expense] = []
     @State private var aiSuggestedTagIDs: Set<UUID> = []
-    @State private var hasStartedInitialImport = false
     @State private var showDiscardConfirmation = false
     @FocusState private var isNameFocused: Bool
     @FocusState private var isNoteFocused: Bool
-    private let initialReceiptData: Data?
+
+    private var isBusy: Bool { isSaving || receipt != nil }
 
     init(expense: Expense? = nil, receiptData: Data? = nil) {
         _draft = State(initialValue: ExpenseEntryDraft(expense: expense))
-        initialReceiptData = receiptData
+        _receipt = State(initialValue: receiptData.map(ReceiptSource.file))
     }
 
     var body: some View {
@@ -60,7 +57,7 @@ struct AddExpenseSheet: View {
                     .hidden()
                     .accessibilityHidden(true)
             }
-            .disabled(importer.isImporting || isSaving)
+            .disabled(isBusy)
         } footer: {
             HStack(spacing: 12) {
                 if currentStep != .name {
@@ -84,12 +81,13 @@ struct AddExpenseSheet: View {
                 .tint(.sage)
                 .accessibilityIdentifier(currentStep == .details ? "save-expense-button" : "expense-next-button")
             }
-            .disabled(isSaving || importer.isImporting)
+            .disabled(isBusy)
         } overlay: {
             ReceiptAttachmentOverlay(
                 state: attachment,
-                onSelectAsset: importAsset,
-                onCapture: importCapturedImage,
+                isBusy: receipt != nil,
+                onSelectAsset: { readReceipt(.asset($0)) },
+                onCapture: { readReceipt(.camera($0)) },
                 onAllPhotos: { showPhotoLibrary = true }
             )
         }
@@ -106,23 +104,21 @@ struct AddExpenseSheet: View {
         .photosPicker(isPresented: $showPhotoLibrary, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
-            attachment.close()
-            importTask = Task {
-                if let parsed = await importer.importPhoto(item, tags: allTags) { applyReceipt(parsed) }
-                photoItem = nil
+            readReceipt(.photo(item))
+            photoItem = nil
+        }
+        .task(id: receipt) {
+            guard let receipt else { return }
+            AccessibilityNotification.Announcement("Reading receipt").post()
+            do {
+                let parsed = try await ReceiptParser.parse(receipt, tags: allTags)
+                guard !Task.isCancelled else { return }
+                applyReceipt(parsed)
+            } catch {
+                guard !Task.isCancelled else { return }
+                errorMessage = error.localizedDescription
             }
-        }
-        .onChange(of: importer.isImporting || isLoadingPhoto, initial: true) { _, busy in
-            withAnimation(reduceMotion ? nil : .smooth(duration: 0.2)) { attachment.isBusy = busy }
-            if busy { AccessibilityNotification.Announcement("Reading receipt").post() }
-        }
-        .onChange(of: importer.errorMessage) { _, message in
-            if let message { presentError(message) }
-        }
-        .task {
-            guard !hasStartedInitialImport, let initialReceiptData else { return }
-            hasStartedInitialImport = true
-            if let parsed = await importer.importData(initialReceiptData, tags: allTags) { applyReceipt(parsed) }
+            self.receipt = nil
         }
         .task(id: draft.name) {
             suggestionTask?.cancel()
@@ -141,7 +137,6 @@ struct AddExpenseSheet: View {
         }
         .onDisappear {
             attachment.tearDown()
-            importTask?.cancel()
             suggestionTask?.cancel()
         }
     }
@@ -170,34 +165,15 @@ struct AddExpenseSheet: View {
     }
 
     @ViewBuilder private var receiptMenu: some View {
-        if importer.isAvailable {
-            ReceiptAttachmentButton(state: attachment, onOpen: clearFocus)
+        if ReceiptParser.isAvailable {
+            ReceiptAttachmentButton(state: attachment, isBusy: receipt != nil, onOpen: clearFocus)
         }
     }
 
-    private func importAsset(_ asset: PHAsset) {
-        guard !importer.isImporting else { return }
+    private func readReceipt(_ source: ReceiptSource) {
+        guard !isBusy else { return }
         attachment.close()
-        importTask?.cancel()
-        importTask = Task {
-            isLoadingPhoto = true
-            let image = await ReceiptPhotoLoader.image(for: asset)
-            isLoadingPhoto = false
-            guard let image else {
-                if !Task.isCancelled { presentError("Syl couldn't open that photo. Choose another photo and try again.") }
-                return
-            }
-            if let parsed = await importer.importImage(image, tags: allTags) { applyReceipt(parsed) }
-        }
-    }
-
-    private func importCapturedImage(_ image: UIImage) {
-        guard !importer.isImporting else { return }
-        attachment.close()
-        importTask?.cancel()
-        importTask = Task {
-            if let parsed = await importer.importImage(image, tags: allTags) { applyReceipt(parsed) }
-        }
+        receipt = source
     }
 
     private func applySuggestion(_ expense: Expense) {
@@ -230,7 +206,7 @@ struct AddExpenseSheet: View {
     }
 
     private func advanceStep() {
-        guard !isSaving, !importer.isImporting else { return }
+        guard !isBusy else { return }
         if currentStep == .name {
             guard !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 errorMessage = "Please enter an expense name"
@@ -263,7 +239,7 @@ struct AddExpenseSheet: View {
     }
 
     private func previousStep() {
-        guard !isSaving, !importer.isImporting,
+        guard !isBusy,
               let previous = AddExpenseStep(rawValue: currentStep.rawValue - 1) else { return }
         clearFocus()
         withAnimation(pageAnimation) { currentStep = previous }
@@ -292,7 +268,6 @@ struct AddExpenseSheet: View {
     }
 
     private func applyReceipt(_ parsed: ParsedExpense) {
-        guard !Task.isCancelled else { return }
         draft.name = parsed.name
         draft.amount = parsed.price
         if let rawDate = parsed.date {
@@ -306,10 +281,6 @@ struct AddExpenseSheet: View {
            let tag = allTags.first(where: { $0.name == tagName && !$0.isHiddenFromExpenseEntry }) {
             draft.tags = [tag]
         }
-    }
-
-    private func presentError(_ message: String) {
-        errorMessage = message
     }
 }
 

@@ -20,8 +20,6 @@ final class ReceiptAttachmentState {
     // Warm up the session before the camera panel exists.
     let cameraSession = ReceiptCameraSession()
     var reduceMotion = false
-    /// A receipt is loading or being read; the button shows a spinner.
-    var isBusy = false
 
     private var generation = 0
 
