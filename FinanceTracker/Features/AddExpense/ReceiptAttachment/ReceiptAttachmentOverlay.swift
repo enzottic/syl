@@ -3,6 +3,7 @@ import Photos
 
 struct ReceiptAttachmentOverlay: View {
     let state: ReceiptAttachmentState
+    let buttonBounds: Anchor<CGRect>?
     let isBusy: Bool
     var onSelectAsset: (PHAsset) -> Void
     var onCapture: (UIImage) -> Void
@@ -17,7 +18,7 @@ struct ReceiptAttachmentOverlay: View {
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            let button = localFrame(of: state.buttonFrame, in: proxy.frame(in: .global), size: size)
+            let button = buttonBounds.map { proxy[$0] } ?? .zero
             let expanded = expandedFrame(in: size)
             let rect = frame(for: state.mode, button: button, expanded: expanded)
 
@@ -108,27 +109,6 @@ struct ReceiptAttachmentOverlay: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("receipt-menu-camera")
         }
-    }
-
-    // MARK: - Geometry
-
-    /// Maps a window-space (`.global`) rect into the overlay's local points.
-    ///
-    /// The button lives in a different hosting controller, so `.global` is the
-    /// only space the two layers share. It is not the same unit as local points:
-    /// an inset (floating) sheet lays out at the full window width and is then
-    /// drawn scaled down, so `.global` frames come back scaled. Subtracting the
-    /// origin alone leaves the menu and collapsed circle shifted and undersized.
-    private func localFrame(of rect: CGRect, in overlay: CGRect, size: CGSize) -> CGRect {
-        guard size.width > 0, size.height > 0, overlay.width > 0, overlay.height > 0 else {
-            return rect.offsetBy(dx: -overlay.minX, dy: -overlay.minY)
-        }
-        let scaleX = size.width / overlay.width
-        let scaleY = size.height / overlay.height
-        return CGRect(x: (rect.minX - overlay.minX) * scaleX,
-                      y: (rect.minY - overlay.minY) * scaleY,
-                      width: rect.width * scaleX,
-                      height: rect.height * scaleY)
     }
 
     private func frame(for mode: ReceiptAttachmentState.Mode, button: CGRect, expanded: CGRect) -> CGRect {

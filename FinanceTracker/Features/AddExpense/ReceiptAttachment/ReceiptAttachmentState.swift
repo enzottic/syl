@@ -13,9 +13,6 @@ final class ReceiptAttachmentState {
     private(set) var mode: Mode = .closed
     /// The overlay stays mounted until the shape has collapsed back into the button.
     private(set) var isPresented = false
-    /// The page button's frame in global (window) coordinates; the overlay maps
-    /// it into its own local points before morphing from it.
-    var buttonFrame: CGRect = .zero
     private(set) var cameraAvailability: CameraAvailability = .available
     // Warm up the session before the camera panel exists.
     let cameraSession = ReceiptCameraSession()

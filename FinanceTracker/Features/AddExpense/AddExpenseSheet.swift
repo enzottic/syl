@@ -20,6 +20,7 @@ struct AddExpenseSheet: View {
     @State private var draft: ExpenseEntryDraft
     @State private var currentStep: AddExpenseStep = .name
     @State private var errorMessage: String?
+    @State private var isChangingStep = false
     @State private var isSaving = false
     @State private var receipt: ReceiptSource?
     @State private var attachment = ReceiptAttachmentState()
@@ -41,12 +42,9 @@ struct AddExpenseSheet: View {
     }
 
     var body: some View {
-        ExpenseEntrySheetLayout(animation: pageAnimation, step: currentStep.rawValue,
-                                overlayActive: attachment.isPresented,
+        ExpenseEntrySheetLayout(step: currentStep.rawValue,
                                 expandsForOverlay: attachment.mode.isExpanded,
                                 onDismissAttempt: requestDismissal) {
-            EmptyView()
-        } content: {
             VStack(spacing: 20) {
                 pageContent
             }
@@ -57,7 +55,6 @@ struct AddExpenseSheet: View {
                     .hidden()
                     .accessibilityHidden(true)
             }
-            .disabled(isBusy)
         } footer: {
             HStack(spacing: 12) {
                 if currentStep != .name {
@@ -66,9 +63,9 @@ struct AddExpenseSheet: View {
                             .font(.headline)
                             .frame(minWidth: 52, minHeight: 48)
                     }
-                        .buttonStyle(.glass)
-                        .buttonBorderShape(.roundedRectangle(radius: 22))
-                        .accessibilityIdentifier("expense-back-button")
+                    .buttonStyle(.glass)
+                    .buttonBorderShape(.roundedRectangle(radius: 22))
+                    .accessibilityIdentifier("expense-back-button")
                 }
                 Button(action: advanceStep) {
                     Text(isSaving ? "Saving…" : currentStep == .details ? "Save Expense" : "Next")
@@ -81,15 +78,24 @@ struct AddExpenseSheet: View {
                 .tint(.sage)
                 .accessibilityIdentifier(currentStep == .details ? "save-expense-button" : "expense-next-button")
             }
-            .disabled(isBusy)
-        } overlay: {
+        }
+        .disabled(isBusy)
+        .allowsHitTesting(!attachment.isPresented && !isChangingStep)
+        .accessibilityHidden(attachment.isPresented)
+        .overlayPreferenceValue(ReceiptButtonBounds.self) { bounds in
             ReceiptAttachmentOverlay(
                 state: attachment,
+                buttonBounds: bounds,
                 isBusy: receipt != nil,
                 onSelectAsset: { readReceipt(.asset($0)) },
                 onCapture: { readReceipt(.camera($0)) },
                 onAllPhotos: { showPhotoLibrary = true }
             )
+            .ignoresSafeArea()
+            .allowsHitTesting(attachment.isPresented)
+        }
+        .onChange(of: attachment.isPresented) { _, presented in
+            if presented { AccessibilityNotification.ScreenChanged().post() }
         }
         .interactiveDismissDisabled(attachment.isPresented || !isUntouched)
         .confirmationDialog("Discard expense?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
@@ -206,7 +212,7 @@ struct AddExpenseSheet: View {
     }
 
     private func advanceStep() {
-        guard !isBusy else { return }
+        guard !isBusy, !isChangingStep, !attachment.isPresented else { return }
         if currentStep == .name {
             guard !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 errorMessage = "Please enter an expense name"
@@ -220,16 +226,16 @@ struct AddExpenseSheet: View {
                 return
             }
         }
-        clearFocus()
         if let next = AddExpenseStep(rawValue: currentStep.rawValue + 1) {
-            withAnimation(pageAnimation) { currentStep = next }
+            changeStep(to: next)
         } else {
+            clearFocus()
             saveExpense()
         }
     }
 
     private var isUntouched: Bool {
-        currentStep == .name && draft.name.isEmpty
+        currentStep == .name && draft.name.isEmpty && !draft.hasChanges
     }
 
     private func requestDismissal() {
@@ -239,10 +245,19 @@ struct AddExpenseSheet: View {
     }
 
     private func previousStep() {
-        guard !isBusy,
+        guard !isBusy, !isChangingStep, !attachment.isPresented,
               let previous = AddExpenseStep(rawValue: currentStep.rawValue - 1) else { return }
+        changeStep(to: previous)
+    }
+
+    private func changeStep(to step: AddExpenseStep) {
         clearFocus()
-        withAnimation(pageAnimation) { currentStep = previous }
+        isChangingStep = true
+        withAnimation(pageAnimation) {
+            currentStep = step
+        } completion: {
+            isChangingStep = false
+        }
     }
 
     private func saveExpense() {

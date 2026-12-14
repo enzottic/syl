@@ -1,7 +1,13 @@
 import SwiftUI
 
-/// The receipt button on the name page. It only reports its frame and opens the
-/// menu; the sheet-level overlay draws the morphing shape on top of it.
+struct ReceiptButtonBounds: PreferenceKey {
+    static let defaultValue: Anchor<CGRect>? = nil
+
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
+    }
+}
+
 struct ReceiptAttachmentButton: View {
     let state: ReceiptAttachmentState
     let isBusy: Bool
@@ -22,9 +28,7 @@ struct ReceiptAttachmentButton: View {
         .accessibilityLabel(isBusy ? "Reading receipt" : "Import receipt")
         .accessibilityIdentifier("receipt-attachment-button")
         .opacity(state.isPresented ? 0 : 1)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            state.buttonFrame = frame
-        }
+        .anchorPreference(key: ReceiptButtonBounds.self, value: .bounds) { $0 }
     }
 }
 

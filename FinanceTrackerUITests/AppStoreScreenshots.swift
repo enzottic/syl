@@ -22,21 +22,21 @@ final class AppStoreScreenshots: XCTestCase {
         app.swipeUp(velocity: .fast)
         snapshot("04-HomeBottom")
 
-        selectTab("Expenses")
+        app.selectTab("Expenses")
         snapshot("05-Expenses")
 
-        selectTab("Stats")
+        app.selectTab("Stats")
         XCTAssertTrue(app.descendants(matching: .any)["stats-scroll-view"].waitForExistence(timeout: 5))
         snapshot("03-Stats")
 
-        selectTab("Settings")
+        app.selectTab("Settings")
         let tagsRow = app.staticTexts["Tags"].firstMatch
         XCTAssertTrue(tagsRow.waitForExistence(timeout: 5))
         tagsRow.tap()
         XCTAssertTrue(app.navigationBars["Tags"].waitForExistence(timeout: 5))
         snapshot("06-Tags")
 
-        selectTab("Home")
+        app.selectTab("Home")
         app.buttons["add-expense-button"].firstMatch.tap()
         let nameField = app.textFields["expense-name-field"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
@@ -71,10 +71,12 @@ final class AppStoreScreenshots: XCTestCase {
         XCTAssertTrue(app.buttons["onboarding-allocation-continue-button"].waitForExistence(timeout: 5))
         snapshot("02-Budget")
     }
+}
 
+extension XCUIApplication {
     /// Tabs are tab bar buttons on iPhone and sidebar rows on a landscape iPad.
-    private func selectTab(_ name: String) {
-        let candidates = [app.tabBars.buttons[name], app.buttons[name].firstMatch, app.cells.staticTexts[name].firstMatch]
+    func selectTab(_ name: String) {
+        let candidates = [tabBars.buttons[name], buttons[name].firstMatch, cells.staticTexts[name].firstMatch]
         let deadline = Date.now.addingTimeInterval(5)
         while Date.now < deadline {
             if let tab = candidates.first(where: \.isHittable) {
