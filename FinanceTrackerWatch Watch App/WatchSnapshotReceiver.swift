@@ -1,10 +1,3 @@
-//
-//  WatchSnapshotReceiver.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/10/26.
-//
-
 import Foundation
 import OSLog
 import WatchConnectivity

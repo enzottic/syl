@@ -1,9 +1,3 @@
-//
-//  AppearanceSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/15/25.
-//
 import SwiftUI
 import SageKit
 
@@ -21,48 +15,47 @@ private struct ColorPalette: Identifiable {
             wants:   Color("WantColor"),
             savings: Color("SavingColor")
         ),
-        // Triadic — three hues 120° apart on the color wheel, high contrast
         ColorPalette(
             name: "Primary",
-            needs:   Color(red: 0.08, green: 0.40, blue: 0.75),  // #1565C0 blue (220°)
-            wants:   Color(red: 0.90, green: 0.22, blue: 0.21),  // #E53935 red (0°)
-            savings: Color(red: 0.98, green: 0.66, blue: 0.15)   // #F9A825 amber (40°→120°)
+            needs:   Color(red: 0.08, green: 0.40, blue: 0.75),
+            wants:   Color(red: 0.90, green: 0.22, blue: 0.21),
+            savings: Color(red: 0.98, green: 0.66, blue: 0.15)
         ),
         ColorPalette(
             name: "Jewel",
-            needs:   Color(red: 0.42, green: 0.11, blue: 0.60),  // #6A1B9A purple (280°)
-            wants:   Color(red: 0.90, green: 0.32, blue: 0.00),  // #E65100 deep orange (20°)
-            savings: Color(red: 0.00, green: 0.41, blue: 0.36)   // #00695C dark teal (172°)
+            needs:   Color(red: 0.42, green: 0.11, blue: 0.60),
+            wants:   Color(red: 0.90, green: 0.32, blue: 0.00),
+            savings: Color(red: 0.00, green: 0.41, blue: 0.36)
         ),
         ColorPalette(
             name: "Electric",
-            needs:   Color(red: 0.01, green: 0.53, blue: 0.82),  // #0288D1 cerulean (202°)
-            wants:   Color(red: 0.85, green: 0.11, blue: 0.38),  // #D81B60 magenta (322°)
-            savings: Color(red: 0.98, green: 0.66, blue: 0.15)   // #F9A825 amber (82°)
+            needs:   Color(red: 0.01, green: 0.53, blue: 0.82),
+            wants:   Color(red: 0.85, green: 0.11, blue: 0.38),
+            savings: Color(red: 0.98, green: 0.66, blue: 0.15)
         ),
         ColorPalette(
             name: "Vivid",
-            needs:   Color(red: 0.36, green: 0.37, blue: 0.89),  // #5C5FE4 indigo
-            wants:   Color(red: 0.96, green: 0.64, blue: 0.38),  // #F4A261 amber
-            savings: Color(red: 0.18, green: 0.77, blue: 0.71)   // #2EC4B6 cyan
+            needs:   Color(red: 0.36, green: 0.37, blue: 0.89),
+            wants:   Color(red: 0.96, green: 0.64, blue: 0.38),
+            savings: Color(red: 0.18, green: 0.77, blue: 0.71)
         ),
         ColorPalette(
             name: "Sunset",
-            needs:   Color(red: 1.00, green: 0.42, blue: 0.21),  // #FF6B35 coral
-            wants:   Color(red: 0.48, green: 0.18, blue: 0.55),  // #7B2D8B violet
-            savings: Color(red: 0.00, green: 0.71, blue: 0.85)   // #00B4D8 sky
+            needs:   Color(red: 1.00, green: 0.42, blue: 0.21),
+            wants:   Color(red: 0.48, green: 0.18, blue: 0.55),
+            savings: Color(red: 0.00, green: 0.71, blue: 0.85)
         ),
         ColorPalette(
             name: "Earthy",
-            needs:   Color(red: 0.75, green: 0.36, blue: 0.18),  // #C05C2E terracotta
-            wants:   Color(red: 0.83, green: 0.63, blue: 0.09),  // #D4A017 gold
-            savings: Color(red: 0.29, green: 0.48, blue: 0.62)   // #4A7B9D slate
+            needs:   Color(red: 0.75, green: 0.36, blue: 0.18),
+            wants:   Color(red: 0.83, green: 0.63, blue: 0.09),
+            savings: Color(red: 0.29, green: 0.48, blue: 0.62)
         ),
         ColorPalette(
             name: "Pastel",
-            needs:   Color(red: 0.48, green: 0.56, blue: 0.83),  // #7B8FD4 periwinkle
-            wants:   Color(red: 0.95, green: 0.65, blue: 0.35),  // #F2A65A peach
-            savings: Color(red: 0.49, green: 0.75, blue: 0.56)   // #7DBF8E sage green
+            needs:   Color(red: 0.48, green: 0.56, blue: 0.83),
+            wants:   Color(red: 0.95, green: 0.65, blue: 0.35),
+            savings: Color(red: 0.49, green: 0.75, blue: 0.56)
         ),
     ]
 }

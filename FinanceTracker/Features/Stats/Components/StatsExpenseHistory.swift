@@ -2,7 +2,6 @@ import SageKit
 import SwiftData
 import SwiftUI
 
-/// Keeps Stats' date window and oldest matching record live as expenses change.
 struct StatsExpenseHistory<Content: View>: View {
     @Query private var windowExpenses: [Expense]
     @Query private var earliestExpense: [Expense]

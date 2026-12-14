@@ -1,18 +1,5 @@
-//
-//  TagEmojiCatalog.swift
-//  FinanceTracker
-//
-//  The curated emoji list offered when picking a tag mark.
-//
-
 import SwiftUI
 
-/// Emoji offered in the tag picker, in the same sections as `TagSymbolCatalog` so switching
-/// between the Icon and Emoji tabs lands the user in the same conceptual place.
-///
-/// Emoji carry no searchable names the way SF Symbols do (`fork.knife` reads as "fork knife"),
-/// so each entry ships its own keywords. The list is deliberately curated rather than exhaustive
-/// — the system emoji keyboard remains available in the picker for anything not covered here.
 public enum TagEmojiCatalog {
     public struct Entry: Identifiable, Hashable {
         public let emoji: String
@@ -26,8 +13,7 @@ public enum TagEmojiCatalog {
         public let entries: [Entry]
     }
 
-    /// Sections with duplicates removed, keeping each emoji's first appearance so a single tap
-    /// can never highlight two cells at once.
+    // A repeated emoji would highlight two cells for one selection.
     public static let sections: [Section] = {
         var seen: Set<String> = []
         return rawSections.compactMap { section in
@@ -36,9 +22,6 @@ public enum TagEmojiCatalog {
         }
     }()
 
-    /// Sections filtered to entries matching `query`, with empty sections removed. Matches on
-    /// keywords, the section title, or the emoji itself so a pasted emoji finds its own cell.
-    /// An empty query returns everything.
     public static func sections(matching query: String) -> [Section] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return sections }

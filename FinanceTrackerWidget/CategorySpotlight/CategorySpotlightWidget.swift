@@ -1,10 +1,3 @@
-//
-//  CategorySpotlightWidget.swift
-//  FinanceTrackerWidgetExtension
-//
-//  Created by Enzo on 5/20/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit

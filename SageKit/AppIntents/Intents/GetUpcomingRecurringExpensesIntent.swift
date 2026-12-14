@@ -1,8 +1,3 @@
-//
-//  GetUpcomingRecurringExpensesIntent.swift
-//  SageKit
-//
-
 import Foundation
 import AppIntents
 import SwiftUI

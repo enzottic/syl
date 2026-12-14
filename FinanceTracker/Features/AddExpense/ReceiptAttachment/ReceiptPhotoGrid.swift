@@ -1,10 +1,8 @@
 import SwiftUI
 import Photos
 
-/// PhotoKit grid filling the attachment panel. The system inline PhotosPicker
-/// can't be used here: it forces partial-height sheets to full screen.
-/// "All Photos" still opens the out-of-process picker, which works with any
-/// permission (including none), so every state below leaves a way forward.
+/// An inline PhotosPicker forces the sheet to full screen. The separate
+/// "All Photos" picker works even without library access.
 struct ReceiptPhotoGrid: View {
     let onBack: () -> Void
     let onSelect: (PHAsset) -> Void

@@ -27,8 +27,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
         self.focusValue = focusValue
         self.accessibilityIdentifier = accessibilityIdentifier
         self.usesInlineKeypad = usesInlineKeypad
-        // Page identity changes recreate local state. Restore the transaction type
-        // immediately from the signed amount, before the next keypad interaction.
+        // Recreating the page must preserve the refund sign before the first keystroke.
         self._isRefund = State(initialValue: (amount.wrappedValue ?? 0) < 0)
     }
 
@@ -38,7 +37,6 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
     private var hasInvalidAmount: Bool {
         if let amount { return !MonetaryAmount.isValid(amount, currencyCode: currencyCode) }
         // Local digits can update before the parent amount binding catches up.
-        // Only show an error when the register itself cannot form a valid amount.
         return !digits.isEmpty && CentsFirstAmountInput.amount(
             for: digits,
             currencyCode: currencyCode,
@@ -126,8 +124,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
 
                 ExpenseAmountKeypad(digits: input)
             } else {
-                // Keep the real input visible to accessibility and hit testing. Only its
-                // raw digits are transparent; the localized amount supplies the display.
+                // Keep the native field focusable and accessible under the formatted amount.
                 TextField("", text: input, selection: $selection)
                     .font(.system(size: amountFontSize, weight: .semibold, design: .rounded))
                     .foregroundStyle(.clear)

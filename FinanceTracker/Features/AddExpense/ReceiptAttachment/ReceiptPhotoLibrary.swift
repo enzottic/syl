@@ -1,8 +1,5 @@
 import Photos
 
-/// The receipt grid's view of the photo library. It follows library changes,
-/// including edits to a limited-access selection, and re-reads authorization
-/// after the user changes it in Settings.
 @Observable
 @MainActor
 final class ReceiptPhotoLibrary {
@@ -18,7 +15,6 @@ final class ReceiptPhotoLibrary {
         return assets.object(at: index)
     }
 
-    /// Prompts the first time. After that it returns the current status right away.
     func load() async {
         status = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
         if hasAccess, assets == nil { assets = Self.fetchImages() }
@@ -34,8 +30,7 @@ final class ReceiptPhotoLibrary {
         assets = hasAccess ? Self.fetchImages() : nil
     }
 
-    /// Applies library changes, such as a new limited selection or a new photo,
-    /// until the calling task is cancelled.
+    /// Observation lasts until the calling task is cancelled.
     func observeChanges() async {
         guard hasAccess else { return }
         let (changes, continuation) = AsyncStream.makeStream(of: PHChange.self)

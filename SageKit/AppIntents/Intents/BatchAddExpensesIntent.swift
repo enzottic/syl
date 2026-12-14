@@ -1,8 +1,3 @@
-//
-//  BatchAddExpensesIntent.swift
-//  SageKit
-//
-
 import AppIntents
 import CoreFoundation
 import Foundation
@@ -60,7 +55,6 @@ public struct BatchAddExpensesIntent: AppIntent {
         return .result(value: json, dialog: IntentDialog(stringLiteral: Self.summaryDialog(for: result)))
     }
 
-    /// Commits without the system confirmation prompt so tests can exercise the full write path.
     @MainActor
     func commitBatch() async throws -> ExpenseBatchResult {
         let result = try await executeBatch(dryRun: false)

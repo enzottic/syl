@@ -14,11 +14,8 @@ extension RecurrenceFrequency {
 }
 
 extension RecurringExpenseRule {
-    /// The next date this rule will generate an expense, or nil once it has passed `endDate`.
-    ///
-    /// A rule that has generated before steps one interval from its last generation; one that
-    /// hasn't yet advances from `startDate` to the first occurrence on or after `date`. Shared
-    /// by the dashboard's upcoming list and the Settings rule list so both show the same date.
+    /// Without a generation cursor, skip occurrences before `date`. Otherwise the next
+    /// pending occurrence may be overdue. The end date is inclusive.
     public nonisolated func nextOccurrence(after date: Date = .now, calendar: Calendar = .current) -> Date? {
         let schedule = RecurringExpenseSchedule(rule: self, legacyCalendar: calendar)
         var next = schedule.firstPendingOccurrence()
@@ -31,8 +28,7 @@ extension RecurringExpenseRule {
     }
 }
 
-/// One schedule for generation and upcoming dates. Display calendars do not
-/// override a fixed rule's Gregorian calendar and persisted time zone.
+/// Fixed rules use the Gregorian calendar and their saved time zone, not the display calendar.
 public nonisolated struct RecurringExpenseSchedule {
     private let rule: RecurringExpenseRule
     private let calendar: Calendar
@@ -94,11 +90,9 @@ public nonisolated struct RecurringExpenseSchedule {
         }
         guard let targetDay else { return nil }
         let time = calendar.dateComponents([.hour, .minute, .second], from: rule.startDate)
-        // Preserve smaller components only on the intended day (New York 02:30 -> 03:30).
-        // Otherwise use the next valid time (Lord Howe 02:15 -> 02:30), never another day.
-        // Foundation can skip partial-hour gaps under both policies when minutes are
-        // specified; matching just the hour finds its first valid time on that day.
-        // Overlaps use the first time under every attempt.
+        // Keep DST adjustments on the intended day (New York 02:30 -> 03:30).
+        // Foundation can skip partial-hour gaps when minutes are specified, so
+        // fall back to the first valid time in the hour (Lord Howe 02:15 -> 02:30).
         var resolvedTime: Date?
         for (components, policy) in [
             (time, Calendar.MatchingPolicy.nextTimePreservingSmallerComponents),
@@ -137,12 +131,8 @@ public nonisolated enum RecurringScheduleEditError: LocalizedError {
 }
 
 extension RecurringExpenseRule {
-    /// Apply only after confirmation; the caller owns saving/rollback with other edits.
-    /// Keeps expense identities and values. Skips catch-up through the latest of now,
-    /// the old cursor, prior boundary and recorded occurrence identities. Monthly rules
-    /// resume in the following month; other frequencies follow the new start's cadence.
-    /// A future start beyond the boundary is the first occurrence. An end before the
-    /// next occurrence leaves the rule inactive. Editing opts legacy rules into a fixed zone.
+    /// Apply only after confirmation; the caller owns the transaction. Editing fixes
+    /// the time zone and starts a new cadence without rewriting or backfilling expenses.
     public nonisolated func editSchedule(startDate: Date, frequency: RecurrenceFrequency, endDate: Date?,
                       in timeZone: TimeZone, after date: Date, existingExpenses: [Expense]) throws {
         guard endDate.map({ $0 >= startDate }) ?? true else {
@@ -152,12 +142,12 @@ extension RecurringExpenseRule {
         self.startDate = startDate
         self.frequency = frequency
         self.endDate = endDate
-        // The old cursor belongs to the old cadence; its high-water mark is now in
-        // recurrenceEffectiveDate. Start the new cadence from its own anchor.
+        // The old cursor contributes to the boundary, not the new cadence.
         lastGeneratedDate = nil
     }
 
-    /// Call only after explicit confirmation. Does not rewrite expenses, keys or the cursor.
+    /// Requires confirmation. The boundary can't move behind the old cursor, a previous
+    /// conversion, or any recorded occurrence, even if the expense was moved.
     public nonisolated func enableFixedSchedule(in timeZone: TimeZone, after date: Date, existingExpenses: [Expense]) {
         var boundary = max(date, lastGeneratedDate ?? date)
         boundary = max(boundary, recurrenceEffectiveDate ?? boundary)

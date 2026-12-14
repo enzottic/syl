@@ -10,7 +10,6 @@ nonisolated protocol CloudPreferenceStore: AnyObject {
 
 extension NSUbiquitousKeyValueStore: CloudPreferenceStore {}
 
-// Responsible for syncing preferences to the iCloud KVS. Listens to events for updates
 @MainActor
 final class PreferenceSyncService {
     enum Key: String, CaseIterable, Sendable {
@@ -75,7 +74,6 @@ final class PreferenceSyncService {
         return store
     }
 
-    // Automatic startup. A successful synchronize is not server confirmation.
     func start() {
         guard isEnabled() else { stop(); return }
         guard store == nil else { return }
@@ -167,7 +165,6 @@ final class PreferenceSyncService {
         return snapshot
     }
 
-    // Validation belongs to the configuration; transport requires an enabled build and available quota.
     func publish(_ values: [Key: Any]) {
         guard let store = activeStore, status != .quotaExceeded else { return }
         for (key, value) in values { store.set(value, forKey: key.storageKey) }
@@ -178,7 +175,6 @@ final class PreferenceSyncService {
     }
 
     // Acquire a store even after an account change stopped the regular observer.
-    // synchronize() requests delivery; success is not a server acknowledgement.
     @discardableResult
     func reset() -> Bool {
         guard isEnabled() else { return true }

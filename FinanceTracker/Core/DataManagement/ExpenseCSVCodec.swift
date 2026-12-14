@@ -1,8 +1,3 @@
-//
-//  ExpenseCSVCodec.swift
-//  FinanceTracker
-//
-
 import Foundation
 import SageKit
 

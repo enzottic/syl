@@ -360,8 +360,7 @@ nonisolated enum ExpenseBackupCodec {
     @MainActor static func snapshot(modelContainer: ModelContainer, currency: String) throws -> ExpenseBackup {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
-        // Restoring one backup on two devices before they sync leaves records that share a UUID.
-        // They are copies of the same backup record, so the backup keeps one of each.
+        // Two devices can restore the same UUID before they sync. Export it only once.
         var expenseIDs = Set<UUID>()
         let expenses = try context.fetch(FetchDescriptor<Expense>()).filter { expenseIDs.insert($0.id).inserted }
         var tags: [UUID: ExpenseBackup.Tag] = [:]

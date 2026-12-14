@@ -1,10 +1,3 @@
-//
-//  ArcProgressGauge.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/14/26.
-//
-
 import SageKit
 import SwiftUI
 

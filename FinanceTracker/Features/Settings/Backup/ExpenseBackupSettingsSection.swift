@@ -1,10 +1,3 @@
-//
-//  ExpenseBackupSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/16/26.
-//
-
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers

@@ -1,9 +1,3 @@
-//
-//  SettingsView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/18/26.
-//
 import SwiftUI
 import SwiftData
 import WidgetKit

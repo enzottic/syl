@@ -1,8 +1,3 @@
-//
-//  NotificationDelegate.swift
-//  FinanceTracker
-//
-
 import UserNotifications
 import SageKit
 

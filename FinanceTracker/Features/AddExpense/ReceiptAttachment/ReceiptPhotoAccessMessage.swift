@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// Shown in place of the grid when there's nothing to pick from. It scrolls
-/// instead of clipping at large text sizes and stays clear of the panel's
-/// bottom buttons.
 struct ReceiptPhotoAccessMessage<Actions: View>: View {
     let title: LocalizedStringKey
     let systemImage: String

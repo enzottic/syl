@@ -25,7 +25,6 @@ struct BudgetStatusTests {
         #expect(BudgetStatus(spent: 10, budget: -50, goal: .target) == .noTarget)
     }
 
-    /// Income of 0 (after onboarding or Delete All Data) gives every category a budget of 0.
     @Test
     func noCategoryIsOverBudgetWithoutIncome() {
         for category in ExpenseCategory.allCases {

@@ -31,7 +31,6 @@ struct MonthlySummaryEntry: WidgetCurrencyEntry {
         currencyCode: "USD"
     )
 
-    /// Spending with no income set, as after onboarding with $0 or Delete All Data.
     static let noIncomePreview = MonthlySummaryEntry(
         date: .now, totalSpent: 243.57, totalIncome: 0,
         wantsSpent: 62.15, wantsBudget: 0,

@@ -1,7 +1,6 @@
 import UIKit
 
-/// Wraps SwiftUI's own presentation delegate so `interactiveDismissDisabled`
-/// keeps working, while reporting blocked swipe-to-dismiss attempts.
+/// SwiftUI's delegate must still receive callbacks for `interactiveDismissDisabled` to work.
 @MainActor
 final class DismissAttemptForwarder: NSObject, UIAdaptivePresentationControllerDelegate {
     weak var original: UIAdaptivePresentationControllerDelegate?

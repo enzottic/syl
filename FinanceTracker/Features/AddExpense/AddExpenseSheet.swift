@@ -175,7 +175,6 @@ struct AddExpenseSheet: View {
         }
     }
 
-    /// Hidden entirely without Apple Intelligence: there's no receipt reading to offer.
     @ViewBuilder private var receiptMenu: some View {
         if importer.isAvailable {
             ReceiptAttachmentButton(state: attachment, onOpen: clearFocus)

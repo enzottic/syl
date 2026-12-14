@@ -1,10 +1,3 @@
-//
-//  TagsSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/19/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -20,7 +13,6 @@ struct TagsSettingsSection: View {
     @State private var tagToEdit: ExpenseTag? = nil
     @State private var tagPendingDelete: ExpenseTag? = nil
     @State private var deleteErrorMessage: String?
-    /// Animate removal independently of SwiftData's query refresh.
     @State private var deletingTagIDs: Set<PersistentIdentifier> = []
     @State private var tagPendingHide: ExpenseTag?
     @State private var showHideConfirmation = false
@@ -106,8 +98,7 @@ struct TagsSettingsSection: View {
             }
         }
         .transaction(value: deletingTagIDs) { transaction in
-            // Alert dismissal can replace the button action's transaction.
-            // Set the animation where the List consumes the changed rows.
+            // Alert dismissal can replace the button's animation transaction before the list updates.
             transaction.disablesAnimations = reduceMotion
             transaction.animation = reduceMotion ? nil : .default
         }
@@ -201,8 +192,6 @@ struct TagsSettingsSection: View {
                         Circle()
                             .fill(tag.color)
                             .frame(width: 35, height: 35)
-                        // The circle is filled with the tag color, so a symbol has to
-                        // be knocked out in white rather than tinted to match.
                         TagGlyphView(tag: tag)
                             .font(.system(size: 18))
                             .foregroundStyle(.white)
@@ -243,8 +232,6 @@ struct TagsSettingsSection: View {
 
     private func deleteTag(_ tag: ExpenseTag) {
         let tagID = tag.persistentModelID
-        // Keep the swipe action non-destructive so tags awaiting confirmation
-        // stay visible. Animate the actual removal only after deletion is chosen.
         _ = deletingTagIDs.insert(tagID)
         modelContext.delete(tag)
         do {

@@ -1,10 +1,6 @@
 import SwiftUI
 import AVFoundation
 
-/// Drives the receipt button → menu → picker panel morph.
-///
-/// The page's receipt button and the sheet-level overlay live in different
-/// hosting controllers, so they share this object instead of SwiftUI state.
 @Observable
 @MainActor
 final class ReceiptAttachmentState {
@@ -21,8 +17,7 @@ final class ReceiptAttachmentState {
     /// it into its own local points before morphing from it.
     var buttonFrame: CGRect = .zero
     private(set) var cameraAvailability: CameraAvailability = .available
-    /// Owned here (not by the camera panel) so it can warm up while the menu is
-    /// open, making the preview live as soon as Camera is chosen.
+    // Warm up the session before the camera panel exists.
     let cameraSession = ReceiptCameraSession()
     var reduceMotion = false
     /// A receipt is loading or being read; the button shows a spinner.
@@ -62,12 +57,10 @@ final class ReceiptAttachmentState {
         withAnimation(expandAnimation) { mode = .menu }
     }
 
-    /// Collapses into the button from any state.
     func close() {
         guard isPresented, mode != .closed else { return }
         let generation = generation
-        // Collapse without overshoot: a bouncy spring would dip below the
-        // button's size. Hand back only once the animation has fully settled.
+        // A bouncing spring would briefly shrink the overlay below the button's size.
         withAnimation(expandAnimation, completionCriteria: .removed) {
             mode = .closed
         } completion: { [self] in
@@ -77,13 +70,11 @@ final class ReceiptAttachmentState {
         }
     }
 
-    /// Stops the camera immediately, e.g. when the sheet goes away.
     func tearDown() {
         cameraSession.stop()
     }
 
-    /// Only starts without prompting: an undetermined permission is requested
-    /// when the user actually picks Camera.
+    // Don't trigger a permission prompt until the user selects Camera.
     private func prewarmCamera() {
         guard cameraAvailability == .available,
               AVCaptureDevice.authorizationStatus(for: .video) == .authorized else { return }

@@ -1,10 +1,3 @@
-//
-//  UpcomingRecurringWidget.swift
-//  FinanceTracker
-//
-//  Created by Codex on 7/31/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit

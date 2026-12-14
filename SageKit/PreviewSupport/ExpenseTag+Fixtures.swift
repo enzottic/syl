@@ -3,7 +3,6 @@ import SwiftUI
 import SwiftData
 
 public extension ExpenseTag {
-    // Preview-only convenience instances.
     static var shopping: ExpenseTag      { .init(name: "Shopping",          uiColor: .systemYellow, emoji: "🛍️", symbolName: "bag.fill") }
     static var dining: ExpenseTag        { .init(name: "Dining",            uiColor: .systemOrange, emoji: "🍽️", symbolName: "fork.knife") }
     static var billsAndUtils: ExpenseTag { .init(name: "Bills & Utilities", uiColor: .systemBlue,   emoji: "🏠", symbolName: "house.fill") }

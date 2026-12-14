@@ -1,9 +1,3 @@
-//
-//  ExpenseCategory.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/5/25.
-//
 import SwiftUI
 import AppIntents
 
@@ -24,7 +18,6 @@ public enum ExpenseCategory: String, CaseIterable, Codable, AppEnum {
         colors.color(for: self)
     }
 
-    /// Savings has a target to reach. The other categories have a limit to stay under.
     public var budgetGoal: BudgetStatus.Goal {
         self == .savings ? .target : .limit
     }

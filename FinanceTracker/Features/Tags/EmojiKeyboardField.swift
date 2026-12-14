@@ -1,20 +1,9 @@
-//
-//  EmojiKeyboardField.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
-/// A `UITextField` that opens the system emoji keyboard instead of the standard one.
-///
-/// iOS exposes no API for presenting the emoji keyboard directly. The only route is
-/// overriding `textInputMode` with the active input mode whose `primaryLanguage` is
-/// `"emoji"`. If the user removed the emoji keyboard in Settings there is no such mode,
-/// the override returns nil, and the normal keyboard appears — non-emoji input is then
-/// rejected by the delegate below.
+/// iOS can't present the emoji keyboard directly. If it's disabled in Settings,
+/// UIKit falls back to a normal keyboard, so the delegate still validates input.
 final class EmojiUITextField: UITextField {
-    /// A private context identifier stops UIKit from restoring whichever keyboard was
-    /// last used elsewhere in the app, which would defeat the `textInputMode` override.
+    // Don't let UIKit restore another field's keyboard over the requested input mode.
     override var textInputContextIdentifier: String? { "sage.emoji-field" }
 
     override var textInputMode: UITextInputMode? {
@@ -22,9 +11,7 @@ final class EmojiUITextField: UITextField {
     }
 }
 
-/// An invisible one-point field that raises the emoji keyboard and reports the single
-/// emoji the user taps. Place it behind whatever the user actually taps and drive it
-/// with `isFocused`.
+/// Hosts the keyboard behind a visible button and delivers one emoji per focus.
 struct EmojiKeyboardField: UIViewRepresentable {
     @Binding var emoji: String
     @Binding var isFocused: Bool
@@ -32,7 +19,6 @@ struct EmojiKeyboardField: UIViewRepresentable {
     func makeUIView(context: Context) -> EmojiUITextField {
         let field = EmojiUITextField()
         field.delegate = context.coordinator
-        // The field is only a keyboard host — nothing it contains should be visible.
         field.tintColor = .clear
         field.textColor = .clear
         field.backgroundColor = .clear
@@ -64,7 +50,6 @@ struct EmojiKeyboardField: UIViewRepresentable {
             shouldChangeCharactersIn range: NSRange,
             replacementString string: String
         ) -> Bool {
-            // Backspace: the field always holds exactly one emoji, so there's nothing to delete.
             guard let candidate = string.last, candidate.isEmoji else { return false }
             textField.text = String(candidate)
             parent.emoji = String(candidate)
@@ -79,9 +64,7 @@ struct EmojiKeyboardField: UIViewRepresentable {
 }
 
 extension Character {
-    /// True for pictographic characters, including multi-scalar sequences (flags, skin tones,
-    /// ZWJ families). The scalar-value floor filters out ASCII digits and `#`/`*`, which carry
-    /// `isEmoji` only because they can form keycap sequences.
+    // Digits, # and * have the Unicode emoji property because they can start keycap sequences.
     var isEmoji: Bool {
         guard let scalar = unicodeScalars.first else { return false }
         return scalar.properties.isEmoji && (scalar.value > 0x238C || unicodeScalars.count > 1)

@@ -1,10 +1,3 @@
-//
-//  RootTabView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/21/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit

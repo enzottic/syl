@@ -62,9 +62,9 @@ struct ExpenseSearchTests {
         store.context.insert(dining)
         let match = Expense(name: "Bistro", amount: 42, category: .wants, tags: [dining], note: "Birthday dinner")
         store.addExpense(match)
-        store.addExpense(Expense(name: "Bistro", amount: 42, category: .needs, tags: [dining]))     // wrong category
-        store.addExpense(Expense(name: "Groceries", amount: 42, category: .wants))                // no tag
-        store.addExpense(Expense(name: "Cafe", amount: 8, category: .wants, tags: [dining]))       // too small
+        store.addExpense(Expense(name: "Bistro", amount: 42, category: .needs, tags: [dining]))
+        store.addExpense(Expense(name: "Groceries", amount: 42, category: .wants))
+        store.addExpense(Expense(name: "Cafe", amount: 8, category: .wants, tags: [dining]))
         try store.save()
 
         let result = try store.searchExpenses(ExpenseSearchCriteria(

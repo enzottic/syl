@@ -1,10 +1,3 @@
-//
-//  TopSpendingBreakdown.swift
-//  FinanceTracker
-//
-//  Ranked "where the money went" list for the current Stats period.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit

@@ -1,8 +1,3 @@
-//
-//  WhatsNewSheet.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 import SageKit
 

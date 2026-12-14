@@ -1,7 +1,3 @@
-//
-//  RecurringExpensesSettingsSection.swift
-//  FinanceTracker
-//
 import SwiftUI
 import SwiftData
 import SageKit

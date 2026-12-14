@@ -1,16 +1,10 @@
-//
-//  ExpenseSpotlightIndexer.swift
-//  SageKit
-//
-
 import AppIntents
 import CoreSpotlight
 import Foundation
 import SwiftData
 
-/// Reads SwiftData persistent history instead of hooking save sites, so CloudKit imports,
-/// bulk deletes, and other processes' writes are caught. Tombstones carry no expense UUIDs,
-/// so deletions are found by comparing a ledger of indexed IDs with the store.
+/// Persistent history catches CloudKit imports, bulk deletes and writes from other processes.
+/// Tombstones lack expense UUIDs, so deletions require comparing indexed IDs with the store.
 @MainActor
 public final class ExpenseSpotlightIndexer {
     public static let shared: ExpenseSpotlightIndexer? = {

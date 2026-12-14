@@ -1,9 +1,3 @@
-//
-//  AppRouter.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/17/26.
-//
 import SwiftUI
 import SageKit
 
@@ -12,7 +6,6 @@ import SageKit
 final class AppRouter {
     var selectedTab: SageTab = .home
 
-    // Per-tab navigation stacks (typed).
     var homePath: [AppRoute] = []
     var expensesPath: [AppRoute] = []
     var searchPath: [AppRoute] = []
@@ -81,8 +74,6 @@ final class AppRouter {
             )
         }
     }
-
-    // MARK: - Toast
 
     func showToast(_ toast: SageToast) {
         dismissTask?.cancel()

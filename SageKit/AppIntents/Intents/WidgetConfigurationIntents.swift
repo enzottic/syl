@@ -1,8 +1,3 @@
-//
-//  WidgetConfigurationIntents.swift
-//  FinanceTracker
-//
-
 import AppIntents
 import WidgetKit
 

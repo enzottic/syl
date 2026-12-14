@@ -1,33 +1,24 @@
 #!/usr/bin/env swift
-// Composes raw snapshot captures into App Store pages described by screenshot_template.json.
 // Usage: swift frame_screenshots.swift <captures dir> <template json> <output dir> [style json]
 //
-// The template holds the content (captions, layouts, captures); its "style" names a style file with
-// colors, fonts and effects. Passing a style file as the last argument overrides it, to preview variants.
-//
-// Captures are read from <captures dir>/<language>/<device>-<capture>.png (snapshot's naming) and
-// each page is written to <output dir>/<language>/<device>-<page>.png at the capture's pixel size.
-// A capture prefixed "iPhone:", "iPad:" or "Duo:" is taken from that device's run, so a page can show another device.
-// A page's "overrides" swap its layout and captures for one device, when all of that device's captures exist.
+// The optional style file overrides the template's style for previews.
+// Each <language>/<device>-<page>.png uses the destination device's capture size.
 
 import AppKit
 import CoreText
 import Foundation
 
 enum Layout: String, Decodable {
-    /// Caption above, device running off the bottom edge.
     case captionTop
-    /// Device running off the top edge, caption below.
     case captionBottom
-    /// Upside-down device off the top facing a second device off the bottom, caption between them.
+    /// Two devices face each other across the caption. If only one capture is supplied, both use it.
     case split
 }
 
-/// A region of a phone capture, lifted out of the device and floated beside it.
 struct Callout: Decodable {
     /// x, y, width, height as fractions of the capture.
     let rect: [CGFloat]
-    /// "left" or "right": which way the card is nudged off its spot on the screen.
+    /// "left" or "right".
     let side: String
 }
 
@@ -42,9 +33,10 @@ struct Page: Decodable {
     /// Words wrapped in *asterisks* are drawn in the style's highlight color.
     let title: String
     let eyebrow: String?
+    /// Prefix with "iPhone:", "iPad:" or "Duo:" to use another device's capture.
     var captures: [String]
     let callout: Callout?
-    /// Keyed by device name as snapshot writes it, e.g. "iPhone Duo".
+    /// Keyed by snapshot device name. An override requires all its captures.
     let overrides: [String: PageOverride]?
 }
 
@@ -56,13 +48,11 @@ struct Template: Decodable {
 struct Style: Decodable {
     let titleFont: String
     let titleColor: String
-    /// Size relative to the default; display faces often need a nudge to match the rounded default.
     var titleScale: CGFloat? = nil
     var highlightColor: String? = nil
     var eyebrowColor: String? = nil
     let backgroundTop: String
     let backgroundBottom: String
-    /// Soft radial lights painted over the background.
     var glowColors: [String]? = nil
     let frameColor: String
     let frameHighlight: String
@@ -135,7 +125,6 @@ func centeredParagraph(lineHeight: CGFloat) -> NSParagraphStyle {
     return paragraph
 }
 
-/// Splits on *asterisks*, coloring the wrapped words.
 func highlightedTitle(_ text: String, font: CTFont, color: CGColor, highlight: CGColor) -> NSAttributedString {
     let result = NSMutableAttributedString()
     for (index, part) in text.components(separatedBy: "*").enumerated() where !part.isEmpty {
@@ -148,7 +137,6 @@ func highlightedTitle(_ text: String, font: CTFont, color: CGColor, highlight: C
     return result
 }
 
-/// Optional eyebrow label stacked over the title, drawn and measured as one block.
 struct Caption {
     let eyebrow: TextBlock?
     let title: TextBlock
@@ -170,15 +158,13 @@ struct Caption {
 struct DeviceStyle {
     enum Sensor {
         case dynamicIsland, sideCamera, none
-        /// Hole-punch camera, positioned from the screen's top-right corner.
         case punchHole(fromRight: CGFloat, fromTop: CGFloat, diameter: CGFloat)
     }
 
     let bezel: CGFloat
     let screenCorner: CGFloat
-    /// Corner radius on the left (hinge) side, when it differs from `screenCorner`.
+    /// The hinge is on the left in portrait.
     var hingeScreenCorner: CGFloat? = nil
-    /// Width of a hinge spine standing proud of the body's left edge.
     var spineWidth: CGFloat = 0
     let sensor: Sensor
     let leftButtons: [(top: CGFloat, length: CGFloat)]
@@ -203,7 +189,7 @@ struct DeviceStyle {
         bezelName: "ipad"
     )
 
-    /// The closed iPhone Duo, traced from the Simulator's bezel: hinge spine on the left, camera top right.
+    // Proportions traced from the Simulator's closed iPhone Duo bezel.
     static let foldableClosed = DeviceStyle(
         bezel: 0.032, screenCorner: 0.15, hingeScreenCorner: 0.035, spineWidth: 0.034,
         sensor: .punchHole(fromRight: 0.112, fromTop: 0.1, diameter: 0.078),
@@ -213,7 +199,6 @@ struct DeviceStyle {
         bezelName: "duo-closed"
     )
 
-    /// The open iPhone Duo's inner screen, kept plain.
     static let foldableOpen = DeviceStyle(
         bezel: 0.03, screenCorner: 0.09, sensor: .none,
         leftButtons: [],
@@ -231,12 +216,10 @@ struct DeviceStyle {
     }
 }
 
+/// All anchors measure down from the top of the canvas, including `.bottom`.
 enum VerticalAnchor {
-    /// Distance from the canvas's top edge to the device's top edge.
     case top(CGFloat)
-    /// Distance from the canvas's top edge to the device's bottom edge.
     case bottom(CGFloat)
-    /// Distance from the canvas's top edge to the device's center.
     case center(CGFloat)
 }
 
@@ -244,7 +227,6 @@ func isPhoneShaped(_ image: CGImage) -> Bool {
     CGFloat(min(image.width, image.height)) / CGFloat(max(image.width, image.height)) < 0.6
 }
 
-/// An official bezel image and the transparent screen opening inside it.
 struct Bezel {
     let image: CGImage
     /// The opening in image pixels, measured from the top-left corner.
@@ -261,7 +243,7 @@ struct Bezel {
         return bezel
     }
 
-    /// Flood-fills the see-through pixels outward from the image's center, stopping at the frame.
+    // Only transparency connected to the center belongs to the screen, not the area outside the bezel.
     private init?(url: URL) {
         guard let image = NSImage(contentsOf: url)?.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
         let width = image.width, height = image.height
@@ -309,8 +291,6 @@ struct DeviceRenderer {
     let highlight: CGColor
     let bezelDir: URL?
 
-    /// Draws `capture` in a device frame centered horizontally.
-    /// `screenWidth` is the on-canvas width of the screen; landscape captures get a sideways device.
     /// Returns the untilted screen's frame, measured down from the canvas's top edge.
     @discardableResult
     func draw(_ capture: CGImage, screenWidth: CGFloat, upsideDown: Bool = false, tilt: CGFloat = 0, anchor: VerticalAnchor, in context: CGContext, canvas: CGSize) -> CGRect {
@@ -349,7 +329,6 @@ struct DeviceRenderer {
         )
     }
 
-    /// Lays the capture into the bezel's opening and the bezel over it, so the camera cutouts and frame edges sit on top.
     private func draw(_ capture: CGImage, in bezel: Bezel, screenWidth: CGFloat, upsideDown: Bool, tilt: CGFloat, anchor: VerticalAnchor, context: CGContext, canvas: CGSize) -> CGRect {
         let scale = screenWidth / bezel.opening.width
         let body = CGRect(x: 0, y: 0, width: CGFloat(bezel.image.width) * scale, height: CGFloat(bezel.image.height) * scale)
@@ -392,7 +371,6 @@ struct DeviceRenderer {
         )
     }
 
-    /// Draws a portrait device centered on the current origin.
     private func drawPortrait(_ capture: CGImage, style: DeviceStyle, screen: CGSize, bezel: CGFloat, contentRotation: CGFloat, in context: CGContext, canvas: CGSize) {
         let w = screen.width
         let screenRect = CGRect(x: -screen.width / 2, y: -screen.height / 2, width: screen.width, height: screen.height)
@@ -402,7 +380,6 @@ struct DeviceRenderer {
         let bandWidth = bezel * 0.3
         let buttonDepth = bezel * 0.22
 
-        /// A rounded rect whose left corners can be tighter than its right ones; `outset` is how far outside the screen edge it sits.
         func devicePath(_ rect: CGRect, outset: CGFloat) -> CGPath {
             let left = max(hingeCorner + outset, 0), right = max(screenCorner + outset, 0)
             let path = CGMutablePath()
@@ -469,7 +446,6 @@ struct DeviceRenderer {
             let rect = CGRect(x: -island.width / 2, y: screenRect.maxY - w * 0.027 - island.height, width: island.width, height: island.height)
             fillRounded(rect, radius: island.height / 2, color: CGColor(gray: 0, alpha: 1))
         case .sideCamera:
-            // Front camera, centered on the long edge (the right side in portrait).
             let dot = bezel * 0.22
             context.setFillColor(CGColor(gray: 0.15, alpha: 1))
             context.fillEllipse(in: CGRect(x: (glassRect.maxX + screenRect.maxX - dot) / 2, y: -dot / 2, width: dot, height: dot))
@@ -482,12 +458,11 @@ struct DeviceRenderer {
     }
 }
 
-/// Canvas-relative sizes, tuned separately for the phone (portrait) and tablet (landscape) pages.
 struct PageMetrics {
     let titleSize: CGFloat
     let titleWidth: CGFloat
     let titleTop: CGFloat
-    /// The lowest a caption-top device may start, so short captions don't pull it up.
+    // Short captions shouldn't pull the device higher than its neighbors.
     let minDeviceTop: CGFloat
     let gap: CGFloat
     let captionBottom: CGFloat
@@ -515,7 +490,6 @@ struct PageMetrics {
     }
 }
 
-/// Large soft lights; each page shifts the pattern so the set flows when viewed side by side.
 func drawGlow(_ colors: [String], pageIndex: Int, in context: CGContext, canvas: CGSize) {
     let spots: [(x: CGFloat, y: CGFloat, radius: CGFloat)] = [(0.15, 0.2, 0.7), (0.95, 0.55, 0.8), (0.3, 0.95, 0.6)]
     for (index, spot) in spots.enumerated() {
@@ -528,8 +502,7 @@ func drawGlow(_ colors: [String], pageIndex: Int, in context: CGContext, canvas:
     }
 }
 
-/// Floats a crop of the capture over its own spot on the screen, enlarged so it fully covers the original.
-/// `screen` is the device screen's frame, measured down from the canvas's top edge.
+/// Enlarge the crop enough to cover the original after shifting it sideways.
 func drawCallout(_ callout: Callout, from capture: CGImage, screen: CGRect, in context: CGContext, canvas: CGSize) {
     let r = callout.rect
     let crop = CGRect(x: r[0] * CGFloat(capture.width), y: r[1] * CGFloat(capture.height), width: r[2] * CGFloat(capture.width), height: r[3] * CGFloat(capture.height))
@@ -613,7 +586,6 @@ func render(_ page: Page, index: Int, captures: [CGImage], canvasCapture: CGImag
     case .captionTop:
         caption.draw(in: context, canvas: canvas, top: metrics.titleTop)
         let deviceTop = max(metrics.titleTop + caption.height + metrics.gap, metrics.minDeviceTop)
-        // A horizontal device on a portrait page is short, so it sits centered in the space below the caption.
         let isWideOnTall = captures[0].width > captures[0].height && canvas.height > canvas.width
         screen = device(captures[0], tilt: tilt, isWideOnTall ? .center((deviceTop + canvas.height * 0.95) / 2) : .top(deviceTop))
     case .captionBottom:
@@ -650,7 +622,6 @@ let styleURL = arguments.count == 5 ? URL(fileURLWithPath: arguments[4]) : URL(f
 let style = try JSONDecoder().decode(Style.self, from: Data(contentsOf: styleURL))
 let fileManager = FileManager.default
 
-/// Resolves a capture reference to its file, following an optional "iPhone:", "iPad:" or "Duo:" device prefix.
 func captureURL(_ reference: String, device: String, devices: [String], canvases: [String: CGImage], in languageDir: URL) -> URL {
     let parts = reference.split(separator: ":", maxSplits: 1).map(String.init)
     var owner = device

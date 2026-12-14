@@ -1,9 +1,3 @@
-//
-//  DashboardView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
 import SwiftData
 import SageKit

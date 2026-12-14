@@ -1,10 +1,3 @@
-//
-//  TagEditorSheet.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/19/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -22,25 +15,19 @@ struct TagEditorSheet: View {
     @State private var color: Color = .gray
     @State private var glyph: TagGlyph = .emoji("💰")
 
-    /// Budgets are opt-in: when this stays off the tag's `budget` is left nil.
     @State private var hasBudget: Bool = false
-    /// Held as text rather than a formatted `Double` binding: a currency `TextField(value:format:)`
-    /// only commits its parsed value when focus resigns, so tapping "Save" straight from the
-    /// keyboard would silently discard what the user typed.
+    // Save can run before a formatted currency field loses focus and commits its value.
     @State private var budgetText: String = ""
 
     @State private var showingGlyphPicker: Bool = false
     @State private var saveErrorMessage: String?
-    /// The last emoji the user settled on. `emoji` stays populated on the model even while an
-    /// icon is showing, so string-only surfaces (Shortcuts, entity subtitles) keep a mark and
-    /// clearing the icon later restores something better than the default.
+    // Keep the last emoji for devices that can't render the selected symbol.
     @State private var fallbackEmoji: String = "💰"
     @State private var showDiscardConfirmation = false
     @State private var initialDraft: TagDraft?
 
     private var isEditing: Bool { tagToEdit != nil }
 
-    /// The `emoji` / `symbolName` pair to persist for the currently picked glyph.
     private var storedGlyphFields: (emoji: String, symbolName: String?) {
         (glyph.emojiValue ?? fallbackEmoji, glyph.symbolValue)
     }
@@ -61,7 +48,6 @@ struct TagEditorSheet: View {
             && (!hasBudget || parsedBudget != nil)
     }
 
-    /// Invalid text never clears an existing budget; only turning the toggle off does.
     private var parsedBudget: Double? {
         guard hasBudget else { return nil }
         // Preserve historical precision when only other tag details change.
@@ -91,11 +77,9 @@ struct TagEditorSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
 
-            // Add / Save button
             Button {
                 guard canSave else { return }
                 let currencyCode = config.ledgerCurrencyCode
-                // Only turning the toggle off clears a previously set cap.
                 let resolvedBudget = parsedBudget
                 if hasBudget {
                     guard let resolvedBudget,
@@ -177,7 +161,6 @@ struct TagEditorSheet: View {
     private var editorContent: some View {
         VStack(spacing: 24) {
             VStack(spacing: 16) {
-                // Glyph + Name row
                 HStack(spacing: 12) {
                     Button {
                         showingGlyphPicker = true
@@ -199,7 +182,6 @@ struct TagEditorSheet: View {
                         .background(RoundedRectangle(cornerRadius: 10).fill(.cardBackground))
                 }
                
-                // Color presets
                 // Leave room for the system's medium-sheet scaling while keeping 44-point targets.
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 8)], spacing: 8) {
                     ForEach(presetColors, id: \.color) { preset in
@@ -232,7 +214,6 @@ struct TagEditorSheet: View {
 
                 Divider()
 
-                // Optional monthly budget
                 VStack(spacing: 10) {
                     Toggle(isOn: $hasBudget) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -254,7 +235,6 @@ struct TagEditorSheet: View {
                                 .foregroundStyle(.secondary)
                             Text(config.ledgerCurrencyCode)
                                 .foregroundStyle(.secondary)
-                            // Fills the row so the whole right side is a tap target.
                             TextField("0.00", text: $budgetText)
                                 .keyboardType(.decimalPad)
                                 .multilineTextAlignment(.trailing)
@@ -276,7 +256,6 @@ struct TagEditorSheet: View {
             .background(RoundedRectangle(cornerRadius: 16).fill(.cardBackground))
             .padding(.horizontal)
             
-            // Live preview
             VStack(spacing: 12) {
                 Text(glyph: glyph, name: displayName)
                     .font(.title3)

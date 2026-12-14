@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Sits above the grid when Syl can see only selected photos, and offers the
-/// two ways to change that.
 struct ReceiptLimitedAccessBanner: View {
     let onSelectPhotos: () -> Void
     let onOpenSettings: () -> Void

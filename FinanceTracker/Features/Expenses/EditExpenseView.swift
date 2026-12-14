@@ -1,9 +1,3 @@
-//
-//  EditExpenseView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/11/25.
-//
 import SwiftUI
 import SwiftData
 import WidgetKit

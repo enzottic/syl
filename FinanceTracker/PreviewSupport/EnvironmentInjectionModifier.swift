@@ -1,9 +1,3 @@
-//
-//  EnvironmentInjectionModifier.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/19/26.
-//
 import SwiftUI
 import SwiftData
 import SageKit

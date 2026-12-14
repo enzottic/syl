@@ -1,10 +1,3 @@
-//
-//  SageWidgetBundle.swift
-//  FinanceTrackerWidget
-//
-//  Created by Enzo on 10/5/25.
-//
-
 import WidgetKit
 import SwiftUI
 import AppIntents

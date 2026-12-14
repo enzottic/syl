@@ -38,7 +38,6 @@ final class RecurringExpenseRepairService {
         })
     }
 
-    /// Reuses the caller's recurring fetch when repair and generation run together.
     func repair(expenses: [Expense]) -> RecurringExpenseRepairResult {
         var groups: [String: [Expense]] = [:]
         var backfilledCount = 0

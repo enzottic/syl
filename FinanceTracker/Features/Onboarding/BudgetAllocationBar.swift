@@ -53,7 +53,6 @@ struct BudgetAllocationBar: View {
                     }
                     .padding(.horizontal, 4)
                 } else if width > 0 {
-                    // Rotate narrow labels rather than squeezing them into unreadable text.
                     HStack(spacing: 4) {
                         Text(title)
                         Text(percentage / 100, format: .percent.precision(.fractionLength(0)))

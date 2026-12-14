@@ -1,10 +1,3 @@
-//
-//  ExpenseStore.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/5/25.
-//
-
 import Foundation
 import SwiftData
 
@@ -50,8 +43,6 @@ final public class ExpenseStore {
         self.preferences = preferences
     }
 
-    // MARK: - Create
-
     public func addExpense(_ expense: Expense) {
         context.insert(expense)
     }
@@ -81,7 +72,7 @@ final public class ExpenseStore {
         }
     }
 
-    /// Order isn't kept: the tags relationship is unordered.
+    /// Missing or duplicated tags after sync must fail the write, not change the selection.
     static func tags(withIDs ids: [UUID], in context: ModelContext) throws -> [ExpenseTag] {
         guard !ids.isEmpty else { return [] }
         let tags = try context.fetch(FetchDescriptor<ExpenseTag>(
@@ -114,7 +105,7 @@ final public class ExpenseStore {
         }
     }
 
-    /// Siri and Shortcuts writes must not save or roll back pending edits in the app's context.
+    /// Each operation commits or rolls back only its own edits.
     func isolatedWrite<Result>(
         save: (ModelContext) throws -> Void,
         _ body: (ModelContext) throws -> Result
@@ -165,9 +156,6 @@ final public class ExpenseStore {
             .max { counts[$0]! < counts[$1]! }
     }
 
-    // MARK: - Read
-
-    /// Returns all expenses for a given month, if provided. If not, fetches all expenses
     public func fetchExpenses(for month: Date? = nil) throws -> [Expense] {
         try requireAvailable()
         let descriptor: FetchDescriptor<Expense>
@@ -180,7 +168,6 @@ final public class ExpenseStore {
         return try context.fetch(descriptor)
     }
 
-    /// Returns all expenses that match the identifiers
     public func fetchExpenses(with ids: [UUID]) throws -> [Expense] {
         try requireAvailable()
         let descriptor = FetchDescriptor<Expense>(
@@ -289,8 +276,6 @@ final public class ExpenseStore {
         )
     }
 
-    // MARK: - Delete
-
     public func deleteExpense(_ expense: Expense) {
         context.delete(expense)
     }
@@ -301,8 +286,6 @@ final public class ExpenseStore {
             writeContext.delete(try Self.expense(withID: id, in: writeContext))
         }
     }
-
-    // MARK: - Save
 
     public func save() throws {
         try requireAvailable()

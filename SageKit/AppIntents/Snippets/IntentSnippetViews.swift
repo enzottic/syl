@@ -1,8 +1,3 @@
-//
-//  IntentSnippetViews.swift
-//  SageKit
-//
-
 // Siri speaks a result's dialog but doesn't draw returned entities, so results supply these views.
 
 import SwiftUI
@@ -138,8 +133,7 @@ struct AmountSummarySnippetView: View {
 }
 
 extension View {
-    /// Siri can show a snippet rendered in light appearance on its dark background, which hides
-    /// default-colored text, so cards bring a background that matches their own text colors.
+    // Siri can render light-mode content against a dark background.
     func snippetCard() -> some View {
         padding()
             .background(Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 20, style: .continuous))

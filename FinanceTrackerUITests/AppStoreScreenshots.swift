@@ -1,7 +1,6 @@
 import XCTest
 
-/// Drives the Debug build (which seeds mock data) through the screens used for App Store screenshots.
-/// Run with `fastlane screenshots`; fastlane/screenshot_template.json decides how captures are composed.
+/// Run `fastlane screenshots` with the seeded Debug build. Capture names must match screenshot_template.json.
 @MainActor
 final class AppStoreScreenshots: XCTestCase {
     private var app: XCUIApplication!
@@ -10,7 +9,6 @@ final class AppStoreScreenshots: XCTestCase {
         continueAfterFailure = false
         app = XCUIApplication()
         setupSnapshot(app)
-        // iPad pages show a horizontal iPad, so capture in landscape.
         XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
     }
 

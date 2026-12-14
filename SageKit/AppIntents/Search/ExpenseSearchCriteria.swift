@@ -1,8 +1,3 @@
-//
-//  ExpenseSearchCriteria.swift
-//  SageKit
-//
-
 import AppIntents
 import Foundation
 import SwiftData
@@ -19,7 +14,6 @@ public enum ExpenseSearchOrder: String, AppEnum, Sendable {
     ]
 }
 
-/// Free of Siri AI types, so it builds with every SDK and runs in tests on any simulator.
 public struct ExpenseSearchCriteria: Equatable, Sendable {
     public static let defaultLimit = 25
     public static let maximumLimit = 100

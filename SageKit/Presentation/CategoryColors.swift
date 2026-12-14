@@ -1,8 +1,3 @@
-//
-//  CategoryColors.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
 public struct CategoryColors: Equatable {

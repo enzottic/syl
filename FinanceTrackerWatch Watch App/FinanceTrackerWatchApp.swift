@@ -1,10 +1,3 @@
-//
-//  FinanceTrackerWatchApp.swift
-//  FinanceTrackerWatch Watch App
-//
-//  Created by Enzo on 9/10/26.
-//
-
 import CoreText
 import SwiftUI
 
@@ -18,7 +11,6 @@ struct FinanceTrackerWatch_Watch_AppApp: App {
             CTFontManagerRegisterFontsForURL(fontURL as CFURL, .process, nil)
         }
         #if DEBUG
-        // Opt-in fixture for simulator layout checks; never used in device builds.
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-watch-preview") {
             SnapshotManager.shared.updateSnapshot(to: .preview)

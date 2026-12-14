@@ -329,7 +329,6 @@ class AppConfiguration {
             _dailyExpenseReminderTimeMinutes = minutes
         }
 
-        // All observable fields must exist before a synchronous startup snapshot is delivered.
         preferenceSync.onChange = { [weak self] in self?.applyRemote($0) }
         preferenceSync.onStatusChange = { [weak self] status in
             guard let self else { return }

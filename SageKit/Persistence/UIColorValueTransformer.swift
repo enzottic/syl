@@ -1,9 +1,3 @@
-//
-//  UIColorValueTransformer.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/7/25.
-//
 import SwiftUI
 import SwiftData
 import UIKit

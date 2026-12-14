@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// Shared persisted queries for expense lists and spending.
 public enum ExpenseFetchDescriptors {
     /// Fetches the visible search window plus one match to detect another page.
     /// Growing the window keeps SwiftData updates live without stale offset pages.

@@ -5,7 +5,6 @@ public struct SpendingChartSeries: Identifiable {
     public let category: ExpenseCategory?
     public let points: [SpendingMonthSummary.Point]
     public let color: Color
-    /// Hidden lines stay in the chart at zero opacity so hiding and showing them fades in place.
     public let isVisible: Bool
     public var id: String { category?.rawValue ?? "Total" }
 
@@ -18,16 +17,10 @@ public struct SpendingChartSeries: Identifiable {
     }
 }
 
-/// Renders snapshot values without querying storage or owning app interaction state.
 /// Supply one series per category/total, unique ascending days, and a valid month length.
-///
-/// Swift Charts has no fade transition: marks that are removed or inserted animate to and from
-/// the plot's origin (the top-left corner). So every mark here stays alive for the chart's
-/// lifetime, and content that comes and goes animates its opacity instead of its presence.
+/// Toggle `isVisible` instead of removing series or budgets. Swift Charts animates
+/// inserted and removed marks from the plot origin instead of fading them in place.
 public struct DailySpendingChart: View {
-    /// A monthly spending limit drawn as a dashed reference line behind the spending lines.
-    /// Pass every budget that can be shown and toggle `isVisible`, so switching between them
-    /// cross-fades rather than inserting and removing lines.
     public struct Budget: Identifiable {
         public enum Kind: Sendable { case budget, income }
 
@@ -147,7 +140,6 @@ public struct DailySpendingChart: View {
                 .accessibilityValue(currencyLabel(point.total))
                 .accessibilityHidden(!isVisible || item.id >= line.points.count)
         }
-        // Always present (never conditional), for the same reason as the line marks.
         let tip = line.points.first(where: { $0.day == selectedDay }) ?? points[points.count - 1].point
         PointMark(x: .value("Day", tip.day), y: .value("Spent", tip.total))
             .foregroundStyle(line.color)

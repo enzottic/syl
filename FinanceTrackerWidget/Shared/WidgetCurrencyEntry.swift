@@ -1,10 +1,3 @@
-//
-//  WidgetCurrencyEntry.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/7/25.
-//
-
 import Foundation
 import WidgetKit
 

@@ -101,7 +101,6 @@ struct ExpenseBatchTests {
         )
         #expect(first.added.count == 1)
 
-        // Retry with id1 plus new id2: id1 must be skipped, id2 added.
         let retry = try await store.addExpensesAndSave(
             [
                 ExpenseBatchItem(id: id1, name: "Coffee", amount: 5, category: .wants),
@@ -114,7 +113,6 @@ struct ExpenseBatchTests {
         #expect(retry.skipped.map(\.id) == [id1])
         #expect(try store.fetchExpenses().count == 2)
 
-        // Duplicate UUID within the same batch fails before writing.
         let dupID = UUID()
         await #expect(throws: ExpenseBatchError.self) {
             try await store.addExpensesAndSave(

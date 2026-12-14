@@ -1,8 +1,3 @@
-//
-//  RecurringExpenseService.swift
-//  FinanceTracker
-//
-
 import Foundation
 import SageKit
 import SwiftData

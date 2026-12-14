@@ -1,10 +1,3 @@
-//
-//  OnboardingView.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/21/25.
-//
-
 import SwiftUI
 import WidgetKit
 import SwiftData
@@ -235,8 +228,7 @@ struct OnboardingView: View {
 
     private var budgetPage: some View {
         VStack(spacing: 28) {
-            // Only the introduction yields space to the keyboard. The entire income
-            // card, including its reserved footer, stays above the navigation row.
+            // Shrink only the introduction so the keyboard can't push the income card behind navigation.
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
                     heading("your income")

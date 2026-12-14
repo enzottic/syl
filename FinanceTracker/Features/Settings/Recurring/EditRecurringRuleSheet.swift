@@ -1,7 +1,3 @@
-//
-//  EditRecurringRuleSheet.swift
-//  FinanceTracker
-//
 import SwiftUI
 import SwiftData
 import WidgetKit

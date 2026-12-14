@@ -1,10 +1,3 @@
-//
-//  SageApp.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/21/25.
-//
-
 import SwiftUI
 import SwiftData
 import AppIntents
@@ -50,7 +43,6 @@ struct SageApp: App {
         }
         watchSnapshotPublisher?.start()
 
-        // Present notifications that fire while the app is foreground
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
 
         AppIntentDependencies.register(container: containerResult)

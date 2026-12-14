@@ -1,8 +1,3 @@
-//
-//  GetLedgerContextIntent.swift
-//  SageKit
-//
-
 import AppIntents
 import Foundation
 

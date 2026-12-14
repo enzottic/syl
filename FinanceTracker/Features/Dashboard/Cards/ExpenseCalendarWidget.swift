@@ -74,7 +74,7 @@ struct ExpenseCalendarWidget: View {
                 }
             }
         }
-        // Keep the requested Sunday-to-Saturday column order in every locale.
+        // Sunday stays on the left even in right-to-left locales.
         .environment(\.layoutDirection, .leftToRight)
     }
 

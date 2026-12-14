@@ -1,7 +1,6 @@
 import Foundation
 import SwiftData
 
-/// The dates needed by Stats' selected-month summary and six history bars.
 public enum StatsExpenseFetchDescriptors {
     public static func window(
         selectedMonth: Date,
@@ -15,8 +14,7 @@ public enum StatsExpenseFetchDescriptors {
         return ExpenseFetchDescriptors.range(start: start, end: end)
     }
 
-    /// The first matching record establishes which months are known history.
-    /// Fetching one row keeps the average's zero-spend gaps without loading old expenses.
+    /// Empty months count toward the average only after the first matching expense.
     public static func earliest(category: ExpenseCategory?, tagID: UUID?) -> FetchDescriptor<Expense> {
         let predicate: Predicate<Expense>?
         switch (category, tagID) {

@@ -1,8 +1,3 @@
-//
-//  GetBudgetRemainingIntent.swift
-//  FinanceTracker
-//
-
 import Foundation
 import AppIntents
 import SwiftData
@@ -50,7 +45,6 @@ public struct GetBudgetRemainingIntent: AppIntent {
         )
     }
 
-    /// What Siri says for a budget status. With no category, `status` is for the total budget.
     static func dialog(for status: BudgetStatus, category: ExpenseCategory?) -> LocalizedStringResource {
         guard let category else {
             switch status {
@@ -81,7 +75,6 @@ public struct GetBudgetRemainingIntent: AppIntent {
     }
 }
 
-// Released Xcode lacks the 27.3 SDK, and the `@AppIntent(.tool)` macro would make the whole type 27.3+.
 #if canImport(AppIntents, _version: 301.2)
 @available(iOS 27.3, *)
 extension GetBudgetRemainingIntent: ToolIntent { }

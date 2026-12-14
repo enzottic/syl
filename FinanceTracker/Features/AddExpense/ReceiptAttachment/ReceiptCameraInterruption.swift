@@ -1,13 +1,10 @@
 import AVFoundation
 
-/// Why a running receipt camera can't take a photo right now.
 enum ReceiptCameraInterruption: Equatable {
-    /// Split View, Slide Over or Stage Manager on an iPad that can't share the camera.
     case multitasking
     case inUseByAnotherApp
     case systemPressure
     case other
-    /// A runtime error the session couldn't recover from.
     case failed
 
     nonisolated init(reason: AVCaptureSession.InterruptionReason?) {
@@ -30,7 +27,6 @@ enum ReceiptCameraInterruption: Equatable {
     }
 }
 
-/// Main-actor mirror of the capture session's interruptions, for SwiftUI.
 @Observable
 final class ReceiptCameraInterruptionState {
     var current: ReceiptCameraInterruption?

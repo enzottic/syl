@@ -2,8 +2,6 @@ import SwiftUI
 import SwiftData
 import SageKit
 
-/// Shows which category/tag filters the Stats screen is scoped to, each removable in place.
-/// Always occupies one chip row, so adding or removing a filter never shifts the content below.
 struct StatsActiveFilters: View {
     @Environment(\.categoryColors) private var categoryColors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -11,7 +9,6 @@ struct StatsActiveFilters: View {
     @Binding var selectedCategory: ExpenseCategory?
     @Binding var selectedTag: ExpenseTag?
 
-    /// A deleted tag no longer filters anything, so it isn't shown as active.
     private var activeTag: ExpenseTag? {
         guard let selectedTag, !selectedTag.isDeleted else { return nil }
         return selectedTag
@@ -19,12 +16,11 @@ struct StatsActiveFilters: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            // Reserves a chip's height at the current Dynamic Type size while no filter is shown.
+            // Reserve one Dynamic Type row so changing filters doesn't move the chart.
             FilterChip(tint: .clear) {} label: { Text(verbatim: " ") }
                 .hidden()
                 .accessibilityHidden(true)
 
-            // One row only: extra chips scroll sideways rather than wrapping and growing taller.
             ScrollView(.horizontal) {
                 HStack(spacing: 8) { chips }
             }

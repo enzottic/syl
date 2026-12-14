@@ -1,7 +1,6 @@
 import Foundation
 
-/// Editable, unsaved values for a new expense. Duplicating an expense never copies its identity
-/// or recurrence linkage. Keep this value in view state to bind wizard pages to one draft.
+/// Copying an expense never carries over its identity or recurrence linkage.
 @MainActor
 public struct ExpenseEntryDraft {
     public var name: String
@@ -47,7 +46,7 @@ public struct ExpenseEntryDraft {
         ) != baseline
     }
 
-    /// Validates without touching persistence and returns the unrounded amount to save.
+    /// An edit may preserve an existing amount recorded with another currency's precision.
     @discardableResult
     public func validate(currencyCode: String) throws -> Double {
         guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {

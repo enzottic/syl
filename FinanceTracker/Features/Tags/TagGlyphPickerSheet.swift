@@ -1,20 +1,12 @@
-//
-//  TagGlyphPickerSheet.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 import SageKit
 
-/// Lets the user pick a tag's mark as either an SF Symbol or an emoji.
 struct TagGlyphPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @Binding var glyph: TagGlyph
-    /// Tints the grids so the mark is previewed in the tag's own color.
     let tint: Color
 
-    /// Case order drives the segmented control, so `icon` leads.
     private enum Mode: String, CaseIterable, Identifiable {
         case icon = "Icon"
         case emoji = "Emoji"
@@ -25,8 +17,6 @@ struct TagGlyphPickerSheet: View {
     @State private var search: String = ""
     @State private var emojiFieldFocused: Bool = false
 
-    /// Picking is immediate — there's no pending selection to hold, so the chosen mark is written
-    /// straight through to the binding and the sheet closes.
     private func pick(_ picked: TagGlyph) {
         glyph = picked
         dismiss()
@@ -64,8 +54,6 @@ struct TagGlyphPickerSheet: View {
             mode = glyph.symbolValue != nil ? .icon : .emoji
         }
     }
-
-    // MARK: - Symbols
 
     private var iconGrid: some View {
         let sections = TagSymbolCatalog.sections(matching: search)
@@ -110,8 +98,6 @@ struct TagGlyphPickerSheet: View {
         .accessibilityLabel(TagSymbolCatalog.accessibilityName(for: symbol))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
-
-    // MARK: - Emoji
 
     private var emojiGrid: some View {
         let sections = TagEmojiCatalog.sections(matching: search)
@@ -161,7 +147,6 @@ struct TagGlyphPickerSheet: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// The curated list can't cover every emoji, so the system keyboard stays reachable.
     private var keyboardEscapeHatch: some View {
         Button {
             emojiFieldFocused = true
@@ -175,8 +160,6 @@ struct TagGlyphPickerSheet: View {
         .buttonStyle(.plain)
         .foregroundStyle(.primary)
         .padding(.top, 8)
-        // Hosts the emoji keyboard; the button above is the visible tap target. The field reports
-        // exactly one emoji, so writing to this binding is the pick.
         .background(
             EmojiKeyboardField(
                 emoji: Binding(
@@ -189,8 +172,6 @@ struct TagGlyphPickerSheet: View {
             .allowsHitTesting(false)
         )
     }
-
-    // MARK: - Shared
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title)

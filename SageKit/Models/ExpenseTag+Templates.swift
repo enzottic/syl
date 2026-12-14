@@ -1,16 +1,9 @@
-//
-//  ExpenseTag+Templates.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/7/26.
-//
 import Foundation
 import SwiftUI
 import SwiftData
 
 public extension ExpenseTag {
-    /// Templates shown during onboarding. Each call produces fresh instances with new UUIDs —
-    /// they are only inserted into the store if the user selects them.
+    /// Each access creates new IDs. Only insert the tags selected during onboarding.
     static var suggestedTags: [ExpenseTag] {
         [
             ExpenseTag(name: "Shopping",          uiColor: .systemYellow, emoji: "🛍️", symbolName: "bag.fill"),

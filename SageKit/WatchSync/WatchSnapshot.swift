@@ -1,14 +1,7 @@
-//
-//  WatchSnapshot.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/10/26.
-//
 import Foundation
 import SwiftUI
 
 public struct WatchSnapshot: Codable, Identifiable {
-    /// Key for the encoded snapshot in the WatchConnectivity application context.
     public static let applicationContextKey = "snapshot"
 
     public let generatedAt: Date

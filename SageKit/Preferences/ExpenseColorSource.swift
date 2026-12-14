@@ -1,11 +1,5 @@
-//
-//  ExpenseColorSource.swift
-//  SageKit
-//
-
 import Foundation
 
-/// Which colour an expense's badge uses in lists and widgets.
 public enum ExpenseColorSource: String, CaseIterable, Sendable {
     case category = "Category"
     case tag = "Tag"

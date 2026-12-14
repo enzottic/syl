@@ -1,10 +1,4 @@
-//
-//  ExpenseSearchTool.swift
-//  SageKit
-//
-
-// Siri AI–only types: compiled out of released-Xcode builds, which App Store uploads require.
-
+// @available alone can't hide unknown App Intents macros from older SDKs.
 #if canImport(AppIntents, _version: 301.2)
 import AppIntents
 import Foundation

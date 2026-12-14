@@ -1,11 +1,5 @@
-//
-//  ExpenseRowView.swift
-//  SageKit
-//
-
 import SwiftUI
 
-/// The expense row from Syl's lists, shared with Siri's result cards.
 public struct ExpenseRowView: View {
     public enum Style: Codable, Sendable {
         case regular

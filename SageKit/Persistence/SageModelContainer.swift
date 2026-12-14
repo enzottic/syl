@@ -1,10 +1,3 @@
-//
-//  SageModelContainer.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/21/26.
-//
-
 import Foundation
 import SwiftData
 import Synchronization
@@ -19,7 +12,6 @@ public enum SageModelContainer {
 
     public enum Error: LocalizedError, Equatable {
         case appGroupUnavailable
-        /// Opening without iCloud sync was already tried and also failed.
         case unavailableWithoutCloudSync(NSError)
 
         public var errorDescription: String? {
@@ -39,7 +31,6 @@ public enum SageModelContainer {
     public nonisolated static let supportsCloudSync = true
     #endif
 
-    // The app, widgets, and App Intents use the same fixed configuration.
     @MainActor
     public static let shared: Result<ModelContainer, any Swift.Error> = Result {
         try make(for: .app)
@@ -67,15 +58,13 @@ public enum SageModelContainer {
         return container
     }
 
-    /// Set from the recovery screen when the iCloud-backed store can't open, so Syl opens the same
-    /// store without sync. Every launch still tries iCloud first and clears this once that works.
+    /// Allows a local fallback after the user opts in. Each launch still tries iCloud first.
     public nonisolated static var isCloudSyncPaused: Bool {
         get { UserDefaults(suiteName: appGroupIdentifier)?.bool(forKey: cloudSyncPausedKey) ?? false }
         set { UserDefaults(suiteName: appGroupIdentifier)?.set(newValue, forKey: cloudSyncPausedKey) }
     }
 
-    /// Whether this process opened the store without sync. Another process (a widget) can clear
-    /// `isCloudSyncPaused` while this one keeps running without sync.
+    /// Another process can clear `isCloudSyncPaused` while this one is still running offline.
     public nonisolated static var isRunningWithoutCloudSync: Bool {
         openedWithoutCloudSync.withLock { $0 }
     }

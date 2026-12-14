@@ -1,9 +1,3 @@
-//
-//  Routes.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 7/12/26.
-//
 import SwiftUI
 import SageKit
 
@@ -15,11 +9,9 @@ enum SageTab: Equatable, Hashable {
     case search
 }
 
-/// Destinations pushed onto a tab's navigation stack. Shared across tabs because
-/// pushes originate from shared components (e.g. `ExpenseList`).
 enum AppRoute: Hashable {
-    case expenseDetail(Expense)                     // drill-down / edit
-    case categoryDetail(ExpenseCategory, Date)      // category budget breakdown, for the given month
+    case expenseDetail(Expense)
+    case categoryDetail(ExpenseCategory, Date)
 }
 
 /// Modally presented flows, hosted once at `RootTabView` so they appear above any tab.

@@ -1,19 +1,14 @@
 import AVFoundation
 
-/// Keeps the receipt camera level with the horizon. The iPad UI rotates to every
-/// orientation and an iPhone can be held sideways, so neither the preview nor a
-/// captured photo can assume portrait.
+/// The preview follows the interface, but the captured photo follows gravity.
 final class ReceiptCameraRotation {
     private var coordinator: AVCaptureDevice.RotationCoordinator?
     private var observation: NSKeyValueObservation?
     private weak var previewLayer: AVCaptureVideoPreviewLayer?
 
-    /// Angle that makes the next photo upright relative to gravity, or nil
-    /// before a preview is attached.
     var captureAngle: CGFloat? { coordinator?.videoRotationAngleForHorizonLevelCapture }
 
-    /// Tracks `layer`'s interface orientation and rotates its preview to match.
-    /// Call once the layer is in a window.
+    /// Attach only after the layer has a window to supply its interface orientation.
     func attach(to layer: AVCaptureVideoPreviewLayer) {
         guard layer !== previewLayer,
               let device = layer.connection?.inputPorts.lazy

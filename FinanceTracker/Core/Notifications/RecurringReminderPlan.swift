@@ -21,7 +21,6 @@ enum RecurringReminderPlan {
             || identifier.hasPrefix("recurring-added-")
     }
 
-    // Generates the next 89 days of recurring reminder summaries to schedule notifications for
     static func summaries(
         rules: [RecurringExpenseRule],
         daysBefore: Int = 1,
@@ -66,8 +65,7 @@ enum RecurringReminderPlan {
             let schedule = RecurringExpenseSchedule(rule: rule, legacyCalendar: calendar)
             var advances = 0
 
-            // firstPendingOccurrence has an internal conversion-boundary loop. Bound that
-            // scan before invoking it, without changing the canonical schedule or its model.
+            // Bound the scan that firstPendingOccurrence performs internally for converted rules.
             if rule.recurrenceTimeZoneIdentifier != nil, let boundary = rule.recurrenceEffectiveDate {
                 var cursor = rule.lastGeneratedDate
                 var candidate: Date?

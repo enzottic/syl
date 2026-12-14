@@ -38,8 +38,7 @@ nonisolated struct SpendingCalendarMonth {
             recorded[calendar.startOfDay(for: expense.date), default: []].append(expense)
         }
 
-        // Prefer persisted occurrence identities: editing a generated expense's date
-        // must not make its original scheduled occurrence appear a second time.
+        // Moving a generated expense must not make its original occurrence appear again.
         let existingKeys = Set((expenses + existingRecurringExpenses).compactMap { expense -> String? in
             if let key = expense.recurringOccurrenceKey { return key }
             guard let ruleID = expense.recurringExpenseId else { return nil }

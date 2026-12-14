@@ -1,9 +1,3 @@
-//
-//  SnapshotManager.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/10/26.
-//
 import Foundation
 
 @Observable

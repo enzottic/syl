@@ -1,10 +1,3 @@
-//
-//  DailyChartWidget.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 9/6/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit

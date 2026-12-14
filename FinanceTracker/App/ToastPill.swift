@@ -1,8 +1,3 @@
-//
-//  ToastPill.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
 struct ToastPill: View {

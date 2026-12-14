@@ -1,21 +1,7 @@
-//
-//  TagSymbolCatalog.swift
-//  FinanceTracker
-//
-//  The curated SF Symbol list offered when picking a tag icon.
-//
-
 import SwiftUI
 
-/// SF Symbols offered in the tag icon picker.
-///
-/// iOS exposes no API for enumerating SF Symbols, and the full catalog (~6,900 glyphs) would be
-/// unusable in a picker anyway, so this is a hand-picked set skewed toward what people actually
-/// tag spending with. Entries are validated against the running OS on first access, so a typo or
-/// a symbol that predates the deployment target drops out instead of rendering an empty cell.
-///
-/// Sections mirror `TagEmojiCatalog`, and entries carry keywords for the same reason: a symbol's
-/// name often doesn't match how people search for it (`cup.and.saucer.fill` is "coffee").
+/// iOS can't enumerate SF Symbols. Keep sections aligned with `TagEmojiCatalog`
+/// and include everyday search terms such as "coffee" for `cup.and.saucer.fill`.
 public enum TagSymbolCatalog {
     public struct Entry: Identifiable, Hashable {
         public let symbol: String
@@ -29,14 +15,10 @@ public enum TagSymbolCatalog {
         public let entries: [Entry]
     }
 
-    /// Sections with every unavailable symbol filtered out. Computed once.
     public static let sections: [Section] = rawSections
         .map { Section(id: $0.id, title: $0.title, entries: $0.entries.filter { UIImage(systemName: $0.symbol) != nil }) }
         .filter { !$0.entries.isEmpty }
 
-    /// Sections filtered to entries matching `query`, with empty sections removed. Matches on
-    /// keywords, the symbol name, or the section title, so both "coffee" and "cup" find
-    /// `cup.and.saucer.fill`. An empty query returns everything.
     public static func sections(matching query: String) -> [Section] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return sections }
@@ -51,7 +33,6 @@ public enum TagSymbolCatalog {
         }
     }
 
-    /// A readable name for VoiceOver, derived from the symbol name: `fork.knife` → "fork knife".
     public static func accessibilityName(for symbol: String) -> String {
         symbol.replacingOccurrences(of: ".", with: " ")
     }

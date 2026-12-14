@@ -199,9 +199,7 @@ private struct WebView: UIViewRepresentable {
     (function() { var s = document.getElementById('sage-reader'); if (s) s.remove(); })();
     """
 
-    /// getsyl.app's client-side router swaps in its own pages (Contact, home)
-    /// without a real navigation, so the navigation delegate never sees them.
-    /// Hiding link taps from the router makes every link a normal navigation.
+    /// Bypass getsyl.app's client-side router so the navigation delegate sees internal links too.
     private static let plainLinkTapsJS = """
     window.addEventListener('click', function (event) {
         if (event.target instanceof Element && event.target.closest('a[href]')) {

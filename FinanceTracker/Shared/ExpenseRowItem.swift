@@ -1,10 +1,3 @@
-//
-//  ExpenseRowItem.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/4/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit

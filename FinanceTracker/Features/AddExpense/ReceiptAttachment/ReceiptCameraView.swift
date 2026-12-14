@@ -2,7 +2,6 @@ import SwiftUI
 import AVFoundation
 import AVKit
 
-/// Live camera preview filling the attachment panel, on a custom AVCaptureSession.
 struct ReceiptCameraView: View {
     let camera: ReceiptCameraSession
     let onBack: () -> Void
@@ -20,7 +19,6 @@ struct ReceiptCameraView: View {
         self.camera = camera
         self.onBack = onBack
         self.onCapture = onCapture
-        // A prewarmed session shows its preview on the very first frame.
         _status = State(initialValue: camera.isRunning ? .running : .loading)
     }
 
@@ -52,7 +50,6 @@ struct ReceiptCameraView: View {
                     message("This device doesn't have a camera.")
                 }
                 if let interruption {
-                    // Covers the frozen or black preview while the session is paused.
                     Color.black
                         .overlay { message(interruption.message) }
                         .transition(.opacity)
@@ -90,11 +87,8 @@ struct ReceiptCameraView: View {
                 Task { await start() }
             }
         }
-        // Volume buttons, Camera Control and AirPods stem clicks act as the
-        // shutter. Enabled only while a photo can be taken: while enabled the
-        // system hands the buttons over entirely (volume stops changing).
+        // While capture events are enabled, the volume buttons can't adjust volume.
         .onCameraCaptureEvent(isEnabled: canCapture && !isCapturing) { event in
-            // Fire on release, like the Camera app.
             if event.phase == .ended { capture() }
         }
         .onChange(of: interruption) { _, interruption in
@@ -123,7 +117,6 @@ struct ReceiptCameraView: View {
     private func capture() {
         guard !isCapturing, canCapture else { return }
         isCapturing = true
-        // Read on the main actor, where the coordinator tracks the interface.
         let angle = rotation.captureAngle
         Task {
             let image = await camera.capture(rotationAngle: angle)
@@ -172,7 +165,6 @@ private struct ReceiptCameraPreview: UIViewRepresentable {
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            // The coordinator reads the interface orientation from the layer's window.
             if window != nil { rotation?.attach(to: previewLayer) }
         }
     }

@@ -1,15 +1,14 @@
 import AVFoundation
 import UIKit
 
-/// Owns the capture session; all session work happens on a private serial queue.
+/// The serial queue protects session configuration and the pending capture.
 nonisolated final class ReceiptCameraSession: NSObject, @unchecked Sendable, AVCapturePhotoCaptureDelegate {
     let session = AVCaptureSession()
-    /// Why the running session can't take photos right now. Main actor only.
     let interruption = ReceiptCameraInterruptionState()
     private let output = AVCapturePhotoOutput()
     private let queue = DispatchQueue(label: "syl.receipt.camera")
     private var isConfigured = false
-    /// Whether the session should be running, so a media services reset can restart it.
+    // A media services reset can stop the session without a user request.
     private var wantsRunning = false
     private var observers: [any NSObjectProtocol] = []
     private var pendingCapture: CheckedContinuation<UIImage?, Never>?
@@ -21,8 +20,7 @@ nonisolated final class ReceiptCameraSession: NSObject, @unchecked Sendable, AVC
         for observer in observers { NotificationCenter.default.removeObserver(observer) }
     }
 
-    /// Returns false when no back camera exists (e.g. the Simulator).
-    /// Idempotent: returns immediately when already running.
+    /// Returns false if the back camera can't be configured.
     func start() async -> Bool {
         await withCheckedContinuation { continuation in
             queue.async { [self] in
@@ -42,7 +40,6 @@ nonisolated final class ReceiptCameraSession: NSObject, @unchecked Sendable, AVC
         queue.async { [self] in
             wantsRunning = false
             if session.isRunning { session.stopRunning() }
-            // A stopped session reports nothing further; the next start re-reports.
             let state = interruption
             DispatchQueue.main.async { state.current = nil }
         }
@@ -87,8 +84,6 @@ nonisolated final class ReceiptCameraSession: NSObject, @unchecked Sendable, AVC
         if let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(90) {
             connection.videoRotationAngle = 90
         }
-        // iPads that support it keep the camera live beside other apps
-        // (Split View, Slide Over, Stage Manager) instead of interrupting it.
         if session.isMultitaskingCameraAccessSupported {
             session.isMultitaskingCameraAccessEnabled = true
         }
@@ -121,8 +116,6 @@ nonisolated final class ReceiptCameraSession: NSObject, @unchecked Sendable, AVC
         ]
     }
 
-    /// A media services reset is recoverable by restarting; anything else
-    /// leaves the panel explaining why the shutter is off.
     private func recover(from code: AVError.Code?) {
         queue.async { [self] in
             guard wantsRunning else { return }
@@ -135,7 +128,6 @@ nonisolated final class ReceiptCameraSession: NSObject, @unchecked Sendable, AVC
         }
     }
 
-    /// Runs on `queue` after a successful start.
     private func clearFailure() {
         let state = interruption
         DispatchQueue.main.async {

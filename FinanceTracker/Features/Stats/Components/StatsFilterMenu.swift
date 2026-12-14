@@ -1,10 +1,3 @@
-//
-//  StatsFilterMenu.swift
-//  FinanceTracker
-//
-//  Created on 3/13/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit

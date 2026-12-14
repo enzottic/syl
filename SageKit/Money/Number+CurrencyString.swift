@@ -1,9 +1,3 @@
-//
-//  Number+CurrencyString.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/1/25.
-//
 import Foundation
 
 public extension Double {
@@ -16,8 +10,6 @@ public extension Double {
         formatted(.currency(code: code).precision(.fractionLength(0)))
     }
 
-    /// The app-wide currency format. Uses the currency's own fraction digits
-    /// (cents for USD/EUR, none for JPY), so amounts read the same on every screen.
     var currencyString: String {
         guard let code = LedgerCurrency.currentCode else {
             return "\(self.formatted()) (currency not confirmed)"

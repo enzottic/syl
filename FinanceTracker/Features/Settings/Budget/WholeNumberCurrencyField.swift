@@ -1,10 +1,3 @@
-//
-//  WholeNumberCurrencyField.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 3/13/26.
-//
-
 import SwiftUI
 import SageKit
 
@@ -19,8 +12,7 @@ struct WholeNumberCurrencyField: View {
     }
 
     var body: some View {
-        // Keep the native editor in the accessibility and keyboard focus systems.
-        // Only the raw digits are transparent; the overlay formats the amount.
+        // Keep the native field focusable and accessible under the formatted amount.
         TextField("", text: $rawValue)
             .font(.largeTitle.bold())
             .foregroundStyle(.clear)
@@ -43,17 +35,13 @@ struct WholeNumberCurrencyField: View {
             .accessibilityValue(displayValue)
             .accessibilityInputLabels(["Monthly income"])
             .onChange(of: rawValue) { _, text in
-                // Model synchronization must not rewrite an existing income.
+                // The input limit must not truncate income loaded from storage or iCloud.
                 guard Int(text) != amount else { return }
-                // Update the editor as well as the model when normalizing digits
-                // or enforcing the existing eight-digit whole-unit input limit.
                 let digits = String(CentsFirstAmountInput.normalizedDigits(text).prefix(8))
                 rawValue = digits
                 amount = Int(digits) ?? 0
             }
             .onChange(of: amount, initial: true) { _, value in
-                // A synced change (including zero) refreshes the editor without
-                // applying the user-input limit to the stored income on appearance.
                 if Int(rawValue) != value {
                     rawValue = value == 0 ? "" : String(value)
                 }

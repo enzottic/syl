@@ -80,7 +80,6 @@ public enum SageSchemaV2: VersionedSchema {
     public final class RecurringExpenseRule: Identifiable {
         public var id: UUID = UUID()
         
-        // Fields gathered from the original expense to be copied to the new expense
         public var name: String = "New Expense"
         public var amount: Double = 0.0
         public var note: String = ""
@@ -91,7 +90,6 @@ public enum SageSchemaV2: VersionedSchema {
         @Relationship(deleteRule: .nullify, inverse: \ExpenseAccount.recurringRules)
         public var account: ExpenseAccount?
         
-        // Recurrance configuration
         public var frequency: RecurrenceFrequency = RecurrenceFrequency.monthly
         public var startDate: Date = Date.now
         public var endDate: Date?

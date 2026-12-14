@@ -1,10 +1,3 @@
-//
-//  BudgetSettingsSection.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/18/26.
-//
-
 import SwiftUI
 import WidgetKit
 import SageKit

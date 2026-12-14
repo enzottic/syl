@@ -136,7 +136,6 @@ struct StatsView: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
-                        // The chip row's 44pt tap target already pads the capsule, so keep the gap tight.
                         VStack(alignment: .leading, spacing: 4) {
                             StatsActiveFilters(selectedCategory: $selectedCategory, selectedTag: $selectedTag)
                             monthlyChart(monthSummary, tagFiltered: tagged)
@@ -248,8 +247,6 @@ struct StatsView: View {
                                budgets: chartBudgets)
                 .chartYScale(domain: 0...chartCeiling(lines: chartSeries, average: summary.averageDays))
                 .chartPlotStyle { plot in plot.clipped() }
-                // Month changes morph every line to new data; filter changes mostly fade lines
-                // in and out, and get a slightly longer settle so the fade eases to rest.
                 .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: selectedMonth)
                 .animation(filterAnimation, value: selectedCategory)
                 .animation(filterAnimation, value: selectedTag?.id)

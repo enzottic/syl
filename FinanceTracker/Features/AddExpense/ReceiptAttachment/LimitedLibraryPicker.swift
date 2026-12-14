@@ -1,9 +1,7 @@
 import SwiftUI
 import PhotosUI
 
-/// Presents the system picker where someone who shared only some photos with
-/// Syl can change that selection. PhotoKit reports the new selection as a
-/// library change, so nothing is returned here.
+/// The grid gets the updated selection through PhotoKit's library change observer.
 struct LimitedLibraryPicker: UIViewControllerRepresentable {
     @Binding var isPresented: Bool
 

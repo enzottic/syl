@@ -1,13 +1,7 @@
-//
-//  ExpenseBatch.swift
-//  SageKit
-//
-
 import Foundation
 import SwiftData
 import UIKit
 
-/// Input for one expense in an atomic batch write.
 public struct ExpenseBatchItem: Equatable, Sendable {
     public var id: UUID?
     public var name: String
@@ -40,15 +34,10 @@ public struct ExpenseBatchItem: Equatable, Sendable {
 }
 
 public struct ExpenseBatchOptions: Equatable, Sendable {
-    /// If set, must match the ledger's active currency code. Syl never converts currencies.
     public var expectedCurrencyCode: String?
-    /// When true, unknown tag names are created automatically instead of failing validation.
     public var createMissingTags: Bool
-    /// When true, items without explicit tags consult `TagSuggestionService`.
     public var useSmartTagging: Bool
-    /// Overrides the stored smart tagging preference when non-nil.
     public var smartTaggingMode: SmartTaggingMode?
-    /// Validates, resolves inferences, and reports duplicates without modifying persistence.
     public var dryRun: Bool
 
     public init(
@@ -66,7 +55,8 @@ public struct ExpenseBatchOptions: Equatable, Sendable {
     }
 }
 
-/// Codable snapshot of a persisted or staged expense for Shortcuts.
+// MARK: - Shortcuts results
+
 public struct ExpenseRecord: Codable, Equatable, Sendable {
     public let id: UUID
     public let name: String

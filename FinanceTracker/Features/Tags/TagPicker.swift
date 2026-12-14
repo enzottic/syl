@@ -1,10 +1,3 @@
-//
-//  TagPicker.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/15/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit

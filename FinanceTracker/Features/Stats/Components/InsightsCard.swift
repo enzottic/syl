@@ -1,7 +1,6 @@
 import SwiftUI
 import SageKit
 
-/// Observations about recorded spending, with equal visual weight and no forecasts.
 struct InsightsCard: View {
     @Environment(AppConfiguration.self) private var config
     let summary: SpendingMonthSummary

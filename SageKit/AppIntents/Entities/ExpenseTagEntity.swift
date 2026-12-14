@@ -1,8 +1,3 @@
-//
-//  ExpenseTagEntity.swift
-//  FinanceTracker
-//
-
 import Foundation
 import AppIntents
 import CoreSpotlight
@@ -21,8 +16,7 @@ public struct ExpenseTagEntity: IndexedEntity {
     let symbolName: String?
 
     public var displayRepresentation: DisplayRepresentation {
-        // Titles are plain strings, so an icon-marked tag carries its symbol in the image slot
-        // and drops the emoji from the title rather than showing both marks.
+        // Titles are plain text; a symbol in the image slot replaces the emoji.
         if let symbolName {
             return DisplayRepresentation(title: "\(name)", image: .init(systemName: symbolName))
         }
@@ -33,7 +27,6 @@ public struct ExpenseTagEntity: IndexedEntity {
         symbolName.map(TagGlyph.symbol) ?? .emoji(emoji)
     }
 
-    /// The tag as plain text. A symbol can't be written into text, so a symbol tag is just its name.
     var plainLabel: String {
         symbolName == nil ? "\(emoji) \(name)" : name
     }

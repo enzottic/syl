@@ -1,16 +1,6 @@
-//
-//  WhatsNew.swift
-//  FinanceTracker
-//
-//  The release-notes sheet shown once after the app updates to a new version.
-//
-
 import SwiftUI
 import SageKit
 
-// MARK: - Content
-
-/// One highlight in a release's What's New sheet.
 struct WhatsNewFeature: Identifiable, Hashable {
     let icon: String
     let title: String
@@ -20,7 +10,6 @@ struct WhatsNewFeature: Identifiable, Hashable {
     var id: String { "\(icon)-\(title)" }
 }
 
-/// The highlights for a single marketing version, looked up by that version string.
 struct WhatsNewRelease: Identifiable, Hashable {
     let version: String
     var intro: String? = nil
@@ -37,9 +26,6 @@ enum WhatsNewCatalog {
     }
 }
 
-// MARK: - Persistence
-
-/// Tracks the last version whose What's New sheet the user has seen.
 enum WhatsNewStore {
     private static let lastSeenVersionKey = "lastSeenWhatsNewVersion"
 
@@ -49,23 +35,19 @@ enum WhatsNewStore {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
     }
 
-    /// The sheet to present on this launch, or `nil` when the current version has already been
-    /// seen or has no highlights. Callers present the returned release and immediately
-    /// `markCurrentVersionSeen()`, so a swipe-to-dismiss counts as seen just like the button.
+    /// Mark the release seen on presentation so swiping the sheet away counts too.
     static func releaseToPresent() -> WhatsNewRelease? {
         let current = currentVersion
         guard defaults.string(forKey: lastSeenVersionKey) != current else { return nil }
 
         guard let release = WhatsNewCatalog.release(for: current) else {
-            // No highlights for this version — record it so the sheet doesn't reappear later.
             markCurrentVersionSeen()
             return nil
         }
         return release
     }
 
-    /// Suppresses the sheet for the running version. Called on a fresh install once setup
-    /// finishes: everything in the sheet is new to that user already.
+    /// Onboarding also marks the version seen: new users haven't upgraded.
     static func markCurrentVersionSeen() {
         defaults.set(currentVersion, forKey: lastSeenVersionKey)
     }

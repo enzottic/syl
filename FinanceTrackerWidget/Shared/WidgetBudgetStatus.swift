@@ -2,7 +2,6 @@ import Foundation
 import SageKit
 
 extension WidgetCurrencyEntry {
-    /// A short description of a budget status, such as "$120.00 left", for widget text and VoiceOver.
     func description(of status: BudgetStatus) -> String {
         switch status {
         case .noBudget: "No budget"

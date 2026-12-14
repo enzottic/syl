@@ -1,8 +1,3 @@
-//
-//  UpdateExpenseIntent.swift
-//  SageKit
-//
-
 import Foundation
 import AppIntents
 import SwiftData
@@ -106,7 +101,6 @@ public struct UpdateExpenseIntent: AppIntent {
     }
 }
 
-// Released Xcode lacks the 27.3 SDK, and the `@AppIntent(.tool)` macro would make the whole type 27.3+.
 #if canImport(AppIntents, _version: 301.2)
 @available(iOS 27.3, *)
 extension UpdateExpenseIntent: ToolIntent { }

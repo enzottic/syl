@@ -1,7 +1,6 @@
 import Foundation
 
 /// Recorded monthly spending and a calendar-day baseline from recent complete months.
-/// Pass the same filtered expense history used elsewhere in Stats.
 public struct SpendingMonthSummary {
     public struct Point: Identifiable {
         public let day: Int

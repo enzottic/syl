@@ -15,9 +15,7 @@ public enum SageSchemaV3: VersionedSchema {
         public var date: Date = Date.now
         public var note: String = ""
 
-        /// Legacy single-tag relationship, retained for the V2→V3 lightweight migration and
-        /// backfill. New code reads/writes `tags`; this is left nil for records created in V3+
-        /// and can be removed in a future V4 once all installs have migrated.
+        /// Lightweight migration from V2 preserves the single-tag relationship alongside `tags`.
         @Relationship(deleteRule: .nullify, inverse: \ExpenseTag.expenses)
         public var tag: ExpenseTag?
 
@@ -61,16 +59,12 @@ public enum SageSchemaV3: VersionedSchema {
         @Attribute(.transformable(by: UIColorValueTransformer.self))
         public var uiColor: UIColor = UIColor.blue
 
-        /// Optional monthly spending cap for this tag. `nil` — the default — means no budget is
-        /// set and the tag is never reported as over/under budget. Independent of the expense's
-        /// category, so a tag spanning needs and wants still has a single cap.
         public var budget: Double? = nil
 
         // Legacy single-tag inverses (see Expense.tag / RecurringExpenseRule.tag).
         @Relationship public var expenses: [Expense]?
         @Relationship public var recurringRules: [RecurringExpenseRule]?
 
-        // Many-to-many inverses backing the new multi-tag relationships.
         @Relationship public var taggedExpenses: [Expense]?
         @Relationship public var taggedRecurringRules: [RecurringExpenseRule]?
 
@@ -78,7 +72,6 @@ public enum SageSchemaV3: VersionedSchema {
             Color(uiColor: uiColor)
         }
 
-        /// Whether a spending cap has been set for this tag.
         public var hasBudget: Bool { budget != nil }
 
         public init(id: UUID = UUID(), name: String, uiColor: UIColor, emoji: String, budget: Double? = nil) {
@@ -101,13 +94,11 @@ public enum SageSchemaV3: VersionedSchema {
     public final class RecurringExpenseRule: Identifiable {
         public var id: UUID = UUID()
 
-        // Fields gathered from the original expense to be copied to the new expense
         public var name: String = "New Expense"
         public var amount: Double = 0.0
         public var note: String = ""
         public var category: ExpenseCategory = ExpenseCategory.needs
 
-        /// Legacy single-tag relationship (see `Expense.tag`).
         @Relationship(deleteRule: .nullify, inverse: \ExpenseTag.recurringRules)
         public var tag: ExpenseTag?
 
@@ -117,7 +108,6 @@ public enum SageSchemaV3: VersionedSchema {
         @Relationship(deleteRule: .nullify, inverse: \ExpenseAccount.recurringRules)
         public var account: ExpenseAccount?
 
-        // Recurrance configuration
         public var frequency: RecurrenceFrequency = RecurrenceFrequency.monthly
         public var startDate: Date = Date.now
         public var endDate: Date?

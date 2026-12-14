@@ -15,8 +15,7 @@ struct ReceiptAttachmentButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        // Same glass and exact geometry as the overlay's collapsed shape, so the
-        // hand-off between the two layers is invisible in both directions.
+        // Match the collapsed overlay so switching layers doesn't cause a visible jump.
         .glassEffect(.regular.interactive(), in: .circle)
         .disabled(state.isBusy)
         .accessibilityLabel(state.isBusy ? "Reading receipt" : "Import receipt")
@@ -28,8 +27,6 @@ struct ReceiptAttachmentButton: View {
     }
 }
 
-/// The receipt glyph, shared by the page button and the overlay's collapsed state.
-/// While a receipt is being read it becomes a spinner in place.
 struct ReceiptAttachmentIcon: View {
     static let size: CGFloat = 44
     var isBusy = false

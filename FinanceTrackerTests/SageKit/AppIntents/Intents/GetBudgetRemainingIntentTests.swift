@@ -5,7 +5,6 @@ import Testing
 
 @Suite("Budget remaining shortcut")
 struct GetBudgetRemainingIntentTests {
-    /// Income of 0, as after onboarding with $0 or Delete All Data.
     @Test @MainActor
     func noIncomeMeansNoBudgetRatherThanOverBudget() throws {
         let (store, cleanUp) = try makeStore(income: 0)
@@ -34,7 +33,7 @@ struct GetBudgetRemainingIntentTests {
 
     @Test @MainActor
     func statusComparesThisMonthsSpendingWithEachBudget() throws {
-        // The default 50/30/20 split of 1,000 gives budgets of 500, 300 and 200.
+        // Uses the default 50/30/20 split.
         let (store, cleanUp) = try makeStore(income: 1_000)
         defer { cleanUp() }
         let month = try #require(Calendar.current.dateInterval(of: .month, for: .now))

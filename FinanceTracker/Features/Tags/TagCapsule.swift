@@ -1,10 +1,3 @@
-//
-//  TagCapsule.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 10/12/25.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -15,8 +8,6 @@ struct TagCapsule: View {
     let tag: ExpenseTag?
     let size: TagCapsuleSize
     var aiSuggested: Bool = false
-    /// Drives the selected/unselected treatment in pickers. Display-only uses leave this at
-    /// `true` so the capsule reads at full strength.
     var isSelected: Bool = true
 
     enum TagCapsuleSize {
@@ -56,7 +47,6 @@ struct TagCapsule: View {
         }
     }
 
-    /// Border thickness scales with capsule size.
     var borderWidth: CGFloat {
         switch size {
         case .xsmall: 1.5

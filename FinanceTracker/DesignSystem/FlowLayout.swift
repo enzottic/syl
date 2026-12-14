@@ -1,16 +1,7 @@
-//
-//  FlowLayout.swift
-//  FinanceTracker
-//
-
 import SwiftUI
 
-/// Lays subviews out left to right, wrapping to a new row whenever the next subview would
-/// overflow the proposed width. Used for chip-style content whose count isn't known up front.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
-    /// How each row is positioned within the available width. `.center` suits standalone
-    /// chip clouds; `.leading` lines rows up with surrounding form content.
     var alignment: HorizontalAlignment = .center
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -58,8 +49,7 @@ struct FlowLayout: Layout {
             var proposal = ProposedViewSize.unspecified
             var size = subview.sizeThatFits(proposal)
             if let maxWidth, size.width > maxWidth {
-                // Allow a long chip to wrap vertically, then retain that measurement and
-                // proposal so row height and placement describe the same rendered content.
+                // A wrapping chip needs the same width proposal during measurement and placement.
                 proposal = ProposedViewSize(width: maxWidth, height: nil)
                 size = subview.sizeThatFits(proposal)
             }

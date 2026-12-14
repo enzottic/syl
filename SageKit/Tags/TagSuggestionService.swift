@@ -1,10 +1,3 @@
-//
-//  TagSuggestionService.swift
-//  SageKit
-//
-//  Created by enzo ! on 5/16/26.
-//
-
 import Foundation
 import SwiftData
 #if canImport(FoundationModels)
@@ -14,8 +7,6 @@ import FoundationModels
 public final class TagSuggestionService {
     public init() {}
 
-    // MARK: - AI availability
-
     public static var isAIAvailable: Bool {
         #if canImport(FoundationModels)
         return SystemLanguageModel.default.isAvailable
@@ -23,8 +14,6 @@ public final class TagSuggestionService {
         return false
         #endif
     }
-
-    // MARK: - AI types
 
     #if canImport(FoundationModels)
     @Generable(description: "A tag suggestion for an expense")
@@ -52,7 +41,6 @@ public final class TagSuggestionService {
             }
         }
 
-        // AI — runs for .ai, and as fallback for .both when history missed
         #if canImport(FoundationModels)
         if smartTaggingMode == .ai || smartTaggingMode == .both {
             if let match = await suggestTagWithAI(trimmed, tagNames) {

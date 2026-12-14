@@ -1,15 +1,6 @@
-//
-//  PrivacyPolicyNavigation.swift
-//  FinanceTracker
-//
-
 import Foundation
 
-/// Decides where a navigation inside the in-app privacy policy goes.
-///
-/// The web view only ever shows the policy page. Every other link the user
-/// taps (email addresses, Apple, Cloudflare, the rest of getsyl.app) opens in
-/// the app that handles it, so the policy stays on screen behind it.
+/// Keep the policy open when the reader follows a link to another page.
 enum PrivacyPolicyNavigation {
     enum Decision: Equatable {
         case load
@@ -19,8 +10,7 @@ enum PrivacyPolicyNavigation {
     enum Frame {
         case main
         case subframe
-        /// A `target="_blank"` link or `window.open`. WKWebView has no
-        /// window to put these in, so they would otherwise do nothing.
+        /// WKWebView has no destination for `target="_blank"` or `window.open`.
         case newWindow
     }
 
@@ -46,7 +36,6 @@ enum PrivacyPolicyNavigation {
             && trimmedPath(of: url) == trimmedPath(of: policyURL)
     }
 
-    /// `/privacy` and `/privacy/` are the same page.
     private static func trimmedPath(of url: URL) -> String {
         var path = url.path()
         while path.hasSuffix("/") { path.removeLast() }

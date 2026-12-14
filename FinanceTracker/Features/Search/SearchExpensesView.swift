@@ -1,10 +1,3 @@
-//
-//  SearchExpensesView.swift
-//  FinanceTracker
-//
-//  Created on 4/10/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit

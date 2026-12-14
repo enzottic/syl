@@ -1,10 +1,3 @@
-//
-//  ExpenseInfoForm.swift
-//  FinanceTracker
-//
-//  Created by Enzo on 5/19/26.
-//
-
 import SwiftUI
 import SwiftData
 import SageKit
@@ -86,8 +79,6 @@ struct ExpenseInfoForm: View {
         }
     }
 
-    // MARK: - Name header
-
     private var entryCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             nameHeader
@@ -117,8 +108,6 @@ struct ExpenseInfoForm: View {
                 .frame(minHeight: 44)
         }
     }
-
-    // MARK: - Details card
 
     private var detailsCard: some View {
         VStack(spacing: 0) {
@@ -196,8 +185,6 @@ struct ExpenseInfoForm: View {
         focusedField = nil
     }
 
-    // MARK: - Category picker (inline)
-
     private var inlineCategoryPicker: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 10) {
@@ -248,9 +235,6 @@ struct ExpenseInfoForm: View {
                 .accessibilityValue(isSelected ? "Selected" : "Not selected")
             }
     }
-
-
-    // MARK: - Section wrapper
 
     @ViewBuilder
     private func sectionHeader<Content: View>(

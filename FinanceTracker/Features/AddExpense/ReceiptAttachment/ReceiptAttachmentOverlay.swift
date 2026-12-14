@@ -1,8 +1,6 @@
 import SwiftUI
 import Photos
 
-/// Sheet-level layer that morphs one Liquid Glass shape from the receipt button
-/// into the attachment menu, then into the full camera / photo panel.
 struct ReceiptAttachmentOverlay: View {
     let state: ReceiptAttachmentState
     var onSelectAsset: (PHAsset) -> Void
@@ -24,7 +22,6 @@ struct ReceiptAttachmentOverlay: View {
 
             if state.isPresented {
                 ZStack(alignment: .topLeading) {
-                    // Blocks the page underneath; tapping outside the menu closes it.
                     Color.clear
                         .contentShape(.rect)
                         .onTapGesture {
@@ -43,15 +40,12 @@ struct ReceiptAttachmentOverlay: View {
                             state.mode.isExpanded ? state.back() : state.close()
                         }
                 }
-                // The sheet resizes natively around the panel; follow it smoothly.
                 .animation(state.expandAnimation, value: size)
                 .animation(state.expandAnimation, value: button)
             }
         }
         .onChange(of: reduceMotion, initial: true) { _, value in state.reduceMotion = value }
     }
-
-    // MARK: - Layers
 
     private func panel(rect: CGRect, expanded: CGRect) -> some View {
         ZStack(alignment: .topTrailing) {
@@ -63,7 +57,7 @@ struct ReceiptAttachmentOverlay: View {
                 .opacity(state.mode == .menu ? 1 : 0)
                 .blur(radius: state.mode == .menu ? 0 : 6)
 
-            // Laid out at the final size and revealed by the growing shape.
+            // Keep the panel at its final size so the camera and grid don't reflow as it opens.
             ZStack {
                 if state.mode == .photos {
                     ReceiptPhotoGrid(onBack: state.back, onSelect: onSelectAsset, onAllPhotos: onAllPhotos)
@@ -148,7 +142,6 @@ struct ReceiptAttachmentOverlay: View {
         }
     }
 
-    /// Fills the sheet with an even inset on every edge
     private func expandedFrame(in size: CGSize) -> CGRect {
         CGRect(x: Self.expandedInset, y: Self.expandedInset,
                width: max(0, size.width - Self.expandedInset * 2),
@@ -197,10 +190,7 @@ private struct ReceiptAttachmentMenuRowLabel: View {
     }
 }
 
-/// Glass circle back button shared by both panels.
 struct ReceiptPanelBackButton: View {
-    /// Label height shared by every glass button along the panel's bottom edge,
-    /// so they render at the same size.
     static let labelHeight: CGFloat = 40
 
     let action: () -> Void
@@ -219,10 +209,7 @@ struct ReceiptPanelBackButton: View {
 }
 
 extension View {
-    /// Smoked glass with a light monochrome label, for buttons floating over
-    /// photos or the camera. Plain glass keeps its label color over bright
-    /// images (white receipts, light photos), so an accent or white label washes
-    /// out; darkening the glass keeps it legible there and over the black panel.
+    // Plain glass can leave white labels unreadable over a bright receipt.
     func receiptPanelGlassButtonStyle() -> some View {
         buttonStyle(.glass(.regular.tint(.black.opacity(0.4))))
             .foregroundStyle(.primary)
