@@ -1,6 +1,7 @@
 import AppIntents
 import CoreSpotlight
 import Foundation
+import OSLog
 import SwiftData
 
 /// Persistent history catches CloudKit imports, bulk deletes and writes from other processes.
@@ -24,7 +25,6 @@ public final class ExpenseSpotlightIndexer {
     private let index: any SpotlightEntityIndexing
     private let stateURL: URL
     private var pending: Task<Void, Never>?
-    private var saveObserver: (any NSObjectProtocol)?
 
     init(modelContainer: ModelContainer, index: any SpotlightEntityIndexing, stateURL: URL) {
         self.planner = ExpenseIndexPlanner(modelContainer: modelContainer)
@@ -32,19 +32,7 @@ public final class ExpenseSpotlightIndexer {
         self.stateURL = stateURL
     }
 
-    public func start() {
-        guard saveObserver == nil else { return }
-        saveObserver = NotificationCenter.default.addObserver(
-            forName: ModelContext.didSave, object: nil, queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.scheduleUpdate(after: .seconds(1)) }
-        }
-        scheduleUpdate()
-    }
-
-    /// Does nothing before `start()`, so previews and tests never touch the index.
     public func scheduleUpdate(after delay: Duration = .zero) {
-        guard saveObserver != nil else { return }
         let previous = pending
         previous?.cancel()
         pending = Task { [weak self] in
@@ -57,7 +45,7 @@ public final class ExpenseSpotlightIndexer {
             do {
                 try await self?.update()
             } catch {
-                // Indexing is best-effort; the next save or activation retries from the same token.
+                Logger().error("Could not update the expense index: \(error.localizedDescription, privacy: .private)")
             }
         }
     }

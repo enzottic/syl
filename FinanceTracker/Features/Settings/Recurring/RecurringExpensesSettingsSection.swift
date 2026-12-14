@@ -5,7 +5,6 @@ import SageKit
 struct RecurringExpensesSettingsSection: View {
     @Environment(AppRouter.self) var router
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.recurringReminders) private var reminders
 
     @Query private var rules: [RecurringExpenseRule]
 
@@ -62,7 +61,6 @@ struct RecurringExpensesSettingsSection: View {
                 modelContext.delete(rule)
                 do {
                     try modelContext.save()
-                    reminders?.refresh()
                     router.showToast(SageToast(message: "Expense Recurrence Rule Deleted", kind: .success))
                 } catch {
                     modelContext.rollback()

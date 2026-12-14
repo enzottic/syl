@@ -2,7 +2,6 @@ import AppIntents
 import SwiftUI
 import SwiftData
 import SageKit
-import WidgetKit
 import PhotosUI
 import Photos
 
@@ -277,7 +276,6 @@ struct AddExpenseSheet: View {
             isSaving = true
             try ExpenseEntrySaver(modelContainer: modelContext.container).save(draft, currencyCode: config.ledgerCurrencyCode)
             donateAddExpense(amount: amount)
-            WidgetCenter.shared.reloadAllTimelines()
             dismiss()
             appRouter.showToast(SageToast(message: "Expense saved", kind: .success))
         } catch {

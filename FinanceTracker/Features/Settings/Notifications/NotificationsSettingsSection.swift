@@ -3,12 +3,12 @@ import UserNotifications
 
 struct NotificationsSettingsSection: View {
     @Environment(AppConfiguration.self) private var config
-    @Environment(\.recurringReminders) private var reminders
+    @Environment(LedgerUpdates.self) private var updates: LedgerUpdates?
     @State private var requestingPermission = false
     @State private var permissionError: String?
 
     private var denied: Bool {
-        reminders?.scheduler.authorizationStatus == .denied || reminders?.dailyScheduler.authorizationStatus == .denied
+        updates?.billReminders.authorizationStatus == .denied || updates?.dailyReminder.authorizationStatus == .denied
     }
 
     var body: some View {
@@ -41,7 +41,7 @@ struct NotificationsSettingsSection: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("One summary at your chosen local time for all recurring expenses scheduled on the target day.")
-                    if let error = reminders?.scheduler.errorMessage { Text(error) }
+                    if let error = updates?.billReminders.errorMessage { Text(error) }
                 }
             }
             Section {
@@ -55,7 +55,7 @@ struct NotificationsSettingsSection: View {
             } header: {
                 Text("Daily Reminder")
             } footer: {
-                if let error = reminders?.dailyScheduler.errorMessage { Text(error) }
+                if let error = updates?.dailyReminder.errorMessage { Text(error) }
             }
         }
         .settingsBackground()
@@ -68,7 +68,7 @@ struct NotificationsSettingsSection: View {
         Toggle(title, isOn: Binding(
             get: { isOn.wrappedValue && !denied },
             set: { enabled in
-                guard enabled, reminders != nil else {
+                guard enabled, updates != nil else {
                     isOn.wrappedValue = enabled
                     return
                 }

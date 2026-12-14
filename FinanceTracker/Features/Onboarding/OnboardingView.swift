@@ -1,5 +1,4 @@
 import SwiftUI
-import WidgetKit
 import SwiftData
 import SageKit
 import UserNotifications
@@ -9,7 +8,7 @@ struct OnboardingView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.modelContext) private var modelContext
     @Environment(\.categoryColors) private var categoryColors
-    @Environment(\.recurringReminders) private var reminders
+    @Environment(LedgerUpdates.self) private var ledgerUpdates: LedgerUpdates?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .largeTitle) private var incomeFontSize = 64
 
@@ -540,7 +539,7 @@ struct OnboardingView: View {
     }
 
     private func requestNotificationPermission() {
-        guard !requestingNotificationPermission, reminders != nil else { return }
+        guard !requestingNotificationPermission, ledgerUpdates != nil else { return }
         notificationPermissionError = nil
         requestingNotificationPermission = true
         Task { @MainActor in
@@ -582,10 +581,8 @@ struct OnboardingView: View {
         config.allocation = allocation
         config.billRemindersEnabled = recurringRemindersEnabled
         config.dailyExpenseReminderEnabled = dailyReminderEnabled
-        reminders?.refresh()
         config.markSetupComplete()
         WhatsNewStore.markCurrentVersionSeen()
-        WidgetCenter.shared.reloadAllTimelines()
 
         withAnimation(reduceMotion ? nil : .default) {
             hasOpenedAppOnce = true

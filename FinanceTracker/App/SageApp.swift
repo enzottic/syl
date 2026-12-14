@@ -4,6 +4,10 @@ import AppIntents
 import SageKit
 import UserNotifications
 
+extension EnvironmentValues {
+    @Entry var relativeDateReference = Date.now
+}
+
 @main
 struct SageApp: App {
     @AppStorage("hasOpenedAppOnce") var hasOpenedAppOnce: Bool = false
@@ -12,9 +16,7 @@ struct SageApp: App {
     @State private var appConfiguration: AppConfiguration
     
     private let containerResult: Result<ModelContainer, any Error>
-    private let recurringExpenseCoordinator: RecurringExpenseCoordinator?
-    private let recurringReminders: RecurringReminderCoordinator?
-    private let watchSnapshotPublisher: WatchSnapshotPublisher?
+    private let ledgerUpdates: LedgerUpdates?
     
     @MainActor
     init() {
@@ -33,47 +35,29 @@ struct SageApp: App {
         self.containerResult = containerResult
         let appConfiguration = AppConfiguration()
         _appConfiguration = State(initialValue: appConfiguration)
+        let environment = ProcessInfo.processInfo.environment
         if case let .success(container) = containerResult,
-           ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
-            recurringReminders = RecurringReminderCoordinator(container: container)
-            watchSnapshotPublisher = WatchSnapshotPublisher(container: container, configuration: appConfiguration)
+           environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1" {
+            #if DEBUG
+            let recurringExpenses: RecurringExpenseCoordinator? = nil
+            #else
+            let recurringExpenses = RecurringExpenseCoordinator(
+                modelContainer: container,
+                cloudKitEnabled: SageModelContainer.supportsCloudSync && !SageModelContainer.isRunningWithoutCloudSync
+            )
+            #endif
+            ledgerUpdates = LedgerUpdates(
+                container: container, configuration: appConfiguration, recurringExpenses: recurringExpenses,
+                spotlight: environment["XCTestConfigurationFilePath"] == nil ? ExpenseSpotlightIndexer.shared : nil
+            )
         } else {
-            recurringReminders = nil
-            watchSnapshotPublisher = nil
+            ledgerUpdates = nil
         }
-        watchSnapshotPublisher?.start()
 
         UNUserNotificationCenter.current().delegate = NotificationDelegate.shared
 
         AppIntentDependencies.register(container: containerResult)
-
-        // Unit tests are hosted in the app and shouldn't index the simulator's real store.
-        let environment = ProcessInfo.processInfo.environment
-        if case .success = containerResult,
-           environment["XCODE_RUNNING_FOR_PREVIEWS"] != "1",
-           environment["XCTestConfigurationFilePath"] == nil {
-            ExpenseSpotlightIndexer.shared?.start()
-        }
-
-        #if !DEBUG
-        if case let .success(container) = containerResult {
-            recurringExpenseCoordinator = RecurringExpenseCoordinator(
-                modelContainer: container,
-                cloudKitEnabled: SageModelContainer.supportsCloudSync && !SageModelContainer.isRunningWithoutCloudSync
-            )
-        } else {
-            recurringExpenseCoordinator = nil
-        }
-        #else
-        recurringExpenseCoordinator = nil
-        #endif
-
-        recurringExpenseCoordinator?.start()
-
-        // Refresh dynamic shortcut parameter values after registering dependencies.
-        // App Shortcut phrases are extracted at build time and discovered by the system.
         SageShortcutsProvider.updateAppShortcutParameters()
-
     }
     
     var body: some Scene {
@@ -81,22 +65,24 @@ struct SageApp: App {
             switch containerResult {
             case let .success(container):
                 mainContent
-                    .modifier(RelativeDateRefreshModifier())
                     .modelContainer(container)
             case let .failure(error):
                 DataStoreRecoveryView(error: error)
             }
         }
         .environment(appConfiguration)
-        .environment(\.recurringReminders, recurringReminders)
+        .environment(ledgerUpdates)
+        .environment(\.relativeDateReference, ledgerUpdates?.referenceDate ?? .now)
         .environment(\.categoryColors, appConfiguration.categoryColors)
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active || phase == .background else { return }
             if phase == .active {
-                appConfiguration.recheckPreferences()
-                ExpenseSpotlightIndexer.shared?.scheduleUpdate()
+                ledgerUpdates?.becameActive()
+            } else if phase == .background {
+                ledgerUpdates?.enteredBackground()
             }
-            watchSnapshotPublisher?.publish()
+        }
+        .onChange(of: hasOpenedAppOnce) { _, completed in
+            if completed { ledgerUpdates?.publish() }
         }
     }
     
@@ -113,20 +99,12 @@ struct SageApp: App {
         .fontDesign(.rounded)
         .preferredColorScheme(appConfiguration.selectedAppearance.colorScheme)
         .task {
-            recurringReminders?.start(configuration: appConfiguration)
             // Local notifications deliver while suspended; this only replenishes the horizon.
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(3_600)) } catch { return }
-                recurringReminders?.refresh()
+                ledgerUpdates?.refreshReminders()
             }
         }
-        .onChange(of: appConfiguration.billRemindersEnabled) { recurringReminders?.refresh() }
-        .onChange(of: appConfiguration.billReminderDaysBefore) { recurringReminders?.refresh() }
-        .onChange(of: appConfiguration.billReminderTimeMinutes) { recurringReminders?.refresh() }
-        .onChange(of: appConfiguration.dailyExpenseReminderEnabled) { recurringReminders?.refresh() }
-        .onChange(of: appConfiguration.dailyExpenseReminderTimeMinutes) { recurringReminders?.refresh() }
-        .onChange(of: appConfiguration.hideBillReminderDetails) { recurringReminders?.refresh() }
-        .onChange(of: appConfiguration.ledgerCurrencyCode) { recurringReminders?.refresh() }
         .onChange(of: appConfiguration.hasCompletedSetupOnAnotherDevice, initial: true) { _, completed in
             if !hasOpenedAppOnce,
                completed {

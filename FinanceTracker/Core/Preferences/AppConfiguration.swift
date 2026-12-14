@@ -1,7 +1,6 @@
 import CoreFoundation
 import SageKit
 import SwiftUI
-import WidgetKit
 
 @MainActor @Observable
 final class AppConfiguration {
@@ -40,7 +39,6 @@ final class AppConfiguration {
             guard let code = LedgerCurrency.validatedCode(newValue) else { return }
             currency = code
             publish([.ledgerCurrency: code])
-            if defaults != nil { WidgetCenter.shared.reloadAllTimelines() }
         }
     }
 
@@ -74,7 +72,6 @@ final class AppConfiguration {
         set {
             budget.allocation = newValue
             publish(allocationValues)
-            if defaults != nil { WidgetCenter.shared.reloadAllTimelines() }
         }
     }
 
@@ -116,19 +113,11 @@ final class AppConfiguration {
     }
 
     var categoryColors = CategoryColors.default {
-        didSet {
-            guard let defaults else { return }
-            categoryColors.save(to: defaults)
-            WidgetCenter.shared.reloadAllTimelines()
-        }
+        didSet { if let defaults { categoryColors.save(to: defaults) } }
     }
 
     var expenseColorSource: ExpenseColorSource = .category {
-        didSet {
-            guard let defaults else { return }
-            defaults.set(expenseColorSource.rawValue, forKey: ExpenseColorSource.storageKey)
-            WidgetCenter.shared.reloadAllTimelines()
-        }
+        didSet { defaults?.set(expenseColorSource.rawValue, forKey: ExpenseColorSource.storageKey) }
     }
 
     var billRemindersEnabled = false {
@@ -277,7 +266,6 @@ final class AppConfiguration {
             budget.allocation = updated.allocation
             saveLocally(allocationValues)
         }
-        WidgetCenter.shared.reloadAllTimelines()
     }
 
     func recheckPreferences() { preferenceSync.recheck() }
@@ -312,7 +300,6 @@ final class AppConfiguration {
         defaults.removeObject(forKey: ExpenseColorSource.storageKey)
         for key in Key.allCases where key != .ledgerCurrency { defaults.removeObject(forKey: key.storageKey) }
         for key in LocalKey.allCases where key != .dashboardWidgetOrder { defaults.removeObject(forKey: key.rawValue) }
-        WidgetCenter.shared.reloadAllTimelines()
         return queued
     }
 }

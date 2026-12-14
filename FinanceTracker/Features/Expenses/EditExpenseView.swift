@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import WidgetKit
 import SageKit
 
 struct EditExpenseView: View {
@@ -8,7 +7,6 @@ struct EditExpenseView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.modelContext) var modelContext
     @Environment(AppRouter.self) private var appRouter
-    @Environment(\.recurringReminders) private var reminders
     @Query private var recurringRules: [RecurringExpenseRule]
     
     let expense: Expense
@@ -185,10 +183,6 @@ struct EditExpenseView: View {
         }
         do {
             try modelContext.save()
-            if ruleToUpdate != nil {
-                reminders?.refresh()
-            }
-            WidgetCenter.shared.reloadAllTimelines()
             dismiss()
             appRouter.showToast(SageToast(
                 message: ruleToUpdate == nil ? "Expense updated" : "Expense and recurring rule updated",

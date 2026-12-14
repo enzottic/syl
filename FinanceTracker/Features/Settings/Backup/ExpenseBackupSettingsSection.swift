@@ -1,7 +1,6 @@
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
-import WidgetKit
 import SageKit
 
 struct ExpenseBackupSettingsSection: View {
@@ -305,7 +304,6 @@ struct ExpenseBackupSettingsSection: View {
                 currencyGate: { config.ledgerCurrencyCode },
                 progress: { importedExpenseCount = $0 }
             )
-            if result.totalInserted > 0 { WidgetCenter.shared.reloadAllTimelines() }
             showImportConfirmation = false
             let message = importPlan.source.ruleCount > 0
                 ? "Added \(result.inserted) expenses and \(result.insertedRules) recurring rules; skipped \(result.skipped + result.skippedRules) existing items."

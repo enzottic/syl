@@ -1,5 +1,4 @@
 import SwiftUI
-import WidgetKit
 import SageKit
 
 struct BudgetSettingsSection: View {
@@ -34,9 +33,6 @@ struct BudgetSettingsSection: View {
             }
             Section {
                 WholeNumberCurrencyField(amount: $config.totalMonthlyIncome, isFocused: $needsFocus)
-                    .onChange(of: config.totalMonthlyIncome) { oldValue, newValue in
-                        WidgetCenter.shared.reloadAllTimelines()
-                    }
             } header: {
                 Text("Monthly Income")
             }

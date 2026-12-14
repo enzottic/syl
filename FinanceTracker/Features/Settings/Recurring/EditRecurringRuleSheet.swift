@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import WidgetKit
 import SageKit
 
 struct EditRecurringRuleSheet: View {
@@ -196,7 +195,6 @@ struct EditRecurringRuleSheet: View {
 
         do {
             try modelContext.save()
-            WidgetCenter.shared.reloadAllTimelines()
             dismiss()
         } catch {
             modelContext.rollback()

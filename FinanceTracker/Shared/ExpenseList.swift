@@ -1,12 +1,10 @@
 import SwiftUI
 import SwiftData
-import WidgetKit
 import SageKit
 
 struct ExpenseList: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppRouter.self) private var appRouter
-    @Environment(\.recurringReminders) private var reminders
     @Query private var recurringRules: [RecurringExpenseRule]
 
     let expenses: [Expense]
@@ -108,10 +106,6 @@ struct ExpenseList: View {
 
         do {
             try modelContext.save()
-            if recurringRule != nil {
-                reminders?.refresh()
-            }
-            WidgetCenter.shared.reloadAllTimelines()
             appRouter.showToast(SageToast(
                 message: recurringRule == nil ? "Expense deleted" : "Expense and recurring rule deleted",
                 kind: .success

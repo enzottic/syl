@@ -1,6 +1,5 @@
 import SwiftUI
 import SwiftData
-import WidgetKit
 import Darwin
 import SageKit
 
@@ -8,7 +7,7 @@ struct SettingsView: View {
     @Environment(AppConfiguration.self) private var config: AppConfiguration
     @Environment(AppRouter.self) private var router: AppRouter
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.recurringReminders) private var reminders
+    @Environment(LedgerUpdates.self) private var ledgerUpdates: LedgerUpdates?
 
     @State private var showExpenseDeletionOptions = false
     @State private var showFullResetConfirmation = false
@@ -199,15 +198,14 @@ struct SettingsView: View {
             var cloudPreferencesQueued = true
             if operation == .fullReset {
                 cloudPreferencesQueued = config.resetAllSettings()
+                // Send the empty ledger before onboarding pauses Watch delivery.
+                ledgerUpdates?.publish()
                 UserDefaults.standard.removeObject(forKey: "hasOpenedAppOnce")
                 for key in ["statsShowsNeedsLine", "statsShowsWantsLine", "statsShowsSavingsLine"] {
                     UserDefaults.standard.removeObject(forKey: key)
                 }
             }
 
-            if operation != .expensesOnly { reminders?.refresh() }
-            WidgetCenter.shared.reloadAllTimelines()
-            publishWatchSnapshot()
             router.showToast(SageToast(
                 message: cloudPreferencesQueued ? operation.successMessage
                     : "Local data deleted. iCloud preference reset is unconfirmed. Try Delete All Data again when iCloud is available.",
@@ -220,16 +218,6 @@ struct SettingsView: View {
                 SageToast(message: operation.failureMessage, kind: .error)
             )
         }
-    }
-
-    private func publishWatchSnapshot() {
-        guard let snapshot = try? WatchSnapshotBuilder.makeSnapshot(
-            container: modelContext.container,
-            categoryColors: config.categoryColors,
-            currencyCode: config.ledgerCurrencyCode,
-            monthlyBudget: Double(config.totalMonthlyIncome)
-        ) else { return }
-        WatchSnapshotSender.shared.sendUpdatedMonthlySnapshot(snapshot: snapshot)
     }
 }
 

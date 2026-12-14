@@ -9,7 +9,7 @@ enum WatchSnapshotBuilder {
         container: ModelContainer,
         categoryColors colors: CategoryColors,
         currencyCode: String,
-        monthlyBudget: Double,
+        budget: MonthlyBudget,
         generatedAt: Date = .now,
         calendar: Calendar = .current
     ) throws -> WatchSnapshot? {
@@ -19,9 +19,9 @@ enum WatchSnapshotBuilder {
             return nil
         }
         
-        let store = ExpenseStore(modelContainer: container)
-        
-        let expenses = try container.mainContext.fetch(
+        // Only send committed data, including writes made outside the main context.
+        let reader = ModelContext(container)
+        let expenses = try reader.fetch(
             ExpenseFetchDescriptors.range(start: min(month.start, weekStart), end: month.end)
         )
         
@@ -48,7 +48,7 @@ enum WatchSnapshotBuilder {
             return WatchCategorySnapshot(
                 categoryName: category.rawValue,
                 totalSpent: points.last?.cumulativeSpent ?? 0,
-                monthlyBudget: store.budget(for: category),
+                monthlyBudget: budget.amount(for: category),
                 color: SnapshotColor(
                     colors.color(for: category),
                     environment: environment
@@ -64,7 +64,7 @@ enum WatchSnapshotBuilder {
             timeZoneIdentifier: calendar.timeZone.identifier,
             currencyCode: currencyCode,
             totalSpent: summary.total,
-            monthlyBudget: monthlyBudget,
+            monthlyBudget: Double(budget.income),
             categories: categories,
             daysInMonth: daysInMonth.count,
             spendingPoints: summary.days.map {
