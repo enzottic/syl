@@ -80,6 +80,26 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(app.textFields["expense-name-field"].waitForNonExistence(timeout: 5))
     }
 
+    func testDashboardPairsCardsAndHidesCurrentOnlyContentInPastMonths() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Wide layout")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launch()
+        let cards = app.descendants(matching: .any)
+        let overview = cards["dashboard-widget-monthlyOverview"].firstMatch
+        let categories = cards["dashboard-widget-categories"].firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 15))
+        XCTAssertTrue(categories.waitForExistence(timeout: 5))
+        XCTAssertLessThan(overview.frame.maxX, categories.frame.minX)
+        XCTAssertEqual(overview.frame.height, categories.frame.height, accuracy: 1)
+        let showAll = app.buttons["show-all-expenses-button"].firstMatch
+        XCTAssertTrue(showAll.exists)
+        app.buttons["Previous Month"].firstMatch.tap()
+        XCTAssertTrue(showAll.waitForNonExistence(timeout: 5))
+        app.buttons["Next Month"].firstMatch.tap()
+        XCTAssertTrue(showAll.waitForExistence(timeout: 5))
+    }
+
     private func dragDown(from title: XCUIElement) {
         title.press(forDuration: 0.05, thenDragTo: app.buttons["expense-next-button"],
                     withVelocity: .fast, thenHoldForDuration: 0)

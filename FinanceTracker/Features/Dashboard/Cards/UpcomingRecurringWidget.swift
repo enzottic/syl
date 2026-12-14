@@ -1,91 +1,33 @@
 import SwiftUI
-import SwiftData
 import SageKit
 
 struct UpcomingRecurringWidget: View {
-    private struct UpcomingRule: Identifiable {
+    struct UpcomingRule: Identifiable {
         let rule: RecurringExpenseRule
         let date: Date
 
         var id: UUID { rule.id }
-    }
 
-    @Query private var recurringRules: [RecurringExpenseRule]
-
-    let layout: DashboardWidgetLayout
-
-    private let calendar = Calendar.current
-
-    private var upcomingRules: [UpcomingRule] {
-        recurringRules
-            .compactMap { rule in
-                guard let date = rule.nextOccurrence(calendar: calendar) else { return nil }
-                return UpcomingRule(rule: rule, date: date)
-            }
-            .sorted { $0.date < $1.date }
-    }
-
-    private var visibleRules: [UpcomingRule] {
-        Array(upcomingRules.prefix(layout == .compact ? 4 : 5))
-    }
-
-    init(layout: DashboardWidgetLayout = .full) {
-        self.layout = layout
-    }
-
-    var body: some View {
-        if !visibleRules.isEmpty {
-            if layout == .compact {
-                VStack(alignment: .leading, spacing: 12) {
-                    section
-                }
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                )
-            } else {
-                section
-            }
+        init?(_ rule: RecurringExpenseRule) {
+            guard let next = rule.nextOccurrence() else { return nil }
+            self.rule = rule
+            date = next
         }
     }
 
-    private var section: some View {
+    let upcoming: [UpcomingRule]
+
+    var body: some View {
         Section {
-            Group {
-                if layout == .compact {
-                    LazyVGrid(
-                        columns: [
-                            GridItem(.flexible(), spacing: 12),
-                            GridItem(.flexible()),
-                        ],
-                        spacing: 12
-                    ) {
-                        ForEach(visibleRules) { upcoming in
-                            UpcomingRecurringCard(
-                                rule: upcoming.rule,
-                                nextDate: upcoming.date
-                            )
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                } else {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 12) {
-                            ForEach(visibleRules) { upcoming in
-                                UpcomingRecurringCard(
-                                    rule: upcoming.rule,
-                                    nextDate: upcoming.date
-                                )
-                                .frame(width: 150)
-                            }
-                        }
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 4)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(upcoming.prefix(5)) { item in
+                        UpcomingRecurringCard(rule: item.rule, nextDate: item.date)
+                            .frame(width: 150)
                     }
                 }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
@@ -94,10 +36,8 @@ struct UpcomingRecurringWidget: View {
             Text("Upcoming Expenses")
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .padding(.horizontal, layout == .compact ? 16 : 0)
         }
     }
-
 }
 
 private struct UpcomingRecurringCard: View {
@@ -176,8 +116,5 @@ private struct UpcomingRecurringCard: View {
 #Preview {
     @Previewable @State var container = try! SageModelContainer.makeRecurringPreview()
 
-    List {
-        UpcomingRecurringWidget()
-    }
-    .environmentInjection(container: container)
+    DashboardView().environmentInjection(container: container)
 }

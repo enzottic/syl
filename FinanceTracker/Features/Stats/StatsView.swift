@@ -411,9 +411,9 @@ private extension StatsView {
     private func topTags(_ summary: SpendingMonthSummary) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Top Tags").font(.headline)
-            if summary.expenses.contains(where: { ($0.tags ?? []).contains { !$0.isDeleted } }) {
-                TopSpendingBreakdown(expenses: summary.expenses, accentColor: accentColor,
-                                     includesUntaggedExpenses: false, showsCardBackground: false)
+            let tags = TagSpending.ranked(in: summary.expenses)
+            if !tags.isEmpty {
+                TopSpendingBreakdown(rows: tags, accentColor: accentColor)
             } else {
                 Text("Add some expenses to see your top used tags")
                     .font(.subheadline).foregroundStyle(.secondary)

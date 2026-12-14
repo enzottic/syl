@@ -9,8 +9,7 @@ struct CategoryDetailView: View {
     let category: ExpenseCategory
     let month: Date
 
-    @Query(sort: [SortDescriptor(\Expense.date, order: .reverse)])
-    private var monthExpenses: [Expense]
+    @Query private var monthExpenses: [Expense]
 
     init(category: ExpenseCategory, month: Date) {
         self.category = category
@@ -19,11 +18,8 @@ struct CategoryDetailView: View {
         _monthExpenses = Query(ExpenseFetchDescriptors.month(month))
     }
 
-    var expenses: [Expense] {
-        monthExpenses.filter { $0.category == category }
-    }
-    
     var body: some View {
+        let expenses = monthExpenses.filter { $0.category == category }
         List {
             Section {
                 VStack(spacing: 12) {
@@ -40,10 +36,8 @@ struct CategoryDetailView: View {
             if !expenses.isEmpty {
                 Section {
                     TopSpendingBreakdown(
-                        expenses: expenses,
-                        accentColor: category.color(in: categoryColors),
-                        untaggedLabel: "Untagged",
-                        showsCardBackground: false
+                        rows: TagSpending.ranked(in: expenses, includeUntagged: true),
+                        accentColor: category.color(in: categoryColors)
                     )
                 } header: {
                     Text("Top Tags")

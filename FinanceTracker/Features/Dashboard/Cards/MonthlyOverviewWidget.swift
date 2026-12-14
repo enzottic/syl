@@ -1,18 +1,10 @@
 import SwiftUI
-import SwiftData
 import SageKit
 
 struct MonthlyOverviewWidget: View {
     @Environment(AppConfiguration.self) private var config
-    @Environment(\.categoryColors) private var categoryColors
-
-    private let calendar = Calendar.current
-    private let selectedMonth: Date
-
-    @Query var monthlyExpenses: [Expense]
-    @Query var comparisonExpenses: [Expense]
-
-    private var totalSpent: Double { monthlyExpenses.total }
+    let totalSpent: Double
+    let change: Double?
 
     private var totalBudget: Double { Double(config.totalMonthlyIncome) }
 
@@ -22,25 +14,10 @@ struct MonthlyOverviewWidget: View {
 
     private var status: BudgetStatus { BudgetStatus(spent: totalSpent, budget: totalBudget) }
 
-    private var isOverBudget: Bool { status.isOverBudget }
-
-    private var tint: Color { isOverBudget ? .red : .sage }
-
-    init(selectedMonth: Date) {
-        self.selectedMonth = selectedMonth
-        let lastMonth = calendar.date(byAdding: .month, value: -1, to: selectedMonth) ?? selectedMonth
-        let startOfLastMonth = calendar.dateInterval(of: .month, for: lastMonth)?.start ?? lastMonth
-        let endOfSelectedMonth = calendar.dateInterval(of: .month, for: selectedMonth)?.end ?? selectedMonth
-
-        _monthlyExpenses = expenseQuery(for: selectedMonth)
-        _comparisonExpenses = expenseQuery(start: startOfLastMonth, end: endOfSelectedMonth)
-    }
-    
     var body: some View {
-        let summary = SpendingMonthSummary(month: selectedMonth, expenses: comparisonExpenses)
         Section {
             VStack(spacing: 12) {
-                ArcProgressGauge(progress: totalUtilization, tint: tint) {
+                ArcProgressGauge(progress: totalUtilization, tint: status.isOverBudget ? .red : .sage) {
                     gaugeLabel
                 }
                 .frame(maxWidth: 420)
@@ -50,12 +27,12 @@ struct MonthlyOverviewWidget: View {
                 HStack {
                     statusText
                         .font(.subheadline)
-                        .foregroundStyle(isOverBudget ? .red : .secondary)
+                        .foregroundStyle(status.isOverBudget ? .red : .secondary)
 
                     Spacer()
 
-                    if summary.previousTotal > 0 {
-                        trendPill(change: (summary.total - summary.previousTotal) / summary.previousTotal)
+                    if let change {
+                        trendPill(change: change)
                     }
                 }
             }
@@ -106,6 +83,6 @@ struct MonthlyOverviewWidget: View {
 }
 
 #Preview {
-    MonthlyOverviewWidget(selectedMonth: .now)
+    MonthlyOverviewWidget(totalSpent: 1200, change: -0.12)
         .environmentInjection()
 }

@@ -33,21 +33,6 @@ public extension [Expense] {
     var total: Double {
         self.reduce(0) { $0 + $1.amount }
     }
-    
-    var wantsUsed: Double {
-        self.filter { $0.category == .wants }
-            .reduce(0) { $0 + $1.amount }
-    }
-    
-    var needsUsed: Double {
-        self.filter { $0.category == .needs}
-            .reduce(0) { $0 + $1.amount }
-    }
-    
-    var savingsUsed: Double {
-        self.filter { $0.category == .savings}
-            .reduce(0) { $0 + $1.amount }
-    }
 }
 
 public struct TagSpending: Identifiable {

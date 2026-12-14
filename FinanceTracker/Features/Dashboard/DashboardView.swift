@@ -3,177 +3,154 @@ import SwiftData
 import SageKit
 
 struct DashboardView: View {
-    @Environment(AppRouter.self) var appRouter
-    @Environment(AppConfiguration.self) var config
-    
-    @State private var selectedMonth: Date
-
-    init() {
-        _selectedMonth = State(initialValue: .now)
-    }
-
-    private var isCurrentMonth: Bool {
-        Calendar.current.isDate(selectedMonth, equalTo: .now, toGranularity: .month)
-    }
+    @Environment(AppRouter.self) private var appRouter
+    @Environment(\.relativeDateReference) private var referenceDate
+    @State private var selectedMonth = Date.now
 
     var body: some View {
         @Bindable var appRouter = appRouter
         NavigationStack(path: $appRouter.homePath) {
-            DashboardVisibleWidgets(selectedMonth: selectedMonth, order: config.dashboardWidgetOrder) { widgets in
-                GeometryReader { geometry in
-                    if geometry.size.width >= DashboardGridLayout.minimumGridWidth {
-                        ScrollView {
-                            DashboardGridLayout() {
-                                ForEach(widgets) { id in
-                                    composedWidget(id.widget, presentation: .full)
+            DashboardWidgets(month: selectedMonth, isCurrent: isCurrent)
+                .navigationTitle(selectedMonth.formatted(.dateTime.month(.wide).year()))
+                .scrollContentBackground(.hidden)
+                .background(.sageBackground)
+                .gradientBackground()
+                .toolbar {
+                    SageToolbar(
+                        onPrevious: {
+                            selectedMonth = Calendar.current.date(byAdding: .month, value: -1, to: selectedMonth) ?? selectedMonth
+                        },
+                        onNext: {
+                            selectedMonth = Calendar.current.date(byAdding: .month, value: 1, to: selectedMonth) ?? selectedMonth
+                        },
+                        onAdd: { appRouter.presentSheet(.addExpense(nil)) },
+                        isNextDisabled: isCurrent
+                    )
+                }
+                .detailRouteDestinations()
+        }
+    }
+
+    private var isCurrent: Bool {
+        Calendar.current.isDate(selectedMonth, equalTo: referenceDate, toGranularity: .month)
+    }
+
+}
+
+private struct DashboardWidgets: View {
+    @Environment(AppConfiguration.self) private var config
+    @Query private var comparisonWindow: [Expense]
+    @Query private var recurringRules: [RecurringExpenseRule]
+    @Query private var scheduledExpenses: [Expense]
+    let month: Date
+    let isCurrent: Bool
+
+    init(month: Date, isCurrent: Bool) {
+        let calendar = Calendar.current
+        let interval = calendar.dateInterval(of: .month, for: month)!
+        let previous = calendar.date(byAdding: .month, value: -1, to: interval.start)!
+        self.month = interval.start
+        self.isCurrent = isCurrent
+        _comparisonWindow = Query(ExpenseFetchDescriptors.range(start: previous, end: interval.end))
+        // A moved expense still occupies its original scheduled date.
+        _scheduledExpenses = Query(ExpenseFetchDescriptors.recurringScheduled(in: month))
+    }
+
+    private struct Cards {
+        let expenses: [Expense]
+        let totals: SpendingTotals
+        let tags: [TagSpending]
+        let upcoming: [UpcomingRecurringWidget.UpcomingRule]
+        let change: Double?
+
+        init(month: Date, window: [Expense], rules: [RecurringExpenseRule], isCurrent: Bool) {
+            // The query is newest first. Budgets count future entries; the trend is as of now.
+            expenses = Array(window.prefix { $0.date >= month })
+            totals = SpendingTotals(expenses)
+            tags = TagSpending.ranked(in: expenses, limit: 3)
+            upcoming = isCurrent ? rules.compactMap { UpcomingRecurringWidget.UpcomingRule($0) }
+                .sorted { $0.date < $1.date } : []
+            change = SpendingMonthSummary(month: month, expenses: window).change
+        }
+    }
+
+    var body: some View {
+        let cards = Cards(month: month, window: comparisonWindow, rules: recurringRules, isCurrent: isCurrent)
+        let widgets = config.dashboardWidgetOrder.filter { id in
+            switch id {
+            case .mostSpentTags: !cards.tags.isEmpty
+            case .upcomingRecurring: !cards.upcoming.isEmpty
+            case .recentExpenses: isCurrent && !cards.expenses.isEmpty
+            default: true
+            }
+        }
+
+        GeometryReader { geometry in
+            // Two 340-point cards, a 16-point gutter and 20-point margins.
+            if geometry.size.width >= 2 * 340 + 16 + 40 {
+                ScrollView {
+                    Grid(horizontalSpacing: 16, verticalSpacing: 16) {
+                        ForEach(Array(stride(from: 0, to: widgets.count, by: 2)), id: \.self) { index in
+                            GridRow {
+                                ForEach(widgets[index...].prefix(2)) { id in
+                                    gridCard(id, cards: cards)
+                                        .frame(width: (geometry.size.width - 56) / 2)
                                         .accessibilityElement(children: .contain)
                                         .accessibilityIdentifier("dashboard-widget-\(id.rawValue)")
                                 }
                             }
-                            .buttonStyle(.borderless)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 12)
                         }
-                    } else {
-                        List {
-                            ForEach(widgets) { id in
-                                widgetView(for: id.widget, layout: .full)
-                            }
-                        }
-                        .listSectionSpacing(12)
                     }
+                    .buttonStyle(.borderless)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
                 }
+            } else {
+                List(widgets) { id in
+                    widget(id, cards: cards, grid: false)
+                }
+                .listSectionSpacing(12)
             }
-            .navigationTitle(selectedMonth.formatted(.dateTime.month(.wide).year()))
-            .scrollContentBackground(.hidden)
-            .background(.sageBackground)
-            .gradientBackground()
-            .toolbar {
-                SageToolbar(
-                    onPrevious: {
-                        selectedMonth = Calendar.current.date(byAdding: .month, value: -1, to: selectedMonth) ?? selectedMonth
-                    },
-                    onNext: {
-                        selectedMonth = Calendar.current.date(byAdding: .month, value: 1, to: selectedMonth) ?? selectedMonth
-                    },
-                    onAdd: { appRouter.presentSheet(.addExpense(nil)) },
-                    isNextDisabled: isCurrentMonth
-                )
-            }
-            .detailRouteDestinations()
         }
     }
 
     @ViewBuilder
-    func widgetView(for widget: DashboardWidget, layout: DashboardWidgetLayout, usesCards: Bool = false) -> some View {
-        switch widget {
-        case .monthlyOverview: MonthlyOverviewWidget(selectedMonth: selectedMonth)
-        case .expenseCalendar: ExpenseCalendarWidget(selectedMonth: selectedMonth)
-        case .mostSpentTags:
-            MostSpentTagsWidget(selectedMonth: selectedMonth, layout: layout)
-        case .categoryUtilization: CategoryUtilizationWidget(selectedMonth: selectedMonth, usesCards: usesCards)
-        case .upcomingRecurring: UpcomingRecurringWidget(layout: layout)
-        case .recentExpenses(let rowStyle):
-            RecentExpensesDashboardWidget(selectedMonth: selectedMonth, rowStyle: rowStyle, embedsList: usesCards)
-        }
-    }
-
-    @ViewBuilder
-    private func composedWidget(
-        _ widget: DashboardWidget,
-        presentation: DashboardWidgetLayout
-    ) -> some View {
-        if widget == .categoryUtilization {
-            widgetView(for: widget, layout: presentation, usesCards: true)
-        } else if presentation == .compact && (widget == .mostSpentTags || widget == .upcomingRecurring) {
-            // These widgets own their cards so empty content has no background.
-            widgetView(for: widget, layout: presentation, usesCards: true)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    private func gridCard(_ id: DashboardWidgetID, cards: Cards) -> some View {
+        if id == .categories {
+            widget(id, cards: cards, grid: true)
         } else {
-            // Keep Section headers and rows in one card before applying sizing
-            // and backgrounds; otherwise SwiftUI styles each child separately.
             VStack(alignment: .leading, spacing: 12) {
-                widgetView(for: widget, layout: presentation, usesCards: true)
+                widget(id, cards: cards, grid: true)
             }
-                .padding()
-                .frame(maxWidth: .infinity, maxHeight: .infinity,
-                       alignment: widget == .monthlyOverview ? .center : .topLeading)
-                .background(
-                    Color(.secondarySystemGroupedBackground),
-                    in: .rect(cornerRadius: DashboardCardStyle.cornerRadius)
-                )
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: id == .monthlyOverview ? .center : .topLeading)
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
         }
     }
-}
 
-private struct DashboardGridLayout: Layout {
-    // Two 340-point columns, their spacing, and the dashboard’s horizontal padding.
-    static let minimumGridWidth: CGFloat = 340 * 2 + 16 + 40
-
-    private let minimumColumnWidth: CGFloat = 340
-    private let spacing: CGFloat = 16
-
-    func sizeThatFits(
-        proposal: ProposedViewSize,
-        subviews: Subviews,
-        cache: inout ()
-    ) -> CGSize {
-        guard !subviews.isEmpty else { return .zero }
-
-        let width = proposal.width ?? minimumColumnWidth
-        let metrics = rowMetrics(width: width, subviews: subviews)
-        return CGSize(width: width, height: metrics.heights.reduce(0, +) + CGFloat(metrics.heights.count - 1) * spacing)
-    }
-
-    func placeSubviews(
-        in bounds: CGRect,
-        proposal: ProposedViewSize,
-        subviews: Subviews,
-        cache: inout ()
-    ) {
-        guard !subviews.isEmpty else { return }
-
-        let columns = columnCount(for: bounds.width)
-        let metrics = rowMetrics(width: bounds.width, subviews: subviews)
-        var y = bounds.minY
-        for (row, height) in metrics.heights.enumerated() {
-            for column in 0..<columns {
-                let index = row * columns + column
-                guard index < subviews.count else { break }
-                subviews[index].place(
-                    at: CGPoint(x: bounds.minX + CGFloat(column) * (metrics.width + spacing), y: y),
-                    anchor: .topLeading,
-                    proposal: .init(width: metrics.width, height: height)
-                )
+    @ViewBuilder
+    private func widget(_ id: DashboardWidgetID, cards: Cards, grid: Bool) -> some View {
+        switch id {
+        case .monthlyOverview:
+            MonthlyOverviewWidget(totalSpent: cards.totals.total, change: cards.change)
+        case .expenseCalendar:
+            ExpenseCalendarWidget(selectedMonth: month, expenses: cards.expenses, recurringRules: recurringRules,
+                                  existingRecurringExpenses: scheduledExpenses)
+        case .mostSpentTags:
+            Section {
+                TopSpendingBreakdown(rows: cards.tags, accentColor: .sage)
+            } header: {
+                Text("Top Tags").font(.subheadline.weight(.semibold))
             }
-            y += height + spacing
+        case .upcomingRecurring:
+            UpcomingRecurringWidget(upcoming: cards.upcoming)
+        case .recentExpenses:
+            RecentExpensesDashboardWidget(recentExpenses: Array(cards.expenses.prefix(5)), selectedMonth: month, embedsList: grid)
+        case .categories:
+            CategoryUtilizationWidget(month: month, totals: cards.totals, grid: grid)
         }
     }
-
-    private func columnCount(for width: CGFloat) -> Int {
-        width >= minimumColumnWidth * 2 + spacing ? 2 : 1
-    }
-
-    private func rowMetrics(width: CGFloat, subviews: Subviews) -> (width: CGFloat, heights: [CGFloat]) {
-        let columns = columnCount(for: width)
-        let cardWidth = max(0, (width - CGFloat(columns - 1) * spacing) / CGFloat(columns))
-        // Only neighbors share a height; taller content in another row must not
-        // add empty space to the overview or the category stack.
-        let heights = stride(from: 0, to: subviews.count, by: columns).map { start in
-            (start..<min(start + columns, subviews.count)).map {
-                subviews[$0].sizeThatFits(.init(width: cardWidth, height: nil)).height
-            }.max() ?? 0
-        }
-        return (cardWidth, heights)
-    }
 }
 
-#Preview {
-    DashboardView()
-        .environmentInjection()
-}
-
-#Preview("Empty State") {
-    DashboardView()
-        .environmentInjection(empty: true)
-}
+#Preview { DashboardView().environmentInjection() }
+#Preview("Empty State") { DashboardView().environmentInjection(empty: true) }

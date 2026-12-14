@@ -1,23 +1,16 @@
 import SwiftUI
-import SwiftData
 import SageKit
 
 struct ExpenseCalendarWidget: View {
     @Environment(AppConfiguration.self) private var config
-    private let selectedMonth: Date
-    @Query private var expenses: [Expense]
-    @Query private var existingRecurringExpenses: [Expense]
-    @Query private var recurringRules: [RecurringExpenseRule]
+    let selectedMonth: Date
+    let expenses: [Expense]
+    let recurringRules: [RecurringExpenseRule]
+    let existingRecurringExpenses: [Expense]
     @State private var selectedDate: Date?
     @ScaledMetric(relativeTo: .caption2) private var minimumDayWidth = 40.0
 
     private let calendar = Calendar.current
-
-    init(selectedMonth: Date) {
-        self.selectedMonth = selectedMonth
-        _expenses = expenseQuery(for: selectedMonth)
-        _existingRecurringExpenses = Query(ExpenseFetchDescriptors.recurringScheduled(in: selectedMonth))
-    }
 
     var body: some View {
         let month = SpendingCalendarMonth(month: selectedMonth, expenses: expenses, recurringRules: recurringRules,
@@ -163,17 +156,8 @@ struct ExpenseCalendarWidget: View {
 }
 
 #Preview {
-    @Previewable @State var container: ModelContainer = {
-        let container = try! SageModelContainer.make(for: .previewEmpty)
-        let monthStart = Calendar.current.dateInterval(of: .month, for: .now)!.start
-        container.mainContext.insert(Expense(name: "Rent", amount: 1400, category: .needs, date: monthStart))
-        container.mainContext.insert(Expense(name: "Groceries", amount: 88.75, category: .needs))
-        try! container.mainContext.save()
-        return container
-    }()
-
     List {
-        ExpenseCalendarWidget(selectedMonth: .now)
+        ExpenseCalendarWidget(selectedMonth: .now, expenses: [.example], recurringRules: [], existingRecurringExpenses: [])
     }
-    .environmentInjection(container: container)
+    .environmentInjection()
 }
