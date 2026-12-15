@@ -10,16 +10,17 @@ struct OnboardingView: View {
     @Environment(\.categoryColors) private var categoryColors
     @Environment(LedgerUpdates.self) private var ledgerUpdates: LedgerUpdates?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .largeTitle) private var incomeFontSize = 64
 
-    @AppStorage("hasOpenedAppOnce") var hasOpenedAppOnce = false
+    let isFinishing: Bool
+    let onFinish: () -> Void
 
     @State private var currentStep: OnboardingStep = .welcome
-    @State private var isMovingForward = true
     @State private var incomeText = ""
-    @State private var incomeHeaderHeight: CGFloat?
+    @State private var incomeError: LocalizedStringKey?
     @State private var incomeFrequency: IncomeFrequency = .monthly
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedCurrencyCode = LedgerCurrency.suggestedCode()
     @State private var didLoadCurrency = false
     @State private var needsPercent: Double = 50
@@ -32,8 +33,6 @@ struct OnboardingView: View {
     @State private var notificationPermissionError: String?
     @State private var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
     @State private var completionErrorMessage: String?
-    @FocusState private var incomeFocused: Bool
-    @AccessibilityFocusState private var headingFocused: Bool
 
     private var currencyCode: String { selectedCurrencyCode }
 
@@ -58,85 +57,40 @@ struct OnboardingView: View {
         Int(incomeText).map { incomeFrequency.monthlyIncome(for: $0) }
     }
     private var income: Double { Double(monthlyIncome ?? 0) }
-    private var showsMonthlyEquivalent: Bool {
-        incomeFrequency != .monthly && (monthlyIncome ?? 0) > 0
+    private var monthlyEquivalent: Int? {
+        guard incomeFrequency != .monthly, let monthlyIncome, monthlyIncome > 0 else { return nil }
+        return monthlyIncome
     }
 
-    init(step: OnboardingStep = .welcome) {
+    init(step: OnboardingStep = .welcome, isFinishing: Bool = false, onFinish: @escaping () -> Void) {
         _currentStep = State(initialValue: step)
+        self.isFinishing = isFinishing
+        self.onFinish = onFinish
     }
 
     var body: some View {
         NavigationStack {
-            ZStack {
+            OnboardingPage(step: currentStep, isFinishing: isFinishing) {
+                if currentStep == .budget || currentStep == .allocation || currentStep == .complete {
+                    incomeHeader
+                } else if currentStep == .tags {
+                    Text("You can add more later")
+                        .font(.callout)
+                        .foregroundStyle(OnboardingBackground.secondaryLabel)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } content: {
+                pageContent
+            } footer: {
                 if currentStep == .welcome {
-                    OnboardingWelcomeView {
-                        move(to: .budget)
-                    }
-                    .transition(pageTransition)
+                    getStartedButton
                 } else {
-                    VStack(spacing: 0) {
-                        ZStack {
-                            Group {
-                                if currentStep == .budget {
-                                    budgetPage
-                                } else {
-                                    ScrollView {
-                                        pageContent
-                                            .frame(maxWidth: .infinity, alignment: .leading)
-                                    }
-                                    .defaultScrollAnchor(.center, for: .alignment)
-                                    .scrollBounceBehavior(.basedOnSize)
-                                }
-                            }
-                            .id(currentStep)
-                            .transition(pageTransition)
-                        }
-                        .frame(maxWidth: 520, alignment: .leading)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .clipped()
-
-                        VStack(spacing: 0) {
-                            if currentStep != .welcome {
-                                ProgressView(value: Double(currentStep.rawValue), total: Double(OnboardingStep.allCases.count - 1))
-                                    .progressViewStyle(.linear)
-                                    .tint(.sage)
-                                    .accessibilityLabel("Setup progress")
-                                    .accessibilityValue(Text("Step \(currentStep.rawValue) of \(OnboardingStep.allCases.count - 1)"))
-                                    .accessibilityIdentifier("onboarding-progress")
-                                    .frame(maxWidth: 520)
-                                    .padding(.horizontal, 24)
-                                    .padding(.top, 16)
-                                    .padding(.bottom, 8)
-                            }
-
-                            primaryAction
-                            // Keep actions outside the scroll viewport so they cannot cover the income strip.
-                            if incomeFocused {
-                                HStack {
-                                    Spacer()
-                                    Button("Done") { incomeFocused = false }
-                                        .buttonStyle(.glass)
-                                        .accessibilityIdentifier("onboarding-keyboard-done-button")
-                                }
-                                .frame(maxWidth: 520)
-                                .padding(.horizontal, 24)
-                                .padding(.bottom, 12)
-                            }
-                        }
-                    }
-                    .transition(pageTransition)
+                    navigationControls
                 }
             }
-            .clipped()
-            .background {
-                OnboardingBackground()
-                    .ignoresSafeArea()
-            }
+            .background(OnboardingBackground.surface.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .task(id: currentStep) { headingFocused = true }
             .errorAlert("Could not finish setup", message: $completionErrorMessage)
         }
         .fontDesign(.rounded)
@@ -154,180 +108,222 @@ struct OnboardingView: View {
         }
     }
 
-    private var primaryAction: some View {
-        HStack(spacing: 12) {
-            if currentStep != .welcome {
+    private var getStartedButton: some View {
+        Button {
+            move(to: .budget)
+        } label: {
+            HStack(spacing: 16) {
+                Text("Get Started")
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                Image(systemName: "arrow.right")
+                    .accessibilityHidden(true)
+            }
+            .font(.headline)
+            .foregroundStyle(colorScheme == .dark ? Color.onSage : .sageBackground)
+            .padding(.vertical, 18)
+            .frame(maxWidth: .infinity, minHeight: 60)
+            .background(colorScheme == .dark ? Color.sage : .onSage, in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(OnboardingStep.welcome.buttonIdentifier)
+        .frame(maxWidth: 520)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 16)
+    }
+
+    private var navigationControls: some View {
+        VStack(spacing: 16) {
+            ProgressView(value: Double(currentStep.rawValue), total: Double(OnboardingStep.allCases.count - 1))
+                .progressViewStyle(.linear)
+                .tint(.sage)
+                .accessibilityLabel("Setup progress")
+                .accessibilityValue(Text("Step \(currentStep.rawValue) of \(OnboardingStep.allCases.count - 1)"))
+                .accessibilityIdentifier("onboarding-progress")
+
+            HStack(spacing: 12) {
                 Button {
                     move(to: OnboardingStep(rawValue: currentStep.rawValue - 1) ?? .welcome)
                 } label: {
-                    Text("Back")
-                        .font(.headline)
-                        .frame(minWidth: 52, minHeight: 44)
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Image(systemName: "chevron.backward")
+                            .frame(minWidth: 28, minHeight: 44)
+                    } else {
+                        Text("Back")
+                            .frame(minWidth: 52, minHeight: 44)
+                    }
                 }
+                .font(.headline)
                 .buttonStyle(.glass)
                 .buttonBorderShape(.roundedRectangle(radius: 22))
+                .accessibilityLabel("Back")
                 .accessibilityIdentifier("onboarding-back-button")
-            }
-            Button {
-                if currentStep == .complete {
-                    completeOnboarding()
-                } else if let next = OnboardingStep(rawValue: currentStep.rawValue + 1) {
-                    move(to: next)
-                }
-            } label: {
-                Text(requestingNotificationPermission ? "Requesting permission..." : currentStep == .welcome ? "Get Started" : currentStep == .complete ? "Finish" : "Continue")
-                    .font(.headline)
+
+                Button {
+                    if currentStep == .complete {
+                        completeOnboarding()
+                    } else if let next = OnboardingStep(rawValue: currentStep.rawValue + 1) {
+                        move(to: next)
+                    }
+                } label: {
+                    OnboardingFade(id: currentStep == .complete) {
+                        Text(requestingNotificationPermission ? "Requesting permission..." : currentStep == .complete ? "Finish" : "Continue")
+                            .font(.headline)
+                            .lineLimit(requestingNotificationPermission ? nil : 1)
+                            .minimumScaleFactor(0.75)
+                    }
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .foregroundStyle(.onSage)
+                }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 22))
+                .tint(.sage)
+                .disabled(currentStep == .budget && (monthlyIncome ?? 0) <= 0)
+                .accessibilityIdentifier(currentStep.buttonIdentifier)
             }
-            .buttonStyle(.glassProminent)
-            .buttonBorderShape(.roundedRectangle(radius: 22))
-            .tint(.sage)
-            .disabled(currentStep == .budget && (monthlyIncome ?? 0) <= 0)
-            .accessibilityIdentifier(currentStep.buttonIdentifier)
         }
         .disabled(requestingNotificationPermission)
         .frame(maxWidth: 520)
         .padding(.horizontal, 24)
-        .padding(.top, 16)
+        .padding(.top, 8)
         .padding(.bottom, 12)
-        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
     private var pageContent: some View {
         switch currentStep {
-        case .welcome: EmptyView() // The welcome screen has its own full-screen layout.
+        case .welcome: EmptyView()
         case .budget: budgetPage
-        case .allocation: allocationPage
+        case .allocation, .complete: budgetSummary
         case .sync: syncPage
         case .tags: tagsPage
         case .reminders: remindersPage
-        case .complete: completePage
         }
     }
 
-    private func heading(_ title: LocalizedStringKey) -> some View {
-        Text(title)
-            .font(.custom("MomoTrustDisplay-Regular", size: 32, relativeTo: .largeTitle))
-            .fontDesign(nil)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityFocused($headingFocused)
-            .accessibilityIdentifier(currentStep == .welcome ? "onboarding-welcome-title" : "onboarding-step-title")
+    private var incomeHeader: some View {
+        let editing = currentStep == .budget
+        let value = (editing ? Int(incomeText) : monthlyIncome) ?? 0
+        let display = value.currencyString(code: currencyCode)
+        let caption: LocalizedStringKey = currentStep == .complete ? "Monthly budget" : "Monthly income"
+        let payLabel = Text("Take-home pay in")
+            .foregroundStyle(OnboardingBackground.secondaryLabel)
+        let amount = Text(display)
+            .font(.system(size: incomeFontSize, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .contentTransition(.numericText(value: Double(value)))
+            .foregroundStyle(colorScheme == .dark ? Color.primary : .onSage)
+            .opacity(value == 0 ? 0.45 : 1)
+            .lineLimit(1)
+            .minimumScaleFactor(0.25)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, minHeight: 74)
+            .accessibilityIdentifier(editing ? "onboarding-income-field" : "onboarding-plan-total")
+            .accessibilityLabel(editing ? "Take-home income" : caption)
+            .accessibilityValue(display)
+            .accessibilityHint("Enter your income in whole currency units, \(incomeFrequency.periodDescription)", isEnabled: editing)
+
+        return VStack(spacing: 0) {
+            if editing && dynamicTypeSize.isAccessibilitySize {
+                // Keep the amount next to the keypad when the header needs to scroll.
+                VStack(spacing: 6) {
+                    payLabel
+                    currencyPicker
+                    incomeFrequencyPicker.pickerStyle(.menu)
+                }
+            }
+
+            amount
+            OnboardingFade(id: editing) {
+                if editing {
+                    VStack(spacing: 0) {
+                        if let monthlyEquivalent {
+                            monthlyEquivalentLabel(monthlyEquivalent)
+                                .transition(.opacity.combined(with: .offset(y: -4)))
+                        }
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            HStack(spacing: 4) {
+                                payLabel
+                                currencyPicker
+                            }
+                        }
+                    }
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.23), value: monthlyEquivalent)
+                } else {
+                    Text(caption)
+                        .foregroundStyle(OnboardingBackground.secondaryLabel)
+                        .frame(minHeight: 44)
+                        .accessibilityHidden(true)
+                }
+            }
+            // Reserve the conversion line so changing frequency doesn't move the amount or keypad.
+            .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? nil : 64)
+        }
+        .font(.callout)
+        .multilineTextAlignment(.center)
+    }
+
+    private func monthlyEquivalentLabel(_ amount: Int) -> some View {
+        let label = Text("Monthly equivalent")
+            .foregroundStyle(OnboardingBackground.secondaryLabel)
+        let value = Text(amount.currencyString(code: currencyCode))
+            .fontWeight(.semibold)
+            .monospacedDigit()
+            .contentTransition(.numericText(value: Double(amount)))
+            .accessibilityIdentifier("onboarding-monthly-equivalent")
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                label
+                value
+            }
+            VStack(spacing: 2) {
+                label
+                value
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+        }
+        .font(.subheadline)
+        .accessibilityElement(children: .contain)
+        .accessibilityHint(incomeFrequency.calculationDescription)
+    }
+
+    private var incomeDigits: Binding<String> {
+        Binding(get: { incomeText }, set: { digits in
+            guard digits.count <= 8 else {
+                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                return
+            }
+            guard digits != "0" else {
+                incomeError = "Enter an amount above zero."
+                return
+            }
+            incomeError = nil
+            incomeText = digits
+        })
     }
 
     private var budgetPage: some View {
-        VStack(spacing: 28) {
-            // Shrink only the introduction so the keyboard can't push the income card behind navigation.
-            ScrollView {
-                VStack(alignment: .leading, spacing: 28) {
-                    heading("your income")
+        VStack(spacing: 0) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                incomeFrequencyPicker.pickerStyle(.segmented)
+            }
 
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("How often are you paid?")
-                            .font(.headline)
-                        if dynamicTypeSize.isAccessibilitySize {
-                            incomeFrequencyPicker.pickerStyle(.menu)
-                        } else {
-                            incomeFrequencyPicker.pickerStyle(.segmented)
-                        }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                    incomeHeaderHeight = height
+            VStack(spacing: 0) {
+                if let incomeError {
+                    Text(incomeError)
+                        .foregroundStyle(OnboardingBackground.secondaryLabel)
                 }
             }
-            .defaultScrollAnchor(.bottom)
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxHeight: incomeHeaderHeight)
-            .layoutPriority(-1)
+            .font(.subheadline)
+            .frame(minHeight: dynamicTypeSize.isAccessibilitySize ? nil : 24)
 
-            incomeCard
-                .fixedSize(horizontal: false, vertical: true)
+            ExpenseAmountKeypad(digits: incomeDigits)
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
         }
-        .frame(maxHeight: .infinity)
-    }
-
-    private var incomeCard: some View {
-        let showMonthlyStrip = showsMonthlyEquivalent || reduceMotion
-        return VStack(spacing: -24) {
-            VStack(spacing: 12) {
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        Text("Take-home pay")
-                            .font(.headline)
-                        Spacer()
-                        currencyPicker
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Take-home pay")
-                            .font(.headline)
-                        currencyPicker
-                    }
-                }
-
-                TextField("0", text: $incomeText)
-                    .font(.system(size: incomeFontSize, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.5)
-                    .multilineTextAlignment(.center)
-                    .keyboardType(.numberPad)
-                    .focused($incomeFocused)
-                    .tint(.sageTint)
-                    .accessibilityLabel("Take-home income")
-                    .accessibilityHint("Enter your income in whole currency units, \(incomeFrequency.periodDescription)")
-                    .accessibilityIdentifier("onboarding-income-field")
-                    .onChange(of: incomeText) { _, newValue in
-                        incomeText = String(newValue.filter { $0.isASCII && $0.isNumber }.prefix(8))
-                    }
-                Text(incomeFrequency.periodDescription)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 10)
-            .padding(.bottom, 24)
-            .background(Color.cardBackground, in: .rect(cornerRadius: 24))
-            .zIndex(1)
-
-            LabeledContent {
-                Group {
-                    if showsMonthlyEquivalent {
-                        Text(income, format: .currency(code: currencyCode).precision(.fractionLength(0)))
-                            .accessibilityIdentifier("onboarding-monthly-equivalent")
-                    } else {
-                        Text(" ").accessibilityHidden(true)
-                    }
-                }
-                .font(.subheadline.bold())
-                .monospacedDigit()
-                .fixedSize(horizontal: false, vertical: true)
-            } label: {
-                Text("Monthly equivalent")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .accessibilityHint(incomeFrequency.calculationDescription)
-            .padding(.horizontal, 16)
-            .padding(.top, 36)
-            .padding(.bottom, 12)
-            .background(Color.sage.opacity(0.12), in: .rect(cornerRadius: 20))
-            .padding(.horizontal, 12)
-            // Reserve the strip's space so entering the first digit cannot move the card.
-            .visualEffect { content, geometry in
-                content.offset(y: showMonthlyStrip ? 0 : -geometry.size.height)
-            }
-            .opacity(showsMonthlyEquivalent ? 1 : 0)
-            .accessibilityElement(children: .contain)
-            .accessibilityHidden(!showsMonthlyEquivalent)
-            .allowsHitTesting(showsMonthlyEquivalent)
-        }
-        .clipped()
-        .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.78), value: showsMonthlyEquivalent)
     }
 
     private var incomeFrequencyPicker: some View {
@@ -351,83 +347,77 @@ struct OnboardingView: View {
             Text(currencyCode)
         }
         .pickerStyle(.menu)
+        .fontWeight(.semibold)
         .labelsHidden()
         .frame(minHeight: 44)
         .accessibilityIdentifier("onboarding-currency-picker")
         .accessibilityValue(currencyCode)
-        .onChange(of: selectedCurrencyCode) { incomeFocused = false }
     }
 
-    private var allocationPage: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            heading("set your budget")
+    private var budgetSummary: some View {
+        // Move all three labels into the rows if a share is too narrow for its text and handles.
+        let showsBarPercentages = currentStep == .allocation && !dynamicTypeSize.isAccessibilitySize
+            && needsPercent >= 20 && wantsPercent >= 25 && savingsPercent >= 20
 
-            VStack(alignment: .leading, spacing: 24) {
-                BudgetAllocationBar(needsPercent: $needsPercent, wantsPercent: $wantsPercent)
-                BudgetSummaryRow(title: "Needs (\((needsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * needsPercent / 100, currencyCode: currencyCode, color: categoryColors.needs, icon: "house.fill")
-                BudgetSummaryRow(title: "Wants (\((wantsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * wantsPercent / 100, currencyCode: currencyCode, color: categoryColors.wants, icon: "cart.fill")
-                BudgetSummaryRow(title: "Savings (\((savingsPercent / 100).formatted(.percent.precision(.fractionLength(0)))))", amount: income * savingsPercent / 100, currencyCode: currencyCode, color: categoryColors.savings, icon: "banknote.fill")
+        func row(_ title: LocalizedStringKey, icon: String, percentage: Double) -> some View {
+            BudgetSummaryRow(
+                title: title, icon: icon, percentage: percentage, showsPercentage: !showsBarPercentages,
+                income: income, currencyCode: currencyCode
+            )
+        }
+
+        return VStack(spacing: 14) {
+            if currentStep == .allocation {
+                BudgetAllocationBar(
+                    needsPercent: $needsPercent, wantsPercent: $wantsPercent,
+                    showsPercentages: showsBarPercentages
+                )
+            } else {
+                allocationBar
+            }
+
+            VStack(spacing: 0) {
+                row("Needs", icon: "house.fill", percentage: needsPercent)
+                Divider().padding(.leading, 38)
+                row("Wants", icon: "cart.fill", percentage: wantsPercent)
+                Divider().padding(.leading, 38)
+                row("Savings", icon: "banknote.fill", percentage: savingsPercent)
             }
         }
     }
 
     private var syncPage: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            heading("sync your expenses")
-
-            HStack(spacing: 24) {
-                Image(systemName: "iphone")
-                Image(systemName: "icloud")
-                    .foregroundStyle(.sage)
-                Image(systemName: "ipad.landscape")
-            }
-            .font(.system(size: 40, weight: .light))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
-            .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 16) {
-                Text(config.supportsCloudSync
-                     ? "Syl automatically syncs expenses and supported settings with your private iCloud storage when available. You can manage Syl’s iCloud access in the Settings app."
-                     : "This dev build keeps expenses and settings on this device, separate from your main Syl install.")
-                    .accessibilityIdentifier("onboarding-sync-description")
+        VStack(spacing: 20) {
+            if config.supportsCloudSync {
+                Text("Syl automatically syncs expenses and supported settings with your private iCloud storage when available.")
+                Text("You can manage Syl’s iCloud access in the Settings app.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(OnboardingBackground.secondaryLabel)
+            } else {
+                Text("This dev build keeps expenses and settings on this device, separate from your main Syl install.")
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.cardBackground, in: .rect(cornerRadius: 24))
         }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("onboarding-sync-description")
     }
 
     private var tagsPage: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            heading("choose your tags")
-
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("\(selectedTagNames.count) selected")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .accessibilityIdentifier("onboarding-tags-count")
-                    Spacer()
-                    Button(selectedTagNames.count == tagTemplates.count ? "Clear" : "Select all") {
-                        selectedTagNames = selectedTagNames.count == tagTemplates.count ? [] : Set(tagTemplates.map(\.name))
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("onboarding-select-all-tags-button")
-                }
-                TagFlowGrid(tags: tagTemplates, selectedTagNames: $selectedTagNames)
+        VStack(alignment: .trailing, spacing: 6) {
+            Button(selectedTagNames.count == tagTemplates.count ? "Clear" : "Select all") {
+                selectedTagNames = selectedTagNames.count == tagTemplates.count ? [] : Set(tagTemplates.map(\.name))
             }
+            .font(.callout.weight(.semibold))
+            .frame(minHeight: 44)
+            .accessibilityIdentifier("onboarding-select-all-tags-button")
+
+            TagFlowGrid(tags: tagTemplates, selectedTagNames: $selectedTagNames)
         }
     }
 
     private var remindersPage: some View {
         VStack(alignment: .leading, spacing: 28) {
-            heading("enable reminders?")
-
             VStack(alignment: .leading, spacing: 24) {
                 Toggle(isOn: Binding(
                     get: { recurringRemindersEnabled && notificationAuthorizationStatus != .denied },
@@ -441,7 +431,7 @@ struct OnboardingView: View {
                             .font(.headline)
                         Text("Get a reminder before recurring expenses are due.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(OnboardingBackground.secondaryLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -461,15 +451,14 @@ struct OnboardingView: View {
                             .font(.headline)
                         Text("Remember to add your expenses at the end of the day.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(OnboardingBackground.secondaryLabel)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .accessibilityIdentifier("onboarding-daily-reminder-toggle")
             }
             .disabled(requestingNotificationPermission || notificationAuthorizationStatus == .denied)
-            .padding(24)
-            .background(Color.cardBackground, in: .rect(cornerRadius: 24))
+            .tint(.sage)
 
             if notificationAuthorizationStatus == .denied {
                 NotificationPermissionNotice()
@@ -477,16 +466,8 @@ struct OnboardingView: View {
             if let notificationPermissionError {
                 Text(notificationPermissionError)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(OnboardingBackground.secondaryLabel)
             }
-
-        }
-    }
-
-    private var completePage: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            heading("your budget is ready")
-            budgetCard
         }
     }
 
@@ -503,37 +484,10 @@ struct OnboardingView: View {
         .accessibilityHidden(true)
     }
 
-    private var budgetCard: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(income, format: .currency(code: currencyCode).precision(.fractionLength(0)))
-                .font(.largeTitle.bold())
-                .monospacedDigit()
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("onboarding-plan-total")
-            allocationBar
-            BudgetSummaryRow(title: "Needs", amount: income * needsPercent / 100, currencyCode: currencyCode, color: categoryColors.needs, icon: "house.fill")
-            BudgetSummaryRow(title: "Wants", amount: income * wantsPercent / 100, currencyCode: currencyCode, color: categoryColors.wants, icon: "cart.fill")
-            BudgetSummaryRow(title: "Savings", amount: income * savingsPercent / 100, currencyCode: currencyCode, color: categoryColors.savings, icon: "banknote.fill")
-        }
-        .padding(24)
-        .background(Color.cardBackground, in: .rect(cornerRadius: 24))
-    }
-
-    private var pageTransition: AnyTransition {
-        guard !reduceMotion else { return .opacity }
-        return .asymmetric(
-            insertion: .move(edge: isMovingForward ? .trailing : .leading).combined(with: .opacity),
-            removal: .move(edge: isMovingForward ? .leading : .trailing).combined(with: .opacity)
-        )
-    }
-
     private func move(to step: OnboardingStep) {
         guard step != currentStep else { return }
-        incomeFocused = false
-        headingFocused = false
-        isMovingForward = step.rawValue > currentStep.rawValue
-        withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.35)) {
+        incomeError = nil
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) {
             currentStep = step
         }
     }
@@ -555,6 +509,7 @@ struct OnboardingView: View {
     }
 
     private func completeOnboarding() {
+        guard !isFinishing else { return }
         guard let monthlyIncome, monthlyIncome > 0,
               let allocation = MonthlyBudget.Allocation(
                 needs: needsPercent / 100, wants: wantsPercent / 100, savings: savingsPercent / 100
@@ -583,17 +538,14 @@ struct OnboardingView: View {
         config.dailyExpenseReminderEnabled = dailyReminderEnabled
         config.markSetupComplete()
         WhatsNewStore.markCurrentVersionSeen()
-
-        withAnimation(reduceMotion ? nil : .default) {
-            hasOpenedAppOnce = true
-        }
+        onFinish()
     }
 }
 
-#Preview("welcome") { OnboardingView(step: .welcome).environmentInjection(empty: true) }
-#Preview("budget") { OnboardingView(step: .budget).environmentInjection(empty: true) }
-#Preview("allocation") { OnboardingView(step: .allocation).environmentInjection(empty: true) }
-#Preview("sync") { OnboardingView(step: .sync).environmentInjection(empty: true) }
-#Preview("tags") { OnboardingView(step: .tags).environmentInjection(empty: true) }
-#Preview("reminders") { OnboardingView(step: .reminders).environmentInjection(empty: true) }
-#Preview("complete") { OnboardingView(step: .complete).environmentInjection(empty: true) }
+#Preview("welcome") { OnboardingView(step: .welcome) {}.environmentInjection(empty: true) }
+#Preview("budget") { OnboardingView(step: .budget) {}.environmentInjection(empty: true) }
+#Preview("allocation") { OnboardingView(step: .allocation) {}.environmentInjection(empty: true) }
+#Preview("sync") { OnboardingView(step: .sync) {}.environmentInjection(empty: true) }
+#Preview("tags") { OnboardingView(step: .tags) {}.environmentInjection(empty: true) }
+#Preview("reminders") { OnboardingView(step: .reminders) {}.environmentInjection(empty: true) }
+#Preview("complete") { OnboardingView(step: .complete) {}.environmentInjection(empty: true) }

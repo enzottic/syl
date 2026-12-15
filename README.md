@@ -6,7 +6,7 @@ Syl is a private expense tracker for iPhone and iPad. Record purchases and refun
 
 Open `FinanceTracker.xcodeproj` in Xcode 27 with the iOS 27 and watchOS 26.5 SDKs. Select an iOS simulator and the **FinanceTracker-Dev** scheme. Run with **Cmd-R** or run the unit test plan with **Cmd-U**.
 
-Debug uses a separate local store and preferences, seeds an empty ledger with example data, and disables iCloud sync. The **FinanceTracker** scheme launches Release, which uses the production store and private iCloud sync. Use **FinanceTracker-Screenshots** to run `ExpenseEntryTests` on iPhone and iPad without running the App Store screenshot captures.
+Debug uses a separate local store and preferences, seeds an empty ledger with example data, and disables iCloud sync. To replay setup, choose **Settings > Reset Onboarding** in Debug. The **FinanceTracker** scheme launches Release, which uses the production store and private iCloud sync. Use **FinanceTracker-Screenshots** to run `OnboardingTests` or `ExpenseEntryTests` on iPhone and iPad without running the App Store screenshot captures.
 
 ## Where changes belong
 

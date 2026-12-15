@@ -86,32 +86,24 @@ struct SageApp: App {
         }
     }
     
-    @ViewBuilder
     private var mainContent: some View {
-        Group {
-            if !hasOpenedAppOnce {
-                OnboardingView()
-            } else {
-                RootTabView()
+        AppRoot(hasOpenedAppOnce: $hasOpenedAppOnce)
+            .textCase(nil)
+            .fontDesign(.rounded)
+            .preferredColorScheme(appConfiguration.selectedAppearance.colorScheme)
+            .task {
+                // Local notifications deliver while suspended; this only replenishes the horizon.
+                while !Task.isCancelled {
+                    do { try await Task.sleep(for: .seconds(3_600)) } catch { return }
+                    ledgerUpdates?.refreshReminders()
+                }
             }
-        }
-        .textCase(nil)
-        .fontDesign(.rounded)
-        .preferredColorScheme(appConfiguration.selectedAppearance.colorScheme)
-        .task {
-            // Local notifications deliver while suspended; this only replenishes the horizon.
-            while !Task.isCancelled {
-                do { try await Task.sleep(for: .seconds(3_600)) } catch { return }
-                ledgerUpdates?.refreshReminders()
+            .onChange(of: appConfiguration.hasCompletedSetupOnAnotherDevice, initial: true) { _, completed in
+                if !hasOpenedAppOnce, completed {
+                    WhatsNewStore.markCurrentVersionSeen()
+                    hasOpenedAppOnce = true
+                }
             }
-        }
-        .onChange(of: appConfiguration.hasCompletedSetupOnAnotherDevice, initial: true) { _, completed in
-            if !hasOpenedAppOnce,
-               completed {
-                WhatsNewStore.markCurrentVersionSeen()
-                hasOpenedAppOnce = true
-            }
-        }
     }
     
     private static func configureNavigationBarAppearance() {
@@ -124,6 +116,40 @@ struct SageApp: App {
         
         UINavigationBar.appearance().standardAppearance = appearance
         UINavigationBar.appearance().scrollEdgeAppearance = appearance
+    }
+}
+
+private struct AppRoot: View {
+    @Binding var hasOpenedAppOnce: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isFinishing = false
+    private let liftDuration = 0.48
+
+    var body: some View {
+        ZStack {
+            // Lay out the dashboard under the rising panel, keeping it inert until the fade ends.
+            if hasOpenedAppOnce {
+                RootTabView()
+                    .allowsHitTesting(!isFinishing)
+                    .accessibilityHidden(isFinishing)
+            }
+            if !hasOpenedAppOnce || isFinishing {
+                OnboardingView(isFinishing: isFinishing, onFinish: finishOnboarding)
+                    .animation(.easeInOut(duration: liftDuration), value: isFinishing)
+                    .opacity(isFinishing ? 0 : 1)
+            }
+        }
+    }
+
+    private func finishOnboarding() {
+        if !reduceMotion {
+            withAnimation(.easeOut(duration: 0.32).delay(liftDuration)) {
+                isFinishing = true
+            } completion: {
+                isFinishing = false
+            }
+        }
+        hasOpenedAppOnce = true
     }
 }
 

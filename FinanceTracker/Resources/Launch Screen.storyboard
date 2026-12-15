@@ -16,39 +16,19 @@
                         <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Syl-Lock-Up1" userLabel="Syl Logo and Wordmark">
-                                <rect key="frame" x="98.666666666666686" y="388.66666666666669" width="196" height="75"/>
-                                <subviews>
-                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="LaunchIconWhite" translatesAutoresizingMaskIntoConstraints="NO" id="YYz-oQ-3HE">
-                                        <rect key="frame" x="0.0" y="0.0" width="64" height="75"/>
-                                        <constraints>
-                                            <constraint firstAttribute="width" constant="64" id="WbL-yc-4pK"/>
-                                            <constraint firstAttribute="height" constant="75" id="fAP-9U-8kz"/>
-                                        </constraints>
-                                    </imageView>
-                                    <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="LaunchWordmark" translatesAutoresizingMaskIntoConstraints="NO" id="Syl-Word-Mark">
-                                        <rect key="frame" x="84" y="0.0" width="112" height="75"/>
-                                        <constraints>
-                                            <constraint firstAttribute="height" constant="75" id="Syl-Word-Hgt"/>
-                                            <constraint firstAttribute="width" constant="112" id="Syl-Word-Wid"/>
-                                        </constraints>
-                                    </imageView>
-                                </subviews>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="LaunchIconWhite" translatesAutoresizingMaskIntoConstraints="NO" id="YYz-oQ-3HE">
+                                <rect key="frame" x="164.66666666666666" y="388.66666666666669" width="64" height="75"/>
                                 <constraints>
-                                    <constraint firstAttribute="height" constant="75" id="Syl-Lock-Hgt"/>
-                                    <constraint firstAttribute="width" constant="196" id="Syl-Lock-Wid"/>
-                                    <constraint firstItem="YYz-oQ-3HE" firstAttribute="leading" secondItem="Syl-Lock-Up1" secondAttribute="leading" id="Syl-Logo-Lft"/>
-                                    <constraint firstItem="YYz-oQ-3HE" firstAttribute="centerY" secondItem="Syl-Lock-Up1" secondAttribute="centerY" id="Syl-Logo-Mid"/>
-                                    <constraint firstItem="Syl-Word-Mark" firstAttribute="leading" secondItem="YYz-oQ-3HE" secondAttribute="trailing" constant="20" id="Syl-Word-Gap"/>
-                                    <constraint firstItem="Syl-Word-Mark" firstAttribute="centerY" secondItem="YYz-oQ-3HE" secondAttribute="centerY" id="Syl-Word-Mid"/>
+                                    <constraint firstAttribute="width" constant="64" id="WbL-yc-4pK"/>
+                                    <constraint firstAttribute="height" constant="75" id="fAP-9U-8kz"/>
                                 </constraints>
-                            </view>
+                            </imageView>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="Bcu-3y-fUS"/>
                         <color key="backgroundColor" name="Sage"/>
                         <constraints>
-                            <constraint firstItem="Syl-Lock-Up1" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="JxX-ZZ-WoF"/>
-                            <constraint firstItem="Syl-Lock-Up1" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="Qe8-N8-rGx"/>
+                            <constraint firstItem="YYz-oQ-3HE" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="JxX-ZZ-WoF"/>
+                            <constraint firstItem="YYz-oQ-3HE" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="Qe8-N8-rGx"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -59,7 +39,6 @@
     </scenes>
     <resources>
         <image name="LaunchIconWhite" width="133.33332824707031" height="155.33332824707031"/>
-        <image name="LaunchWordmark" width="112" height="75"/>
         <namedColor name="Sage">
             <color red="0.52941176470588236" green="0.66274509803921566" blue="0.41960784313725491" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
         </namedColor>

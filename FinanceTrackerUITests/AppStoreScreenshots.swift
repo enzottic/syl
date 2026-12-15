@@ -52,21 +52,8 @@ final class AppStoreScreenshots: XCTestCase {
     }
 
     func testCaptureOnboardingBudget() {
-        // The argument domain outranks the seeder's stored value, forcing onboarding for this launch.
-        app.launchArguments += ["-hasOpenedAppOnce", "NO"]
-        app.launch()
-
-        let getStarted = app.buttons["onboarding-get-started-button"]
-        XCTAssertTrue(getStarted.waitForExistence(timeout: 15))
-        getStarted.tap()
-
-        let incomeField = app.textFields["onboarding-income-field"]
-        XCTAssertTrue(incomeField.waitForExistence(timeout: 5))
-        incomeField.tap()
-        incomeField.typeText("5000")
-        let keyboardDone = app.buttons["onboarding-keyboard-done-button"]
-        if keyboardDone.exists { keyboardDone.tap() }
-
+        app.launchOnboarding()
+        app.enterIncome("5000")
         app.buttons["onboarding-budget-continue-button"].tap()
         XCTAssertTrue(app.buttons["onboarding-allocation-continue-button"].waitForExistence(timeout: 5))
         snapshot("02-Budget")

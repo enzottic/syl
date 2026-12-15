@@ -1,46 +1,61 @@
 import SwiftUI
+import SageKit
 
 struct BudgetSummaryRow: View {
     let title: LocalizedStringKey
-    let amount: Double
-    let currencyCode: String
-    let color: Color
     let icon: String
+    let percentage: Double
+    let showsPercentage: Bool
+    let income: Double
+    let currencyCode: String
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                Label(title, systemImage: icon)
-                Spacer(minLength: 12)
-                Text(amount, format: .currency(code: currencyCode))
-                    .fontWeight(.semibold)
-                    .fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                Label(title, systemImage: icon)
-                Text(amount, format: .currency(code: currencyCode))
-                    .fontWeight(.semibold)
+        let amount = income * percentage / 100
+        let value = amount == amount.rounded()
+            ? amount.currencyStringRounded(code: currencyCode)
+            : amount.currencyString(code: currencyCode)
+        let share = (percentage / 100).formatted(.percent.precision(.fractionLength(0)))
+        let label = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title)
+                .font(.body.weight(.medium))
+                .layoutPriority(1)
+            if showsPercentage {
+                Text(share)
+                    .font(.subheadline)
+                    .foregroundStyle(OnboardingBackground.secondaryLabel)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             }
         }
-        .font(.body)
-        .monospacedDigit()
-        .textSelection(.enabled)
-        .labelStyle(OnboardingCategoryLabelStyle(color: color))
-        .accessibilityElement(children: .combine)
-    }
-}
+        let figure = Text(value)
+            .font(.title3.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .textSelection(.enabled)
 
-private struct OnboardingCategoryLabelStyle: LabelStyle {
-    let color: Color
-
-    func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 12) {
-            configuration.icon
-                .font(.subheadline)
-                .foregroundStyle(color)
-                .frame(width: 32, height: 32)
-                .background(color.opacity(0.12), in: .rect(cornerRadius: 8))
-            configuration.title
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundStyle(.sageTint)
+                .frame(width: 26)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    label
+                    Spacer(minLength: 0)
+                    figure
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    label
+                    figure
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
+        .monospacedDigit()
+        .padding(.vertical, 8)
+        .frame(minHeight: 56)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue("\(share), \(value)")
     }
 }

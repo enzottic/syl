@@ -2,14 +2,26 @@ import SwiftUI
 import SageKit
 
 struct OnboardingBackground: View {
+    let isFinishing: Bool
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
+    static let surface = Color.sageBackground.mix(with: .cardBackground, by: 0.5)
+    static let secondaryLabel = Color.primary.opacity(0.68)
+
     var body: some View {
+        sky
+            .clipShape(DaylightSky(visibleFraction: isFinishing ? 0 : 1))
+            .padding(.bottom, -DaylightSky.rise)
+            .ignoresSafeArea(edges: .horizontal)
+    }
+
+    @ViewBuilder
+    private var sky: some View {
         let base = Color.sageBackground
         let warmth = Color(red: 1, green: 0.78, blue: 0.58)
         let sunlight = Color(red: 1, green: 0.91, blue: 0.62)
-        let intensity = colorScheme == .dark ? 0.3 : 1.0
+        let intensity = colorScheme == .dark ? 0.25 : 1.0
 
         if reduceTransparency {
             base
@@ -23,11 +35,29 @@ struct OnboardingBackground: View {
                     [0, 1], [0.5, 1], [1, 1]
                 ],
                 colors: [
-                    base, base.mix(with: sunlight, by: 0.3 * intensity), base.mix(with: .sage, by: 0.3 * intensity),
-                    base.mix(with: warmth, by: 0.6 * intensity), base.mix(with: sunlight, by: 0.35 * intensity), base,
-                    base.mix(with: .sage, by: 0.25 * intensity), base, base.mix(with: .sage, by: 0.4 * intensity)
+                    base, base.mix(with: .sage, by: 0.12 * intensity), base.mix(with: .sage, by: 0.36 * intensity),
+                    base.mix(with: sunlight, by: 0.24 * intensity), base.mix(with: sunlight, by: 0.42 * intensity), base.mix(with: .sage, by: 0.25 * intensity),
+                    base.mix(with: warmth, by: 0.6 * intensity), base.mix(with: sunlight, by: 0.45 * intensity), base.mix(with: .sage, by: 0.1 * intensity)
                 ]
             )
+        }
+    }
+}
+
+@Animatable
+private struct DaylightSky: Shape {
+    static let rise: CGFloat = 20
+    var visibleFraction: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let bottom = rect.minY + rect.height * visibleFraction
+        return Path { path in
+            path.move(to: .zero)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: bottom))
+            path.addQuadCurve(to: CGPoint(x: rect.minX, y: bottom),
+                              control: CGPoint(x: rect.midX, y: bottom - 2 * Self.rise))
+            path.closeSubpath()
         }
     }
 }

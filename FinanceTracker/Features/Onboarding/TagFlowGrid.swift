@@ -2,18 +2,15 @@ import SwiftUI
 import SageKit
 
 struct TagFlowGrid: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let tags: [ExpenseTag]
     @Binding var selectedTagNames: Set<String>
 
     var body: some View {
-        VStack(spacing: 12) {
-            ForEach(Array(stride(from: 0, to: tags.count, by: 2)), id: \.self) { index in
-                HStack(spacing: 12) {
-                    tagButton(tags[index])
-                    if index + 1 < tags.count {
-                        tagButton(tags[index + 1])
-                    }
-                }
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+        LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(tags) { tag in
+                tagButton(tag)
             }
         }
     }
@@ -27,24 +24,29 @@ struct TagFlowGrid: View {
                 selectedTagNames.insert(tag.name)
             }
         } label: {
-            HStack(spacing: 8) {
-                Image(systemName: tag.symbolName ?? "tag")
-                    .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: tag.symbolName ?? "tag")
+                    Spacer()
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .fontWeight(.bold)
+                    }
+                }
+                .foregroundStyle(.sageTint)
+                .accessibilityHidden(true)
                 Text(tag.name)
                     .font(.subheadline.weight(.medium))
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                    .accessibilityHidden(true)
+                    .foregroundStyle(.primary)
             }
-            .foregroundStyle(.primary)
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(isSelected ? Color.sage.opacity(0.2) : Color.cardBackground, in: .rect(cornerRadius: 16))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
+            .background(isSelected ? Color.sage.opacity(0.14) : Color.cardBackground, in: .rect(cornerRadius: 18))
             .overlay {
-                RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(isSelected ? Color.sage : Color.primary.opacity(0.08), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(isSelected ? Color.sage.opacity(0.75) : Color.primary.opacity(0.12))
             }
         }
         .buttonStyle(.plain)
