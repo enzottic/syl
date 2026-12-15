@@ -161,8 +161,9 @@ struct OnboardingPage<Detail: View, Content: View, Footer: View>: View {
         switch step {
         case .welcome: 0.59
         case .tags: compact ? 0.28 : 0.31
+        case .complete: compact ? 0.30 : 0.34
         case .sync, .reminders: 0.46
-        case .budget, .allocation, .complete: compact ? 0.40 : 0.43
+        case .budget, .allocation: compact ? 0.40 : 0.43
         }
     }
 
@@ -174,7 +175,7 @@ struct OnboardingPage<Detail: View, Content: View, Footer: View>: View {
         case .sync: "sync your expenses"
         case .tags: "choose your tags"
         case .reminders: "enable reminders?"
-        case .complete: "your budget is ready"
+        case .complete: "your budget is ready!"
         }
         let size: CGFloat = switch step {
         case .welcome: 38
@@ -206,8 +207,10 @@ struct OnboardingPage<Detail: View, Content: View, Footer: View>: View {
                 .matchedGeometryEffect(id: "mark", in: launchGeometry, isSource: !launching)
                 .animation(markAnimation, value: launching)
                 .frame(height: 184)
-        case .budget, .allocation, .complete:
+        case .budget, .allocation:
             mark.frame(height: compact ? 30 : 39)
+        case .complete:
+            mark.frame(height: compact ? 48 : 64)
         case .sync:
             ZStack(alignment: .top) {
                 HStack(spacing: -8) {

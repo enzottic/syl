@@ -69,7 +69,7 @@ struct OnboardingView: View {
     var body: some View {
         NavigationStack {
             OnboardingPage(step: currentStep, isFinishing: isFinishing) {
-                if currentStep == .budget || currentStep == .allocation || currentStep == .complete {
+                if currentStep == .budget || currentStep == .allocation {
                     incomeHeader
                 } else if currentStep == .tags {
                     Text("You can add more later")
@@ -204,7 +204,7 @@ struct OnboardingView: View {
         let editing = currentStep == .budget
         let value = (editing ? Int(incomeText) : monthlyIncome) ?? 0
         let display = value.currencyString(code: selectedCurrencyCode)
-        let caption: LocalizedStringKey = currentStep == .complete ? "Monthly budget" : "Monthly income"
+        let caption: LocalizedStringKey = "Monthly income"
         let payLabel = Text("Take-home pay in")
             .foregroundStyle(DaylightBackground.secondaryLabel)
         let amount = Text(display)
@@ -371,7 +371,10 @@ struct OnboardingView: View {
                     showsPercentages: showsBarPercentages
                 )
             } else {
-                allocationBar
+                VStack(alignment: .leading, spacing: 10) {
+                    monthlyBudgetTotal
+                    allocationBar
+                }
             }
 
             VStack(spacing: 0) {
@@ -382,6 +385,36 @@ struct OnboardingView: View {
                 row("Savings", icon: "banknote.fill", percentage: savingsPercent)
             }
         }
+    }
+
+    private var monthlyBudgetTotal: some View {
+        let value = monthlyIncome ?? 0
+        let display = value.currencyString(code: selectedCurrencyCode)
+        let amount = Text(display)
+            .font(.largeTitle.bold())
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .textSelection(.enabled)
+            .accessibilityIdentifier("onboarding-plan-total")
+            .accessibilityLabel("Monthly budget")
+            .accessibilityValue(display)
+        let period = Text("per month")
+            .font(.callout)
+            .foregroundStyle(DaylightBackground.secondaryLabel)
+            .accessibilityHidden(true)
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                amount
+                period
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                amount
+                period
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var syncPage: some View {

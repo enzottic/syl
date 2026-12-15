@@ -89,7 +89,13 @@ final class OnboardingTests: XCTestCase {
         app.buttons["onboarding-tags-continue-button"].tap()
         app.buttons["onboarding-reminders-continue-button"].tap()
         XCTAssertTrue(total.waitForExistence(timeout: 5))
+        let readyTitle = app.staticTexts["onboarding-step-title"]
+        let needs = elements["Needs"].firstMatch
+        XCTAssertEqual(readyTitle.label, "your budget is ready!")
         XCTAssertEqual((total.value as? String)?.filter(\.isNumber), monthly)
+        XCTAssertGreaterThan(total.frame.minY, readyTitle.frame.maxY)
+        XCTAssertLessThan(total.frame.maxY, needs.frame.minY)
+        XCTAssertLessThan(total.frame.midX, readyTitle.frame.midX)
         XCTAssertEqual(elements["Wants"].firstMatch.value as? String, adjustedWants)
     }
 
