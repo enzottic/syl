@@ -34,7 +34,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            SageList {
                 if SageModelContainer.isRunningWithoutCloudSync {
                     Section {
                         Label {
@@ -107,7 +107,7 @@ struct SettingsView: View {
                 #endif
             }
             .navigationTitle("Settings")
-            .settingsBackground()
+            .gradientBackground()
             .navigationDestination(for: SettingsPage.self) { page in
                 switch page {
                 case .appearance:
@@ -183,7 +183,7 @@ struct SettingsView: View {
                 // Send the empty ledger before onboarding pauses Watch delivery.
                 ledgerUpdates?.publish()
                 UserDefaults.standard.removeObject(forKey: "hasOpenedAppOnce")
-                for key in ["statsShowsNeedsLine", "statsShowsWantsLine", "statsShowsSavingsLine"] {
+                for key in ["dashboardShowsRemaining", "statsShowsNeedsLine", "statsShowsWantsLine", "statsShowsSavingsLine"] {
                     UserDefaults.standard.removeObject(forKey: key)
                 }
             }

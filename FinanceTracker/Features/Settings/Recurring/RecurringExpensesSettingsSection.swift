@@ -16,7 +16,7 @@ struct RecurringExpensesSettingsSection: View {
     @State private var ruleToDelete: RecurringExpenseRule? = nil
 
     var body: some View {
-        List {
+        SageList {
             if rules.isEmpty {
                 ContentUnavailableView(
                     "No Recurring Expense Rules",
@@ -43,7 +43,7 @@ struct RecurringExpensesSettingsSection: View {
                 }
             }
         }
-        .settingsBackground()
+        .gradientBackground()
         .sheet(item: $ruleToEdit) { rule in
             EditRecurringRuleSheet(rule: rule)
                 .presentationBackground(.sageBackground)

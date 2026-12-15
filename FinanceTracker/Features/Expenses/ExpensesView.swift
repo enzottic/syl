@@ -12,7 +12,6 @@ struct ExpensesView: View {
         NavigationStack(path: $appRouter.expensesPath) {
             MonthExpensesList(month: month, searchText: appRouter.expensesSearch)
                 .frame(maxWidth: .infinity)
-                .background(.sageBackground)
                 .navigationTitle(month.formatted(.dateTime.month(.wide).year()))
                 .navigationBarTitleDisplayMode(.inline)
                 .searchable(text: $appRouter.expensesSearch, prompt: "Search expenses")

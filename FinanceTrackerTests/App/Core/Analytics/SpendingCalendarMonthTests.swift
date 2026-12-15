@@ -45,6 +45,45 @@ struct SpendingCalendarMonthTests {
         #expect(result.days.reduce(0) { $0 + $1.amount } == 36)
     }
 
+    @Test @MainActor
+    func weekCrossesTheYearWithoutChangingTheMonthOrHidingNetZeroDays() throws {
+        let january = try #require(calendar.date(from: DateComponents(year: 2027, month: 1, day: 1)))
+        let second = try #require(calendar.date(byAdding: .day, value: 1, to: january))
+        let december = january.addingTimeInterval(-1)
+        let expenses = [
+            Expense(name: "Refund", amount: -20, date: january.addingTimeInterval(60)),
+            Expense(name: "Ticket", amount: 20, date: january),
+            Expense(name: "Coffee", amount: 5, date: december)
+        ]
+        let subscription = RecurringExpenseRule(name: "Streaming", amount: 12, note: "", category: .wants,
+                                                frequency: .monthly, startDate: second,
+                                                recurrenceTimeZoneIdentifier: calendar.timeZone.identifier)
+        for now in [december, january] {
+            let result = SpendingCalendarMonth(month: now, expenses: expenses, recurringRules: [subscription],
+                                               now: now, calendar: calendar)
+            #expect(result.week.map { calendar.component(.day, from: $0.date) } == [28, 29, 30, 31, 1, 2, 3])
+            #expect(result.week[3].expenses.first?.name == "Coffee")
+            #expect(result.week[4].amount == 0)
+            #expect(!result.week[4].isEmpty)
+            #expect(result.week[5].upcomingExpenses.first?.category == .wants)
+            #expect(!result.week[5].isEmpty)
+            #expect(result.week[6].isEmpty)
+            #expect(result.recordedExpenses.map(\.name) == (now == december ? ["Coffee"] : ["Refund", "Ticket"]))
+            #expect(SpendingTotals(result.recordedExpenses).total == (now == december ? 5 : 0))
+            #expect(result.days.reduce(0) { $0 + $1.amount } == (now == december ? 5 : 12))
+        }
+    }
+
+    @Test(arguments: [(1, 22), (2, 23)])
+    func pastMonthsShowTheirLastCompleteLocalWeek(firstWeekday: Int, firstDay: Int) throws {
+        var calendar = self.calendar
+        calendar.firstWeekday = firstWeekday
+        let november = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 1)))
+        let december = try #require(calendar.date(byAdding: .month, value: 1, to: november))
+        let result = SpendingCalendarMonth(month: november, expenses: [], now: december, calendar: calendar)
+        #expect(result.week.map { calendar.component(.day, from: $0.date) } == Array(firstDay..<(firstDay + 7)))
+    }
+
     @Test(arguments: [(3, 8, 23), (11, 1, 25)]) @MainActor
     func groupsLocalDaysAcrossDaylightSaving(month: Int, day: Int, hours: Int) throws {
         let start = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: day)))
@@ -55,10 +94,13 @@ struct SpendingCalendarMonthTests {
             Expense(name: "End", amount: 20, date: nextDay.addingTimeInterval(-1)),
             Expense(name: "Next day", amount: 50, date: nextDay)
         ]
-        let result = SpendingCalendarMonth(month: start, expenses: expenses, calendar: calendar)
+        let result = SpendingCalendarMonth(month: start, expenses: expenses, now: start, calendar: calendar)
         #expect(result.days[day - 1].amount == 30)
         #expect(result.days[day].amount == 50)
         #expect(result.days.allSatisfy { calendar.startOfDay(for: $0.date) == $0.date })
+        #expect(result.week.count == 7)
+        #expect(result.week.last?.amount == 30)
+        #expect(result.week.allSatisfy { calendar.startOfDay(for: $0.date) == $0.date })
     }
 }
 

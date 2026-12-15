@@ -9,7 +9,7 @@ struct BudgetSettingsSection: View {
 
     var body: some View {
         @Bindable var config = config
-        List {
+        SageList {
             Section {
                 Picker("Ledger Currency", selection: Binding(
                     get: { config.ledgerCurrencyCode },
@@ -68,7 +68,7 @@ struct BudgetSettingsSection: View {
                 Text("Budget Allocation")
             }
         }
-        .settingsBackground()
+        .gradientBackground()
         .navigationTitle("Budget and Allocation")
         .navigationBarTitleDisplayMode(.inline)
         .alert("Change Ledger Currency?", isPresented: $pendingCurrencyCode.isPresent(), presenting: pendingCurrencyCode) { code in

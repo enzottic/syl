@@ -74,7 +74,7 @@ struct OnboardingView: View {
                 } else if currentStep == .tags {
                     Text("You can add more later")
                         .font(.callout)
-                        .foregroundStyle(OnboardingBackground.secondaryLabel)
+                        .foregroundStyle(DaylightBackground.secondaryLabel)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -87,7 +87,7 @@ struct OnboardingView: View {
                     navigationControls
                 }
             }
-            .background(OnboardingBackground.surface.ignoresSafeArea())
+            .background(DaylightBackground.surface.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .errorAlert("Could not finish setup", message: $completionErrorMessage)
         }
@@ -206,7 +206,7 @@ struct OnboardingView: View {
         let display = value.currencyString(code: selectedCurrencyCode)
         let caption: LocalizedStringKey = currentStep == .complete ? "Monthly budget" : "Monthly income"
         let payLabel = Text("Take-home pay in")
-            .foregroundStyle(OnboardingBackground.secondaryLabel)
+            .foregroundStyle(DaylightBackground.secondaryLabel)
         let amount = Text(display)
             .font(.system(size: incomeFontSize, weight: .bold, design: .rounded))
             .monospacedDigit()
@@ -250,7 +250,7 @@ struct OnboardingView: View {
                     .animation(reduceMotion ? nil : .smooth(duration: 0.23), value: monthlyEquivalent)
                 } else {
                     Text(caption)
-                        .foregroundStyle(OnboardingBackground.secondaryLabel)
+                        .foregroundStyle(DaylightBackground.secondaryLabel)
                         .frame(minHeight: 44)
                         .accessibilityHidden(true)
                 }
@@ -264,7 +264,7 @@ struct OnboardingView: View {
 
     private func monthlyEquivalentLabel(_ amount: Int) -> some View {
         let label = Text("Monthly equivalent")
-            .foregroundStyle(OnboardingBackground.secondaryLabel)
+            .foregroundStyle(DaylightBackground.secondaryLabel)
         let value = Text(amount.currencyString(code: selectedCurrencyCode))
             .fontWeight(.semibold)
             .monospacedDigit()
@@ -312,7 +312,7 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 if let incomeError {
                     Text(incomeError)
-                        .foregroundStyle(OnboardingBackground.secondaryLabel)
+                        .foregroundStyle(DaylightBackground.secondaryLabel)
                 }
             }
             .font(.subheadline)
@@ -390,7 +390,7 @@ struct OnboardingView: View {
                 Text("Syl automatically syncs expenses and supported settings with your private iCloud storage when available.")
                 Text("You can manage Syl’s iCloud access in the Settings app.")
                     .font(.subheadline)
-                    .foregroundStyle(OnboardingBackground.secondaryLabel)
+                    .foregroundStyle(DaylightBackground.secondaryLabel)
             } else {
                 Text("This dev build keeps expenses and settings on this device, separate from your main Syl install.")
             }
@@ -436,7 +436,7 @@ struct OnboardingView: View {
             if let notificationPermissionError {
                 Text(notificationPermissionError)
                     .font(.subheadline)
-                    .foregroundStyle(OnboardingBackground.secondaryLabel)
+                    .foregroundStyle(DaylightBackground.secondaryLabel)
             }
         }
     }
@@ -455,7 +455,7 @@ struct OnboardingView: View {
                     .font(.headline)
                 Text(description)
                     .font(.subheadline)
-                    .foregroundStyle(OnboardingBackground.secondaryLabel)
+                    .foregroundStyle(DaylightBackground.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

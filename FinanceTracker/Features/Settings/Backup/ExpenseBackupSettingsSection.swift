@@ -15,7 +15,7 @@ struct ExpenseBackupSettingsSection: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        List {
+        SageList {
             Section {
                 Button { exportFormat = .backup } label: {
                     SettingsListItem(text: "Create Syl Backup", icon: "doc.badge.arrow.up", color: .orange)
@@ -37,7 +37,7 @@ struct ExpenseBackupSettingsSection: View {
             if exportFormat != nil { ProgressView("Creating export") }
         }
         .disabled(exportFormat != nil || document != nil)
-        .settingsBackground()
+        .gradientBackground()
         .navigationTitle("Backup")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: exportFormat) {

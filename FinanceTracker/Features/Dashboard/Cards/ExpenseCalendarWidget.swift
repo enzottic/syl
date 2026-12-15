@@ -3,19 +3,13 @@ import SageKit
 
 struct ExpenseCalendarWidget: View {
     @Environment(AppConfiguration.self) private var config
-    let selectedMonth: Date
-    let expenses: [Expense]
-    let recurringRules: [RecurringExpenseRule]
-    let existingRecurringExpenses: [Expense]
+    let month: SpendingCalendarMonth
     @State private var selectedDate: Date?
     @ScaledMetric(relativeTo: .caption2) private var minimumDayWidth = 40.0
 
     private let calendar = Calendar.current
 
     var body: some View {
-        let month = SpendingCalendarMonth(month: selectedMonth, expenses: expenses, recurringRules: recurringRules,
-                                          existingRecurringExpenses: existingRecurringExpenses, calendar: calendar)
-
         Section {
             ViewThatFits(in: .horizontal) {
                 calendarGrid(month)
@@ -28,13 +22,12 @@ struct ExpenseCalendarWidget: View {
             .padding(.vertical, 8)
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
-            .listRowSeparator(.hidden)
         } header: {
             Text("Expense Calendar")
                 .font(.subheadline)
                 .fontWeight(.semibold)
         }
-        .onChange(of: selectedMonth) { selectedDate = nil }
+        .onChange(of: month.days.first?.date) { selectedDate = nil }
     }
 
     private func calendarGrid(_ month: SpendingCalendarMonth) -> some View {
@@ -157,7 +150,7 @@ struct ExpenseCalendarWidget: View {
 
 #Preview {
     List {
-        ExpenseCalendarWidget(selectedMonth: .now, expenses: [.example], recurringRules: [], existingRecurringExpenses: [])
+        ExpenseCalendarWidget(month: SpendingCalendarMonth(month: .now, expenses: [.example]))
     }
     .environmentInjection()
 }

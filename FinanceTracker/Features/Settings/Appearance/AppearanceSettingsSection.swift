@@ -76,7 +76,7 @@ struct AppearanceSettingsSection: View {
 
     var body: some View {
         @Bindable var config = config
-        List {
+        SageList {
             Section {
                 ForEach(AppConfiguration.Appearance.allCases, id: \.self) { appearance in
                     Button {
@@ -203,7 +203,7 @@ struct AppearanceSettingsSection: View {
         .sheet(isPresented: $showingWidgetOrderSheet) {
             DashboardWidgetOrderSheet()
         }
-        .settingsBackground()
+        .gradientBackground()
         .navigationTitle("Appearance")
         .navigationBarTitleDisplayMode(.inline)
     }

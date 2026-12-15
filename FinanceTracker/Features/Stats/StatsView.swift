@@ -104,7 +104,6 @@ struct StatsView: View {
                 }
                 .accessibilityIdentifier("stats-scroll-view")
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { statsViewport = $0 }
-                .background(.sageBackground)
                 .navigationTitle("Stats")
                 .navigationSubtitle(selectedMonth.formatted(.dateTime.month(.wide).year()))
                 .gradientBackground(color: accentColor)

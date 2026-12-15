@@ -20,7 +20,7 @@ struct CategoryDetailView: View {
 
     var body: some View {
         let expenses = monthExpenses.filter { $0.category == category }
-        List {
+        SageList {
             Section {
                 VStack(spacing: 12) {
                     Text("Spending")
@@ -56,8 +56,6 @@ struct CategoryDetailView: View {
         .navigationSubtitle(month.formatted(.dateTime.month(.wide).year()))
         .navigationBarTitleDisplayMode(.large)
         .listSectionSpacing(.compact)
-        .scrollContentBackground(.hidden)
-        .background(.sageBackground)
         .gradientBackground(color: category.color(in: categoryColors))
     }
 }

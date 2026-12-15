@@ -35,6 +35,10 @@ struct ExpenseFetchDescriptorTests {
         #expect(Set(matches.map(\.name)) == ["Moved start", "Moved end"])
         let nextMonth = try reader.fetch(ExpenseFetchDescriptors.recurringScheduled(in: interval.end, calendar: calendar))
         #expect(nextMonth.map(\.name) == ["Next month"])
+        let week = try #require(calendar.dateInterval(of: .weekOfYear, for: interval.end))
+        let visible = DateInterval(start: interval.start, end: week.end)
+        let scheduled = try reader.fetch(ExpenseFetchDescriptors.recurringScheduled(in: visible))
+        #expect(Set(scheduled.map(\.name)) == ["Moved start", "Moved end", "Next month"])
     }
 
     @Test(arguments: [2, 3, 8, 12])

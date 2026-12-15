@@ -54,7 +54,7 @@ struct TagsSettingsSection: View {
         let tags = expenseTags.filter { !deletingTagIDs.contains($0.persistentModelID) && !$0.isDeleted }
         let hidden = tags.filter(\.isHiddenFromExpenseEntry)
         let totals = tags.contains(where: \.hasBudget) ? TagSpending.totals(in: monthlyExpenses) : [:]
-        List {
+        SageList {
             Section {
                 Picker("Smart Tagging Mode", selection: $config.smartTaggingMode) {
                     ForEach(availableTaggingModes, id: \.self) {
@@ -92,7 +92,7 @@ struct TagsSettingsSection: View {
             transaction.disablesAnimations = reduceMotion
             transaction.animation = reduceMotion ? nil : .default
         }
-        .settingsBackground()
+        .gradientBackground()
         .navigationTitle("Tags")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -112,7 +112,7 @@ struct TagsSettingsSection: View {
         }
         .sheet(item: $tagToEdit) { tag in
             TagEditorSheet(tagToEdit: tag)
-                .presentationBackground(.background)
+                .presentationBackground(.sageBackground)
                 .presentationDetents([.large])
         }
         .alert("Remove Tag from Expenses?", isPresented: $tagPendingDelete.isPresent(), presenting: tagPendingDelete) { tag in

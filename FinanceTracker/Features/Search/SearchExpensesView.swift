@@ -27,7 +27,6 @@ struct SearchExpensesView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(.sageBackground)
             .navigationTitle("Search")
             .searchable(text: $searchText, prompt: "Search expenses")
             .task(id: query) {
@@ -58,7 +57,7 @@ private struct ExpenseSearchResults: View {
         if expenses.isEmpty {
             ContentUnavailableView("No matching expenses", systemImage: "magnifyingglass")
         } else {
-            List {
+            SageList {
                 ExpenseList(expenses: Array(expenses.prefix(visibleLimit)), groupedByDay: true)
                 if expenses.count > visibleLimit {
                     Button("Load more results", action: loadMore)
@@ -66,7 +65,6 @@ private struct ExpenseSearchResults: View {
                         .accessibilityIdentifier("search-load-more")
                 }
             }
-            .scrollContentBackground(.hidden)
             .scrollDismissesKeyboard(.interactively)
         }
     }

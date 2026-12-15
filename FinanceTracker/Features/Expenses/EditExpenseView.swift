@@ -29,7 +29,6 @@ struct EditExpenseView: View {
                 .padding(.top, 20)
                 .padding(.bottom, 40)
         }
-        .background(.sageBackground)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Edit Expense")
         .navigationBarTitleDisplayMode(.inline)

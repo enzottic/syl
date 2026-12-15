@@ -4,17 +4,13 @@ struct GradientBackgroundModifier: ViewModifier {
     var color: Color
 
     func body(content: Content) -> some View {
-        ZStack(alignment: .top) {
-            content
-            
-            LinearGradient(
-                colors: [color.opacity(0.3), .clear],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 200)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+        content.background {
+            Color.sageBackground
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [color.opacity(0.3), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 200)
+                }
+                .ignoresSafeArea()
         }
     }
 }
@@ -22,12 +18,5 @@ struct GradientBackgroundModifier: ViewModifier {
 extension View {
     func gradientBackground(color: Color = .sage) -> some View {
         modifier(GradientBackgroundModifier(color: color))
-    }
-
-    func settingsBackground() -> some View {
-        scrollContentBackground(.hidden)
-            .textCase(nil)
-            .background(.sageBackground)
-            .gradientBackground()
     }
 }

@@ -13,7 +13,7 @@ struct NotificationsSettingsSection: View {
 
     var body: some View {
         @Bindable var config = config
-        List {
+        SageList {
             if denied {
                 Section { NotificationPermissionNotice() }
             }
@@ -58,7 +58,7 @@ struct NotificationsSettingsSection: View {
                 if let error = updates?.dailyReminder.errorMessage { Text(error) }
             }
         }
-        .settingsBackground()
+        .gradientBackground()
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .errorAlert("Could not enable reminders", message: $permissionError)

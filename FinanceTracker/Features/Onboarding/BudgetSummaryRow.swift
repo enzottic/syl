@@ -11,9 +11,7 @@ struct BudgetSummaryRow: View {
 
     var body: some View {
         let amount = income * percentage / 100
-        let value = amount == amount.rounded()
-            ? amount.currencyStringRounded(code: currencyCode)
-            : amount.currencyString(code: currencyCode)
+        let value = amount.budgetCurrencyString(code: currencyCode)
         let share = (percentage / 100).formatted(.percent.precision(.fractionLength(0)))
         let label = HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
@@ -22,7 +20,7 @@ struct BudgetSummaryRow: View {
             if showsPercentage {
                 Text(share)
                     .font(.subheadline)
-                    .foregroundStyle(OnboardingBackground.secondaryLabel)
+                    .foregroundStyle(DaylightBackground.secondaryLabel)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }

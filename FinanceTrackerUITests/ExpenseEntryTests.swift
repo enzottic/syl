@@ -48,6 +48,10 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(save.isHittable)
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        let week = app.descendants(matching: .any)["dashboard-widget-thisWeek"].firstMatch
+        let newExpense = week.descendants(matching: .any)["expense-row-\(name)"].firstMatch
+        XCTAssertTrue(newExpense.waitForExistence(timeout: 5))
+        XCTAssertTrue(newExpense.label.contains("Wants"))
         app.selectTab("Expenses")
         let row = app.descendants(matching: .any)["expense-row-\(name)"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
@@ -132,18 +136,102 @@ final class ExpenseEntryTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launch()
         let cards = app.descendants(matching: .any)
-        let overview = cards["dashboard-widget-monthlyOverview"].firstMatch
+        let overview = app.buttons["dashboard-monthly-overview"].firstMatch
         let categories = cards["dashboard-widget-categories"].firstMatch
+        let week = cards["dashboard-widget-thisWeek"].firstMatch
         XCTAssertTrue(overview.waitForExistence(timeout: 15))
         XCTAssertTrue(categories.waitForExistence(timeout: 5))
-        XCTAssertLessThan(overview.frame.maxX, categories.frame.minX)
-        XCTAssertEqual(overview.frame.height, categories.frame.height, accuracy: 1)
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        XCTAssertLessThan(overview.frame.maxY, categories.frame.minY)
+        XCTAssertLessThan(categories.frame.maxX, week.frame.minX)
+        XCTAssertEqual(categories.frame.height, week.frame.height, accuracy: 1)
         let showAll = app.buttons["show-all-expenses-button"].firstMatch
         XCTAssertTrue(showAll.exists)
         app.buttons["Previous Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForNonExistence(timeout: 5))
         app.buttons["Next Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForExistence(timeout: 5))
+    }
+
+    func testRecentExpenseSwipeActsOnTheSelectedRow() {
+        continueAfterFailure = false
+        app.launch()
+        let recent = app.descendants(matching: .any)["dashboard-widget-recentExpenses"].firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: 15))
+        let rows = recent.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'expense-row-'"))
+        let row = rows.element(boundBy: 1)
+        // A sliver of the row can be hittable while its center is behind the tab bar.
+        let bar = app.tabBars.firstMatch
+        for _ in 0..<5 {
+            if row.isHittable && (!bar.exists || !bar.frame.intersects(row.frame)) { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(row.isHittable)
+        let name = String(row.identifier.dropFirst("expense-row-".count))
+        let rowY = row.frame.midY
+        row.swipeLeft()
+
+        let duplicate = app.buttons["duplicate-expense-action"].firstMatch
+        let delete = app.buttons["delete-expense-action"].firstMatch
+        XCTAssertTrue(duplicate.waitForExistence(timeout: 5))
+        XCTAssertTrue(delete.isHittable)
+        XCTAssertEqual(delete.frame.midY, rowY, accuracy: 5)
+        duplicate.tap()
+        let field = app.textFields["expense-name-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, name)
+    }
+
+    func testHomeOverviewRemembersTheAmountAndBudgetStillOpensDetails() throws {
+        continueAfterFailure = false
+        app.launch()
+        let overview = app.buttons["dashboard-monthly-overview"].firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 15))
+        let original = overview.label
+        let originalValue = try XCTUnwrap(overview.value as? String)
+        XCTAssertNil(originalValue.range(of: #"[.,]\d{2}\b"#, options: .regularExpression))
+        overview.tap()
+        let switched = overview.label
+        XCTAssertNotEqual(original, switched)
+        let switchedValue = try XCTUnwrap(overview.value as? String)
+        XCTAssertNil(switchedValue.range(of: #"[.,]\d{2}\b"#, options: .regularExpression))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(overview.waitForExistence(timeout: 15))
+        XCTAssertEqual(overview.label, switched)
+        overview.tap()
+
+        let savings = app.buttons["dashboard-category-Savings"].firstMatch
+        XCTAssertTrue(savings.waitForExistence(timeout: 5))
+        savings.tap()
+        let details = app.buttons["dashboard-category-details-Savings"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        details.tap()
+        XCTAssertTrue(app.navigationBars["Savings"].firstMatch.waitForExistence(timeout: 5))
+    }
+
+    func testWeekSelectsTodayAndResetsWhenReturningFromAnotherMonth() {
+        continueAfterFailure = false
+        app.launch()
+        let today = app.buttons["this-week-day-\(Calendar.current.component(.day, from: Date.now))"].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 15))
+        XCTAssertTrue(today.isSelected)
+        let days = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'this-week-day-'"))
+        XCTAssertEqual(days.count, 7)
+        let alternatives = days.allElementsBoundByIndex.filter { !$0.isSelected }
+        let other = alternatives.first { $0.value as? String == "No expenses" } ?? alternatives[0]
+        if !other.isHittable { app.swipeUp() }
+        other.tap()
+        XCTAssertTrue(other.isSelected)
+        XCTAssertFalse(today.isSelected)
+        if other.value as? String == "No expenses" {
+            let empty = app.staticTexts["this-week-empty"].firstMatch
+            XCTAssertTrue(empty.waitForExistence(timeout: 5))
+            XCTAssertEqual(empty.label, "No expenses")
+        }
+        app.buttons["Previous Month"].firstMatch.tap()
+        app.buttons["Next Month"].firstMatch.tap()
+        XCTAssertTrue(today.wait(for: \.isSelected, toEqual: true, timeout: 5))
     }
 
     private func keepEditing() {

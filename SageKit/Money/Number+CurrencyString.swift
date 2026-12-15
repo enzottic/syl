@@ -10,6 +10,10 @@ public extension Double {
         formatted(.currency(code: code).precision(.fractionLength(0)))
     }
 
+    func budgetCurrencyString(code: String) -> String {
+        self == rounded() ? currencyStringRounded(code: code) : currencyString(code: code)
+    }
+
     var currencyString: String {
         guard let code = LedgerCurrency.currentCode else {
             return "\(self.formatted()) (currency not confirmed)"

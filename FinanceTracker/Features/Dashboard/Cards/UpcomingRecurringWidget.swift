@@ -29,9 +29,6 @@ struct UpcomingRecurringWidget: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 4)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
         } header: {
             Text("Upcoming Expenses")
                 .font(.subheadline)
@@ -106,7 +103,7 @@ private struct UpcomingRecurringCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground))
+        .background(.sageBackground)
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityDescription)

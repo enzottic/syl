@@ -4,11 +4,35 @@ enum DashboardCardStyle {
     static let cornerRadius: CGFloat = 24
 }
 
+struct DashboardCardHeader: View {
+    let title: LocalizedStringKey
+    let detail: Text
+
+    var body: some View {
+        let heading = Text(title).font(.headline)
+        let caption = detail.font(.footnote).foregroundStyle(DaylightBackground.secondaryLabel)
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                heading
+                Spacer(minLength: 8)
+                caption
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                heading
+                caption
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 extension DashboardWidget {
     var title: LocalizedStringKey {
         switch self {
-        case .monthlyOverview: "Monthly Overview"
-        case .categories: "Categories"
+        case .categories: "Budget"
+        case .thisWeek: "This Week"
         case .expenseCalendar: "Expense Calendar"
         case .mostSpentTags: "Top Tags"
         case .upcomingRecurring: "Upcoming Expenses"
@@ -18,8 +42,8 @@ extension DashboardWidget {
 
     var symbol: String {
         switch self {
-        case .monthlyOverview: "chart.pie"
         case .categories: "chart.bar"
+        case .thisWeek: "calendar.day.timeline.left"
         case .expenseCalendar: "calendar"
         case .mostSpentTags: "tag"
         case .upcomingRecurring: "arrow.trianglehead.2.clockwise.rotate.90"

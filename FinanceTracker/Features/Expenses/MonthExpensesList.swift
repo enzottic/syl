@@ -28,8 +28,7 @@ struct MonthExpensesList: View {
                 systemImage: searchText.isEmpty ? "receipt" : "magnifyingglass"
             )
         } else {
-            List { ExpenseList(expenses: matches, groupedByDay: true) }
-                .scrollContentBackground(.hidden)
+            SageList { ExpenseList(expenses: matches, groupedByDay: true) }
         }
     }
 }

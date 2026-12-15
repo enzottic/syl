@@ -1,8 +1,8 @@
 import SwiftUI
 import SageKit
 
-struct OnboardingBackground: View {
-    let isFinishing: Bool
+struct DaylightBackground: View {
+    var isFinishing = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
