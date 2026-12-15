@@ -48,7 +48,6 @@ struct ArcProgressGauge<Content: View>: View {
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text(clampedProgress, format: .percent.precision(.fractionLength(0))))
     }
-
 }
 
 private extension Comparable {

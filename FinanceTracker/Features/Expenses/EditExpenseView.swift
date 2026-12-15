@@ -116,7 +116,7 @@ struct EditExpenseView: View {
         }
         if let recurringRule, amount != recurringRule.amount,
            !MonetaryAmount.isValid(amount, currencyCode: currencyCode, requiresPositive: true) {
-            saveErrorMessage = MonetaryAmount.validationMessage(currencyCode: currencyCode, requiresPositive: true)
+            saveErrorMessage = MonetaryAmount.validationMessage
             return
         }
 

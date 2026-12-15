@@ -9,8 +9,11 @@ struct CategorySpotlightEntryView: View {
     private var status: BudgetStatus { entry.status }
     private var isSavings: Bool { entry.category.budgetGoal == .target }
     private var color: Color { entry.category.color(in: categoryColors) }
+    private var currencyCode: String {
+        entry.currencyCode ?? LedgerCurrency.currentCode ?? "USD"
+    }
     private var wholeCurrency: FloatingPointFormatStyle<Double>.Currency {
-        .currency(code: entry.currencyCode ?? LedgerCurrency.currentCode ?? "USD").precision(.fractionLength(0))
+        .currency(code: currencyCode).precision(.fractionLength(0))
     }
 
     var body: some View {
@@ -52,17 +55,13 @@ struct CategorySpotlightEntryView: View {
     }
 
     private var remainingText: some View {
-        let text: Text
-        let style: Color
-        switch status {
-        case .noBudget: (text, style) = (Text("No budget set"), .primary)
-        case .noTarget: (text, style) = (Text("No savings target"), .primary)
-        case .underBudget(let remaining): (text, style) = (Text("\(remaining.formatted(wholeCurrency)) left"), .green)
-        case .overBudget(let amount): (text, style) = (Text("\(amount.formatted(wholeCurrency)) over"), .red)
-        case .belowTarget(let remaining): (text, style) = (Text("\(remaining.formatted(wholeCurrency)) to go"), .primary)
-        case .targetReached: (text, style) = (Text("Target reached"), .green)
+        let style: Color = switch status {
+        case .underBudget, .targetReached: .green
+        case .overBudget: .red
+        case .noBudget, .noTarget, .belowTarget: .primary
         }
-        return text.foregroundStyle(style)
+        return Text(status.compactSummary(currencyCode: currencyCode))
+            .foregroundStyle(style)
     }
 }
 
@@ -97,7 +96,9 @@ struct CategorySpotlightWidget: Widget {
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: kind, intent: CategorySpotlightAppIntent.self, provider: CategorySpotlightProvider()) { entry in
-            entry.widgetContent { CategorySpotlightEntryView(entry: entry) }
+            WidgetEntryContainer(entry: entry) {
+                CategorySpotlightEntryView(entry: entry)
+            }
         }
         .configurationDisplayName("Category Spotlight")
         .description(Text("Track spending for a specific budget category"))

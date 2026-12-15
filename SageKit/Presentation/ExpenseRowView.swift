@@ -1,5 +1,6 @@
 import SwiftUI
 
+/// The expense row from Syl's lists, shared with Siri's result cards.
 public struct ExpenseRowView: View {
     @Environment(\.self) private var environment
 
@@ -79,7 +80,9 @@ public struct ExpenseRowView: View {
                         .lineLimit(1)
 
                     if isRecurring {
-                        recurringMark
+                        Image(systemName: "arrow.trianglehead.2.clockwise")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -91,11 +94,5 @@ public struct ExpenseRowView: View {
                 .fontWeight(.medium)
         }
         .padding(.vertical, 4)
-    }
-
-    private var recurringMark: some View {
-        Image(systemName: "arrow.trianglehead.2.clockwise")
-            .font(.caption2)
-            .foregroundStyle(.secondary)
     }
 }

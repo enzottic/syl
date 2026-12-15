@@ -94,7 +94,7 @@ struct SageApp: App {
             .task {
                 // Local notifications deliver while suspended; this only replenishes the horizon.
                 while !Task.isCancelled {
-                    do { try await Task.sleep(for: .seconds(3_600)) } catch { return }
+                    guard (try? await Task.sleep(for: .seconds(3_600))) != nil else { return }
                     ledgerUpdates?.refreshReminders()
                 }
             }
@@ -175,15 +175,7 @@ private struct DataStoreRecoveryView: View {
     }
 
     private var supportURL: URL? {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
-        var components = URLComponents()
-        components.scheme = "mailto"
-        components.path = "contact@getsyl.app"
-        components.queryItems = [
-            URLQueryItem(name: "subject", value: "Syl can't open its data"),
-            URLQueryItem(name: "body", value: "\n\n\n--- Please do not remove the info below ---\nSyl \(version) · iOS \(UIDevice.current.systemVersion) · \(errorCode)")
-        ]
-        return components.url
+        SupportEmail.url(subject: "Syl can't open its data", includeBuild: false, detail: errorCode)
     }
 
     var body: some View {

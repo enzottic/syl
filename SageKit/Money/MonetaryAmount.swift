@@ -4,9 +4,7 @@ import Foundation
 public enum MonetaryAmount {
     public static let maximumMagnitude: Double = 1_000_000_000
 
-    public static func validationMessage(currencyCode: String, requiresPositive: Bool = false) -> String {
-        return "Please enter a valid amount"
-    }
+    public static let validationMessage = "Please enter a valid amount"
 
     /// Check minor units before converting to Double, which can hide extra digits.
     static func ledgerValue(_ amount: Decimal, currencyCode: String) -> Double? {

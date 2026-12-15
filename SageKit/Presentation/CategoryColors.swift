@@ -17,26 +17,24 @@ public struct CategoryColors: Equatable {
         savings: Color("SavingColor")
     )
 
-    private static let needsKey = "categoryColorNeeds"
-    private static let wantsKey = "categoryColorWants"
-    private static let savingsKey = "categoryColorSavings"
+    private typealias Keys = SagePreferences.Keys
 
     public static func load(from defaults: UserDefaults = SagePreferences.defaults) -> CategoryColors {
-        return CategoryColors(
-            needs: defaults.sageColor(forKey: needsKey) ?? Self.default.needs,
-            wants: defaults.sageColor(forKey: wantsKey) ?? Self.default.wants,
-            savings: defaults.sageColor(forKey: savingsKey) ?? Self.default.savings
+        CategoryColors(
+            needs: defaults.sageColor(forKey: Keys.needsColor) ?? Self.default.needs,
+            wants: defaults.sageColor(forKey: Keys.wantsColor) ?? Self.default.wants,
+            savings: defaults.sageColor(forKey: Keys.savingsColor) ?? Self.default.savings
         )
     }
 
     public func save(to defaults: UserDefaults) {
-        defaults.setSageColor(needs, forKey: Self.needsKey)
-        defaults.setSageColor(wants, forKey: Self.wantsKey)
-        defaults.setSageColor(savings, forKey: Self.savingsKey)
+        defaults.setSageColor(needs, forKey: Keys.needsColor)
+        defaults.setSageColor(wants, forKey: Keys.wantsColor)
+        defaults.setSageColor(savings, forKey: Keys.savingsColor)
     }
 
     public static func reset(in defaults: UserDefaults) {
-        for key in [needsKey, wantsKey, savingsKey] { defaults.removeObject(forKey: key) }
+        for key in [Keys.needsColor, Keys.wantsColor, Keys.savingsColor] { defaults.removeObject(forKey: key) }
     }
 
     public func color(for category: ExpenseCategory) -> Color {

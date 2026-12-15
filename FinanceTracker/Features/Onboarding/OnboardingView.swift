@@ -34,8 +34,6 @@ struct OnboardingView: View {
     @State private var notificationAuthorizationStatus: UNAuthorizationStatus = .notDetermined
     @State private var completionErrorMessage: String?
 
-    private var currencyCode: String { selectedCurrencyCode }
-
     enum OnboardingStep: Int, CaseIterable, Hashable {
         case welcome, budget, allocation, sync, tags, reminders, complete
 
@@ -205,7 +203,7 @@ struct OnboardingView: View {
     private var incomeHeader: some View {
         let editing = currentStep == .budget
         let value = (editing ? Int(incomeText) : monthlyIncome) ?? 0
-        let display = value.currencyString(code: currencyCode)
+        let display = value.currencyString(code: selectedCurrencyCode)
         let caption: LocalizedStringKey = currentStep == .complete ? "Monthly budget" : "Monthly income"
         let payLabel = Text("Take-home pay in")
             .foregroundStyle(OnboardingBackground.secondaryLabel)
@@ -267,7 +265,7 @@ struct OnboardingView: View {
     private func monthlyEquivalentLabel(_ amount: Int) -> some View {
         let label = Text("Monthly equivalent")
             .foregroundStyle(OnboardingBackground.secondaryLabel)
-        let value = Text(amount.currencyString(code: currencyCode))
+        let value = Text(amount.currencyString(code: selectedCurrencyCode))
             .fontWeight(.semibold)
             .monospacedDigit()
             .contentTransition(.numericText(value: Double(amount)))
@@ -344,14 +342,14 @@ struct OnboardingView: View {
                     .accessibilityIdentifier("onboarding-currency-\(code)")
             }
         } currentValueLabel: {
-            Text(currencyCode)
+            Text(selectedCurrencyCode)
         }
         .pickerStyle(.menu)
         .fontWeight(.semibold)
         .labelsHidden()
         .frame(minHeight: 44)
         .accessibilityIdentifier("onboarding-currency-picker")
-        .accessibilityValue(currencyCode)
+        .accessibilityValue(selectedCurrencyCode)
     }
 
     private var budgetSummary: some View {
@@ -362,7 +360,7 @@ struct OnboardingView: View {
         func row(_ title: LocalizedStringKey, icon: String, percentage: Double) -> some View {
             BudgetSummaryRow(
                 title: title, icon: icon, percentage: percentage, showsPercentage: !showsBarPercentages,
-                income: income, currencyCode: currencyCode
+                income: income, currencyCode: selectedCurrencyCode
             )
         }
 
@@ -419,43 +417,15 @@ struct OnboardingView: View {
     private var remindersPage: some View {
         VStack(alignment: .leading, spacing: 28) {
             VStack(alignment: .leading, spacing: 24) {
-                Toggle(isOn: Binding(
-                    get: { recurringRemindersEnabled && notificationAuthorizationStatus != .denied },
-                    set: {
-                        recurringRemindersEnabled = $0
-                        if $0 { requestNotificationPermission() }
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Recurring expenses")
-                            .font(.headline)
-                        Text("Get a reminder before recurring expenses are due.")
-                            .font(.subheadline)
-                            .foregroundStyle(OnboardingBackground.secondaryLabel)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityIdentifier("onboarding-recurring-reminders-toggle")
+                reminderToggle("Recurring expenses", description: "Get a reminder before recurring expenses are due.",
+                               isOn: $recurringRemindersEnabled)
+                    .accessibilityIdentifier("onboarding-recurring-reminders-toggle")
 
                 Divider()
 
-                Toggle(isOn: Binding(
-                    get: { dailyReminderEnabled && notificationAuthorizationStatus != .denied },
-                    set: {
-                        dailyReminderEnabled = $0
-                        if $0 { requestNotificationPermission() }
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Daily reminder")
-                            .font(.headline)
-                        Text("Remember to add your expenses at the end of the day.")
-                            .font(.subheadline)
-                            .foregroundStyle(OnboardingBackground.secondaryLabel)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityIdentifier("onboarding-daily-reminder-toggle")
+                reminderToggle("Daily reminder", description: "Remember to add your expenses at the end of the day.",
+                               isOn: $dailyReminderEnabled)
+                    .accessibilityIdentifier("onboarding-daily-reminder-toggle")
             }
             .disabled(requestingNotificationPermission || notificationAuthorizationStatus == .denied)
             .tint(.sage)
@@ -467,6 +437,26 @@ struct OnboardingView: View {
                 Text(notificationPermissionError)
                     .font(.subheadline)
                     .foregroundStyle(OnboardingBackground.secondaryLabel)
+            }
+        }
+    }
+
+    private func reminderToggle(_ title: LocalizedStringKey, description: LocalizedStringKey,
+                                isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: Binding(
+            get: { isOn.wrappedValue && notificationAuthorizationStatus != .denied },
+            set: {
+                isOn.wrappedValue = $0
+                if $0 { requestNotificationPermission() }
+            }
+        )) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                Text(description)
+                    .font(.subheadline)
+                    .foregroundStyle(OnboardingBackground.secondaryLabel)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -497,9 +487,7 @@ struct OnboardingView: View {
         notificationPermissionError = nil
         requestingNotificationPermission = true
         Task { @MainActor in
-            defer {
-                requestingNotificationPermission = false
-            }
+            defer { requestingNotificationPermission = false }
             do {
                 notificationAuthorizationStatus = try await UNNotificationClient().requestPermissionIfNeeded()
             } catch {
@@ -531,7 +519,7 @@ struct OnboardingView: View {
             return
         }
 
-        config.ledgerCurrencyCode = currencyCode
+        config.ledgerCurrencyCode = selectedCurrencyCode
         config.totalMonthlyIncome = monthlyIncome
         config.allocation = allocation
         config.billRemindersEnabled = recurringRemindersEnabled

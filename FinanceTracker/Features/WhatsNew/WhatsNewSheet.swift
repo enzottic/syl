@@ -27,7 +27,6 @@ struct WhatsNewSheet: View {
                             )
                         }
                     }
-                    
                 }
                 .padding(.horizontal, 32)
                 .padding(.top, 48)

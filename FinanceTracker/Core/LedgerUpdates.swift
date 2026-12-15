@@ -155,12 +155,7 @@ final class LedgerUpdates {
         guard isOnboarded() else { return }
 
         do {
-            guard let snapshot = try WatchSnapshotBuilder.makeSnapshot(
-                container: container,
-                categoryColors: configuration.categoryColors,
-                currencyCode: configuration.ledgerCurrencyCode,
-                budget: configuration.budget
-            ) else { return }
+            guard let snapshot = try WatchSnapshotBuilder.makeSnapshot(container: container, configuration: configuration) else { return }
             send(snapshot)
         } catch {
             Self.logger.error("Could not prepare Watch snapshot: \(error.localizedDescription)")

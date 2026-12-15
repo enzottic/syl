@@ -3,9 +3,9 @@ import SwiftUI
 struct DashboardWidgetOrderSheet: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.dismiss) private var dismiss
-    @State private var orderBeforeReset: [DashboardWidgetID]?
+    @State private var orderBeforeReset: [DashboardWidget]?
 
-    private var order: [DashboardWidgetID] { config.dashboardWidgetOrder }
+    private var order: [DashboardWidget] { config.dashboardWidgetOrder }
 
     var body: some View {
         NavigationStack {
@@ -45,9 +45,9 @@ struct DashboardWidgetOrderSheet: View {
                 Section {
                     Button("Reset to Default") {
                         orderBeforeReset = order
-                        config.dashboardWidgetOrder = DashboardWidgetID.defaultOrder
+                        config.dashboardWidgetOrder = DashboardWidget.defaultOrder
                     }
-                    .disabled(order == DashboardWidgetID.defaultOrder)
+                    .disabled(order == DashboardWidget.defaultOrder)
                     if let previous = orderBeforeReset {
                         Button("Undo Reset") {
                             config.dashboardWidgetOrder = previous
@@ -72,7 +72,7 @@ struct DashboardWidgetOrderSheet: View {
         .presentationDragIndicator(.visible)
     }
 
-    private func move(_ widget: DashboardWidgetID, by offset: Int) {
+    private func move(_ widget: DashboardWidget, by offset: Int) {
         guard let index = order.firstIndex(of: widget), order.indices.contains(index + offset) else { return }
         var updated = order
         updated.swapAt(index, index + offset)

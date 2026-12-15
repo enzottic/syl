@@ -85,12 +85,7 @@ final class ExpenseEntryTests: XCTestCase {
         dragDown(from: app.staticTexts["Amount"].firstMatch)
         let discard = app.buttons["discard-expense-button"].firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
-        // A confirmation popover uses outside taps instead of a Cancel row.
-        if app.popovers.firstMatch.exists {
-            app.otherElements["PopoverDismissRegion"].firstMatch.tap()
-        } else {
-            app.buttons["Keep Editing"].firstMatch.tap()
-        }
+        keepEditing()
         XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
         app.buttons["expense-back-button"].tap()
         XCTAssertEqual(app.textFields["expense-name-field"].value as? String, "Groceries")
@@ -123,11 +118,7 @@ final class ExpenseEntryTests: XCTestCase {
         showAll.tap()
         let discard = app.buttons["discard-expense-changes-button"].firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 5))
-        if app.popovers.firstMatch.exists {
-            app.otherElements["PopoverDismissRegion"].firstMatch.tap()
-        } else {
-            app.buttons["Keep Editing"].firstMatch.tap()
-        }
+        keepEditing()
         XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
         XCTAssertTrue((note.value as? String)?.contains("Draft") == true)
         app.buttons["back-expense-button"].tap()
@@ -153,6 +144,17 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(showAll.waitForNonExistence(timeout: 5))
         app.buttons["Next Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForExistence(timeout: 5))
+    }
+
+    private func keepEditing() {
+        let popover = app.popovers.firstMatch
+        guard popover.exists else {
+            app.buttons["Keep Editing"].firstMatch.tap()
+            return
+        }
+        // The dismiss region's center can land on Discard at larger text sizes.
+        let y: CGFloat = popover.frame.midY <= app.frame.midY ? 0.9 : 0.1
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
     }
 
     private func dragDown(from title: XCUIElement) {

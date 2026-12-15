@@ -425,7 +425,6 @@ private extension StatsView {
 
     private func historyChart(periods: [SpendingPeriodData]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            
             Text("Spending History").font(.headline)
             
             Picker("Breakdown", selection: $timeframe) {
@@ -467,7 +466,6 @@ private extension StatsView {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("stats-history-chart")
-            
         }
         .padding(16)
         .background(.cardBackground, in: .rect(cornerRadius: 15))

@@ -106,7 +106,7 @@ private struct DashboardWidgets: View {
     }
 
     @ViewBuilder
-    private func gridCard(_ id: DashboardWidgetID, cards: Cards) -> some View {
+    private func gridCard(_ id: DashboardWidget, cards: Cards) -> some View {
         if id == .categories {
             widget(id, cards: cards, grid: true)
         } else {
@@ -115,12 +115,12 @@ private struct DashboardWidgets: View {
             }
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: id == .monthlyOverview ? .center : .topLeading)
-            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+            .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: DashboardCardStyle.cornerRadius))
         }
     }
 
     @ViewBuilder
-    private func widget(_ id: DashboardWidgetID, cards: Cards, grid: Bool) -> some View {
+    private func widget(_ id: DashboardWidget, cards: Cards, grid: Bool) -> some View {
         switch id {
         case .monthlyOverview:
             MonthlyOverviewWidget(totalSpent: cards.totals.total, change: cards.change)

@@ -17,7 +17,7 @@ struct CategoryUtilizationWidget: View {
                     row(category)
                         .padding(16)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+                        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: DashboardCardStyle.cornerRadius))
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("dashboard-category-\(category.rawValue)")
                 }

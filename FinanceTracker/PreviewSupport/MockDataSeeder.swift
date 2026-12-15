@@ -2,7 +2,6 @@
 import Foundation
 import SageKit
 import SwiftData
-import UIKit
 
 nonisolated enum MockDataSeeder {
     static func seed(into context: ModelContext, seedsAppConfiguration: Bool = true) {
@@ -24,14 +23,14 @@ nonisolated enum MockDataSeeder {
             return cal.date(from: comps)!
         }
 
-        let shopping      = ExpenseTag(name: "Shopping",          uiColor: .systemYellow, emoji: "🛍️", symbolName: "bag.fill")
-        let dining        = ExpenseTag(name: "Dining",            uiColor: .systemOrange, emoji: "🍽️", symbolName: "fork.knife")
-        let entertainment = ExpenseTag(name: "Entertainment",     uiColor: .systemPink,   emoji: "🍿", symbolName: "film.fill")
-        let bills         = ExpenseTag(name: "Bills & Utilities", uiColor: .systemBlue,   emoji: "🏠", symbolName: "house.fill")
-        let groceries     = ExpenseTag(name: "Groceries",         uiColor: .systemGreen,  emoji: "🥗", symbolName: "basket.fill")
-        let subscriptions = ExpenseTag(name: "Subscriptions",     uiColor: .systemTeal,   emoji: "💻", symbolName: "play.rectangle.fill")
-        let travel        = ExpenseTag(name: "Travel",            uiColor: .systemPurple, emoji: "✈️", symbolName: "airplane")
-        let other         = ExpenseTag(name: "Other",             uiColor: .systemGray,   emoji: "🔖", symbolName: "ellipsis.circle.fill")
+        let shopping = ExpenseTag.shopping
+        let dining = ExpenseTag.dining
+        let entertainment = ExpenseTag.entertainment
+        let bills = ExpenseTag.billsAndUtils
+        let groceries = ExpenseTag.groceries
+        let subscriptions = ExpenseTag.subscriptions
+        let travel = ExpenseTag.travel
+        let other = ExpenseTag.other
 
         for tag in [shopping, dining, entertainment, bills, groceries, subscriptions, travel, other] {
             context.insert(tag)
@@ -298,8 +297,8 @@ nonisolated enum MockDataSeeder {
     private static func seedAppConfiguration() {
         let defaults = SagePreferences.defaults
         let values: [String: Any] = [
-            "totalMonthlyIncome": 5000, "needsPercent": 0.5,
-            "wantsPercent": 0.3, "savingsPercent": 0.2,
+            SagePreferences.Keys.totalMonthlyIncome: 5000, SagePreferences.Keys.needsPercent: 0.5,
+            SagePreferences.Keys.wantsPercent: 0.3, SagePreferences.Keys.savingsPercent: 0.2,
         ]
         for (key, value) in values where defaults.object(forKey: key) == nil {
             defaults.set(value, forKey: key)

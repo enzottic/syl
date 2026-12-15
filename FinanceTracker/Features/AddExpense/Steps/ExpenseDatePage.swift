@@ -37,9 +37,7 @@ struct ExpenseDatePage: View {
                     .tint(.sageTint)
                     .fixedSize(horizontal: false, vertical: true)
                     // Animate the surrounding page and sheet, not the native calendar's layout.
-                    .transaction { transaction in
-                        transaction.animation = nil
-                    }
+                    .transaction { $0.animation = nil }
                     .padding(.horizontal, 8)
                     .padding(.bottom, 8)
             }
@@ -89,11 +87,8 @@ struct ExpenseDatePage: View {
             .padding(16)
             .background(.cardBackground, in: .rect(cornerRadius: 16))
         }
-        .onChange(of: allowsRecurrence, initial: true) {
-            disableDisallowedRecurrence()
-        }
-        .onChange(of: isRecurring) {
-            disableDisallowedRecurrence()
+        .onChange(of: !allowsRecurrence && isRecurring, initial: true) { _, disallowed in
+            if disallowed { isRecurring = false }
         }
     }
 
@@ -101,11 +96,5 @@ struct ExpenseDatePage: View {
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(spacing: 12))
-    }
-
-    private func disableDisallowedRecurrence() {
-        if !allowsRecurrence && isRecurring {
-            isRecurring = false
-        }
     }
 }

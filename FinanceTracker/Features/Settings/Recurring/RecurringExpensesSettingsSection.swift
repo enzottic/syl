@@ -9,11 +9,7 @@ struct RecurringExpensesSettingsSection: View {
     @Query private var rules: [RecurringExpenseRule]
 
     private var sortedRules: [RecurringExpenseRule] {
-        rules.sorted {
-            let a = $0.nextOccurrence() ?? .distantFuture
-            let b = $1.nextOccurrence() ?? .distantFuture
-            return a < b
-        }
+        rules.sorted { ($0.nextOccurrence() ?? .distantFuture) < ($1.nextOccurrence() ?? .distantFuture) }
     }
 
     @State private var ruleToEdit: RecurringExpenseRule? = nil
@@ -35,7 +31,7 @@ struct RecurringExpensesSettingsSection: View {
                             .onTapGesture { ruleToEdit = rule }
                             .swipeActions {
                                 Button("Delete") { ruleToDelete = rule }
-                                .tint(.red)
+                                    .tint(.red)
                             }
                             .contextMenu {
                                 Button("Edit") { ruleToEdit = rule }
@@ -131,8 +127,7 @@ private struct RecurringRuleRow: View {
     }
 
     private func isImminent(_ date: Date) -> Bool {
-        let days = UpcomingExpenseDays.count(until: date)
-        return days <= 3
+        UpcomingExpenseDays.count(until: date) <= 3
     }
 }
 

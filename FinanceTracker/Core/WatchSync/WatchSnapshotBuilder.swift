@@ -4,6 +4,15 @@ import SageKit
 
 @MainActor
 enum WatchSnapshotBuilder {
+    static func makeSnapshot(container: ModelContainer, configuration: AppConfiguration) throws -> WatchSnapshot? {
+        try makeSnapshot(
+            container: container,
+            categoryColors: configuration.categoryColors,
+            currencyCode: configuration.ledgerCurrencyCode,
+            budget: configuration.budget
+        )
+    }
+
     /// Returns nil when the calendar can't describe the current month.
     static func makeSnapshot(
         container: ModelContainer,

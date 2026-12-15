@@ -47,19 +47,19 @@ struct PrivacyWebView: View {
                 ContentUnavailableView("Privacy policy unavailable", systemImage: "exclamationmark.triangle")
             }
         }
-            .navigationTitle("Privacy")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    Button {
-                        isReaderMode.toggle()
-                    } label: {
-                        Image(systemName: isReaderMode ? "doc.plaintext.fill" : "doc.plaintext")
-                    }
-                    .accessibilityLabel(isReaderMode ? "Turn off reader mode" : "Turn on reader mode")
-                    .accessibilityValue(isReaderMode ? "On" : "Off")
+        .navigationTitle("Privacy")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .navigationBarTrailing) {
+                Button {
+                    isReaderMode.toggle()
+                } label: {
+                    Image(systemName: isReaderMode ? "doc.plaintext.fill" : "doc.plaintext")
                 }
+                .accessibilityLabel(isReaderMode ? "Turn off reader mode" : "Turn on reader mode")
+                .accessibilityValue(isReaderMode ? "On" : "Off")
             }
+        }
     }
 }
 

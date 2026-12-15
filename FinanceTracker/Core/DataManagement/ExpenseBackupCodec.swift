@@ -46,45 +46,10 @@ nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
         var recurrenceTimeZoneIdentifier: String?
         var recurrenceEffectiveDateSecondsSince2001: Double?
 
-        init(id: String, name: String, amount: String, category: String, note: String, tagIDs: [String],
-                    frequency: String, startDateSecondsSince2001: Double, endDateSecondsSince2001: Double? = nil,
-                    lastGeneratedDateSecondsSince2001: Double? = nil, recurrenceTimeZoneIdentifier: String? = nil,
-                    recurrenceEffectiveDateSecondsSince2001: Double? = nil) {
-            self.id = id
-            self.name = name
-            self.amount = amount
-            self.category = category
-            self.note = note
-            self.tagIDs = tagIDs
-            self.frequency = frequency
-            self.startDateSecondsSince2001 = startDateSecondsSince2001
-            self.endDateSecondsSince2001 = endDateSecondsSince2001
-            self.lastGeneratedDateSecondsSince2001 = lastGeneratedDateSecondsSince2001
-            self.recurrenceTimeZoneIdentifier = recurrenceTimeZoneIdentifier
-            self.recurrenceEffectiveDateSecondsSince2001 = recurrenceEffectiveDateSecondsSince2001
-        }
-
         private enum CodingKeys: String, CodingKey {
             case id, name, amount, category, note, tagIDs, frequency, startDateSecondsSince2001,
                  endDateSecondsSince2001, lastGeneratedDateSecondsSince2001, recurrenceTimeZoneIdentifier,
                  recurrenceEffectiveDateSecondsSince2001
-        }
-
-        init(from decoder: Decoder) throws {
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            id = try values.decode(String.self, forKey: .id)
-            name = try values.decode(String.self, forKey: .name)
-            amount = try values.decode(String.self, forKey: .amount)
-            category = try values.decode(String.self, forKey: .category)
-            note = try values.decode(String.self, forKey: .note)
-            tagIDs = try values.decode([String].self, forKey: .tagIDs)
-            frequency = try values.decode(String.self, forKey: .frequency)
-            startDateSecondsSince2001 = try values.decode(Double.self, forKey: .startDateSecondsSince2001)
-            // A missing cursor or boundary must not silently restart an imported schedule.
-            endDateSecondsSince2001 = try values.decode(Double?.self, forKey: .endDateSecondsSince2001)
-            lastGeneratedDateSecondsSince2001 = try values.decode(Double?.self, forKey: .lastGeneratedDateSecondsSince2001)
-            recurrenceTimeZoneIdentifier = try values.decode(String?.self, forKey: .recurrenceTimeZoneIdentifier)
-            recurrenceEffectiveDateSecondsSince2001 = try values.decode(Double?.self, forKey: .recurrenceEffectiveDateSecondsSince2001)
         }
 
         func encode(to encoder: Encoder) throws {
@@ -109,17 +74,6 @@ nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
         var name: String
         var appearance: Appearance?
 
-        init(id: String, name: String, appearance: Appearance? = nil) {
-            self.id = id
-            self.name = name
-            self.appearance = appearance
-        }
-
-        @MainActor init(tag: ExpenseTag) throws {
-            id = tag.id.uuidString.lowercased()
-            name = tag.name
-            appearance = try Appearance(color: tag.uiColor, emoji: tag.emoji, symbolName: tag.symbolName)
-        }
 
         struct Appearance: Codable, Equatable, Sendable {
             var emoji: String
@@ -164,39 +118,9 @@ nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
         var recurringOccurrenceKey: String?
         var userEditedAtSecondsSince2001: Double?
 
-        init(id: String, name: String, dateSecondsSince2001: Double, amount: String, category: String,
-                    note: String, tagIDs: [String], recurringExpenseID: String? = nil, recurringOccurrenceKey: String? = nil,
-                    userEditedAtSecondsSince2001: Double? = nil) {
-            self.id = id
-            self.name = name
-            self.dateSecondsSince2001 = dateSecondsSince2001
-            self.amount = amount
-            self.category = category
-            self.note = note
-            self.tagIDs = tagIDs
-            self.recurringExpenseID = recurringExpenseID
-            self.recurringOccurrenceKey = recurringOccurrenceKey
-            self.userEditedAtSecondsSince2001 = userEditedAtSecondsSince2001
-        }
-
         private enum CodingKeys: String, CodingKey {
             case id, name, dateSecondsSince2001, amount, category, note, tagIDs, recurringExpenseID, recurringOccurrenceKey
             case userEditedAtSecondsSince2001
-        }
-
-        init(from decoder: Decoder) throws {
-            let values = try decoder.container(keyedBy: CodingKeys.self)
-            id = try values.decode(String.self, forKey: .id)
-            name = try values.decode(String.self, forKey: .name)
-            dateSecondsSince2001 = try values.decode(Double.self, forKey: .dateSecondsSince2001)
-            amount = try values.decode(String.self, forKey: .amount)
-            category = try values.decode(String.self, forKey: .category)
-            note = try values.decode(String.self, forKey: .note)
-            tagIDs = try values.decode([String].self, forKey: .tagIDs)
-            // decode(Optional.self), rather than decodeIfPresent, requires the nullable keys.
-            recurringExpenseID = try values.decode(String?.self, forKey: .recurringExpenseID)
-            recurringOccurrenceKey = try values.decode(String?.self, forKey: .recurringOccurrenceKey)
-            userEditedAtSecondsSince2001 = try values.decodeIfPresent(Double.self, forKey: .userEditedAtSecondsSince2001)
         }
 
         func encode(to encoder: Encoder) throws {
@@ -220,6 +144,50 @@ nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
             guard let rawRule = recurringExpenseID, let rule = UUID(uuidString: rawRule) else { return nil }
             return recurringOccurrenceKey ?? RecurringExpenseOccurrence.safeKey(ruleID: rule, scheduledDate: date)
         }
+    }
+}
+
+nonisolated extension ExpenseBackup.Rule {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        amount = try values.decode(String.self, forKey: .amount)
+        category = try values.decode(String.self, forKey: .category)
+        note = try values.decode(String.self, forKey: .note)
+        tagIDs = try values.decode([String].self, forKey: .tagIDs)
+        frequency = try values.decode(String.self, forKey: .frequency)
+        startDateSecondsSince2001 = try values.decode(Double.self, forKey: .startDateSecondsSince2001)
+        // A missing cursor or boundary must not silently restart an imported schedule.
+        endDateSecondsSince2001 = try values.decode(Double?.self, forKey: .endDateSecondsSince2001)
+        lastGeneratedDateSecondsSince2001 = try values.decode(Double?.self, forKey: .lastGeneratedDateSecondsSince2001)
+        recurrenceTimeZoneIdentifier = try values.decode(String?.self, forKey: .recurrenceTimeZoneIdentifier)
+        recurrenceEffectiveDateSecondsSince2001 = try values.decode(Double?.self, forKey: .recurrenceEffectiveDateSecondsSince2001)
+    }
+}
+
+extension ExpenseBackup.Tag {
+    @MainActor init(tag: ExpenseTag) throws {
+        id = tag.id.uuidString.lowercased()
+        name = tag.name
+        appearance = try Appearance(color: tag.uiColor, emoji: tag.emoji, symbolName: tag.symbolName)
+    }
+}
+
+nonisolated extension ExpenseBackup.Record {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(String.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        dateSecondsSince2001 = try values.decode(Double.self, forKey: .dateSecondsSince2001)
+        amount = try values.decode(String.self, forKey: .amount)
+        category = try values.decode(String.self, forKey: .category)
+        note = try values.decode(String.self, forKey: .note)
+        tagIDs = try values.decode([String].self, forKey: .tagIDs)
+        // decode(Optional.self), rather than decodeIfPresent, requires the nullable keys.
+        recurringExpenseID = try values.decode(String?.self, forKey: .recurringExpenseID)
+        recurringOccurrenceKey = try values.decode(String?.self, forKey: .recurringOccurrenceKey)
+        userEditedAtSecondsSince2001 = try values.decodeIfPresent(Double.self, forKey: .userEditedAtSecondsSince2001)
     }
 }
 

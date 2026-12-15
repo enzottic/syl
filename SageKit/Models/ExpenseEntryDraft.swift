@@ -58,7 +58,7 @@ public struct ExpenseEntryDraft {
         }
         guard let amount,
               amount == originalAmount || MonetaryAmount.isValid(amount, currencyCode: currencyCode, requiresPositive: isRecurring) else {
-            throw ValidationError.invalidAmount(currencyCode: currencyCode, requiresPositive: isRecurring)
+            throw ValidationError.invalidAmount
         }
         // Recurrence keys require a finite date representable at CloudKit's millisecond precision.
         guard date.timeIntervalSinceReferenceDate.isFinite,
@@ -70,15 +70,15 @@ public struct ExpenseEntryDraft {
 
     public nonisolated enum ValidationError: LocalizedError, Equatable {
         case missingName
-        case invalidAmount(currencyCode: String, requiresPositive: Bool)
+        case invalidAmount
         case invalidDate
 
         public var errorDescription: String? {
             switch self {
             case .missingName:
                 "Please enter an expense name"
-            case .invalidAmount(let currencyCode, let requiresPositive):
-                MonetaryAmount.validationMessage(currencyCode: currencyCode, requiresPositive: requiresPositive)
+            case .invalidAmount:
+                MonetaryAmount.validationMessage
             case .invalidDate:
                 "Please enter a valid expense date"
             }

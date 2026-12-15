@@ -108,7 +108,7 @@ final class AppConfiguration {
         case billReminderTimeMinutes, dailyExpenseReminderEnabled, dailyExpenseReminderTimeMinutes
     }
 
-    var dashboardWidgetOrder = DashboardWidgetID.defaultOrder {
+    var dashboardWidgetOrder = DashboardWidget.defaultOrder {
         didSet { defaults?.set(dashboardWidgetOrder.map(\.rawValue), forKey: LocalKey.dashboardWidgetOrder.rawValue) }
     }
 
@@ -201,7 +201,7 @@ final class AppConfiguration {
         appearance = defaults.string(forKey: Key.appearance.storageKey).flatMap(Appearance.init(rawValue:)) ?? .system
         tagging = SmartTaggingMode.stored(in: defaults) ?? .history
         budget = MonthlyBudget(defaults: defaults)
-        dashboardWidgetOrder = DashboardWidgetID.resolvedOrder(
+        dashboardWidgetOrder = DashboardWidget.resolvedOrder(
             defaults.stringArray(forKey: LocalKey.dashboardWidgetOrder.rawValue) ?? []
         )
         categoryColors = CategoryColors.load(from: defaults)
@@ -286,7 +286,7 @@ final class AppConfiguration {
         hasCompletedSetupOnAnotherDevice = false
         categoryColors = .default
         expenseColorSource = .category
-        dashboardWidgetOrder = DashboardWidgetID.defaultOrder
+        dashboardWidgetOrder = DashboardWidget.defaultOrder
         billRemindersEnabled = false
         hideBillReminderDetails = true
         dailyExpenseReminderEnabled = false

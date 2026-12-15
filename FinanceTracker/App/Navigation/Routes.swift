@@ -1,7 +1,7 @@
 import SwiftUI
 import SageKit
 
-enum SageTab: Equatable, Hashable {
+enum SageTab: Hashable {
     case home
     case expenses
     case stats
@@ -20,10 +20,19 @@ struct ExpenseEntryRequest: Identifiable {
     var receiptData: Data?
 }
 
-struct SageToast {
+struct SageToast: Equatable {
     enum Kind: Equatable { case progress, success, error }
+    let id = UUID()
     let message: String
     let kind: Kind
+
+    var accessibilityPrefix: String {
+        switch kind {
+        case .progress: "In progress"
+        case .success: "Success"
+        case .error: "Error"
+        }
+    }
 }
 
 extension View {

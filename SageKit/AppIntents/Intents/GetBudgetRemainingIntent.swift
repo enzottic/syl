@@ -1,6 +1,5 @@
 import Foundation
 import AppIntents
-import SwiftData
 import SwiftUI
 
 public struct GetBudgetRemainingIntent: AppIntent {

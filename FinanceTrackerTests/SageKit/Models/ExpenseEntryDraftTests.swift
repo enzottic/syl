@@ -92,7 +92,7 @@ struct ExpenseEntryDraftTests {
         #expect(draft.hasChanges)
         #expect(try draft.validate(currencyCode: "JPY", preserving: rule.amount) == 12.34)
         draft.amount = -12
-        #expect(throws: ExpenseEntryDraft.ValidationError.invalidAmount(currencyCode: "JPY", requiresPositive: true)) {
+        #expect(throws: ExpenseEntryDraft.ValidationError.invalidAmount) {
             try draft.validate(currencyCode: "JPY", preserving: rule.amount)
         }
         #expect(rule.note.isEmpty)
@@ -107,7 +107,7 @@ struct ExpenseEntryDraftTests {
         #expect(try draft.validate(currencyCode: "USD") == -12.34)
         #expect(draft.name == "  Refund  ")
         #expect(draft.note == "  Original\nreceipt  ")
-        #expect(throws: ExpenseEntryDraft.ValidationError.invalidAmount(currencyCode: "JPY", requiresPositive: false)) {
+        #expect(throws: ExpenseEntryDraft.ValidationError.invalidAmount) {
             try draft.validate(currencyCode: "JPY")
         }
         draft.amount = 1.234

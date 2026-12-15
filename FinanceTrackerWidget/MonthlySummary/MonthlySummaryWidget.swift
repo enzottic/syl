@@ -94,7 +94,7 @@ struct MonthlySummaryWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SpendingTimeline(preview: MonthlySummaryEntry.preview, load: MonthlySummaryEntry.load)) { entry in
-            entry.widgetContent {
+            WidgetEntryContainer(entry: entry) {
                 if let month = entry.month { MonthlySummaryEntryView(entry: entry, month: month) }
             }
         }

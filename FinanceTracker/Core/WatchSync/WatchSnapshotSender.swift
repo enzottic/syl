@@ -35,8 +35,7 @@ class WatchSnapshotSender: NSObject, WCSessionDelegate {
         }
     }
     
-    func sessionDidBecomeInactive(_ session: WCSession) {
-    }
+    func sessionDidBecomeInactive(_ session: WCSession) {}
     
     func sessionDidDeactivate(_ session: WCSession) {
         session.activate()

@@ -14,7 +14,7 @@ struct ToastPill: View {
         .padding(.vertical, 10)
         .glassEffect(.regular, in: .capsule)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(accessibilityPrefix): \(toast.message)")
+        .accessibilityLabel("\(toast.accessibilityPrefix): \(toast.message)")
     }
 
     @ViewBuilder
@@ -29,14 +29,6 @@ struct ToastPill: View {
         case .error:
             Image(systemName: "xmark.circle.fill")
                 .foregroundStyle(.red)
-        }
-    }
-
-    private var accessibilityPrefix: String {
-        switch toast.kind {
-        case .progress: return "In progress"
-        case .success: return "Success"
-        case .error: return "Error"
         }
     }
 }

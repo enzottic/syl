@@ -41,7 +41,9 @@ struct RecentExpensesWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: SpendingTimeline(preview: RecentExpensesEntry.preview, load: RecentExpensesEntry.load)) { entry in
-            entry.widgetContent { RecentExpensesEntryView(entry: entry) }
+            WidgetEntryContainer(entry: entry) {
+                RecentExpensesEntryView(entry: entry)
+            }
         }
         .configurationDisplayName("Recent Expenses")
         .description(Text("View your most recent expenses"))

@@ -214,7 +214,7 @@ struct AddExpenseSheet: View {
         }
         if currentStep == .amount {
             guard let amount = draft.amount, MonetaryAmount.isValid(amount, currencyCode: config.ledgerCurrencyCode) else {
-                errorMessage = MonetaryAmount.validationMessage(currencyCode: config.ledgerCurrencyCode)
+                errorMessage = MonetaryAmount.validationMessage
                 return
             }
         }

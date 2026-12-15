@@ -36,7 +36,7 @@ struct BudgetSettingsSection: View {
             } header: {
                 Text("Monthly Income")
             }
-            
+
             Section {
                 AllocationSlider(
                     title: "Wants", color: .want, icon: "cart.fill",

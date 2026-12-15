@@ -1,7 +1,10 @@
 import SwiftUI
-import SageKit
 
-extension DashboardWidgetID {
+enum DashboardCardStyle {
+    static let cornerRadius: CGFloat = 24
+}
+
+extension DashboardWidget {
     var title: LocalizedStringKey {
         switch self {
         case .monthlyOverview: "Monthly Overview"

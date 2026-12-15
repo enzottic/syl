@@ -35,7 +35,6 @@ struct TagPicker: View {
                 } label: {
                     TagCapsule(
                         tag: option,
-                        .medium,
                         aiSuggested: selected && aiSuggestedTagID == option.id,
                         isSelected: selected
                     )

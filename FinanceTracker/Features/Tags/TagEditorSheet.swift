@@ -58,8 +58,7 @@ struct TagEditorSheet: View {
     }
 
     private var budgetValidationMessage: String {
-        return MonetaryAmount.validationMessage(currencyCode: config.ledgerCurrencyCode, requiresPositive: true)
-            + " Turn off Monthly Budget to remove the limit."
+        MonetaryAmount.validationMessage + " Turn off Monthly Budget to remove the limit."
     }
     
     var body: some View {
@@ -174,7 +173,7 @@ struct TagEditorSheet: View {
                         .padding(.vertical, 10)
                         .background(RoundedRectangle(cornerRadius: 10).fill(.cardBackground))
                 }
-               
+
                 // Leave room for the system's medium-sheet scaling while keeping 44-point targets.
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 48), spacing: 8)], spacing: 8) {
                     ForEach(presetColors, id: \.color) { preset in
@@ -249,17 +248,15 @@ struct TagEditorSheet: View {
             .background(RoundedRectangle(cornerRadius: 16).fill(.cardBackground))
             .padding(.horizontal)
             
-            VStack(spacing: 12) {
-                Text(glyph: glyph, name: displayName)
-                    .font(.title3)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(Capsule().fill(color.quaternary))
-            }
-            .animation(.easeInOut(duration: 0.2), value: color)
-            .animation(.easeInOut(duration: 0.2), value: glyph)
+            Text(glyph: glyph, name: displayName)
+                .font(.title3)
+                .fontWeight(.semibold)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(color.quaternary))
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: color)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: glyph)
         }
         .padding(.bottom)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: hasBudget)

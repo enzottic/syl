@@ -87,7 +87,7 @@ public struct AddExpenseAppIntent: AppIntent {
             throw $amount.needsValueError("What's the amount?")
         }
         guard let expenseAmount = MonetaryAmount.ledgerValue(amount.amount, currencyCode: currencyCode) else {
-            throw $amount.needsValueError("\(MonetaryAmount.validationMessage(currencyCode: currencyCode))")
+            throw $amount.needsValueError("\(MonetaryAmount.validationMessage)")
         }
         var tagIDs = (tags ?? []).map(\.id)
         var wasTagSuggested = false
