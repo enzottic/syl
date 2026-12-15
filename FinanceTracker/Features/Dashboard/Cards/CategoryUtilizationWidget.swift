@@ -88,14 +88,8 @@ struct CategoryUtilizationWidget: View {
     }
 
     private func rowLabel(_ category: ExpenseCategory, amounts: Text, status: BudgetStatus) -> some View {
-        let symbol = switch category {
-        case .needs: "house"
-        case .wants: "heart"
-        case .savings: "leaf"
-        @unknown default: "circle"
-        }
         let name = HStack(spacing: 8) {
-            Image(systemName: symbol)
+            Image(systemName: category.symbolName)
                 .foregroundStyle(category.color(in: colors))
                 .accessibilityHidden(true)
             Text(category.rawValue).fontWeight(.semibold)

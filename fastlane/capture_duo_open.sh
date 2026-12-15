@@ -1,5 +1,5 @@
 #!/bin/bash
-# Captures the unfolded iPhone Duo's Stats screen for the App Store stats page.
+# Captures the unfolded iPhone Duo's spending comparison for the App Store.
 # The Duo simulator can only be unfolded by hand (in Device Hub), and running UI tests folds it,
 # so this launches the Debug app straight onto a tab with its -screenshot-tab flag instead.
 # Usage: capture_duo_open.sh <output dir> [derived data path]

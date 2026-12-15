@@ -18,6 +18,14 @@ public enum ExpenseCategory: String, CaseIterable, Codable, AppEnum {
         colors.color(for: self)
     }
 
+    public var symbolName: String {
+        switch self {
+        case .needs: "house"
+        case .wants: "heart"
+        case .savings: "leaf"
+        }
+    }
+
     public var budgetGoal: BudgetStatus.Goal {
         self == .savings ? .target : .limit
     }

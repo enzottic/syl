@@ -29,7 +29,7 @@ Capture fresh iPhone, iPhone Duo, iPad, and Apple Watch screenshots, then compos
 [bundle exec] fastlane ios capture_duo_open
 ```
 
-Capture the unfolded iPhone Duo's Stats screen (unfold the Duo in Device Hub first)
+Capture the unfolded iPhone Duo's spending comparison (unfold the Duo in Device Hub first)
 
 ### ios capture_watch
 

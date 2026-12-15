@@ -1,5 +1,27 @@
 import SwiftUI
 
+public struct ExpenseRowIcon: View {
+    private let glyph: TagGlyph?
+    private let color: Color
+
+    public init(glyph: TagGlyph?, color: Color) {
+        self.glyph = glyph
+        self.color = color
+    }
+
+    public var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10)
+                .fill(color.opacity(0.18))
+                .frame(width: 40, height: 40)
+            if let glyph {
+                TagGlyphView(glyph)
+                    .foregroundStyle(color)
+            }
+        }
+    }
+}
+
 /// The expense row from Syl's lists, shared with Siri's result cards.
 public struct ExpenseRowView: View {
     @Environment(\.self) private var environment
@@ -38,34 +60,24 @@ public struct ExpenseRowView: View {
 
     private var badgeColor: Color { tagColor ?? categoryColor }
 
-    private var badgeFill: Color { badgeColor.opacity(0.18) }
-
     private var dateLine: String {
         categoryName.map { "\($0) · \(date)" } ?? date
     }
 
     public var body: some View {
         HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10)
-                    .fill(badgeFill)
-                    .frame(width: 40, height: 40)
-                if let glyph {
-                    TagGlyphView(glyph)
-                        .foregroundStyle(badgeColor)
+            ExpenseRowIcon(glyph: glyph, color: badgeColor)
+                .overlay(alignment: .bottomTrailing) {
+                    if extraTagCount > 0 {
+                        Text("+\(extraTagCount)")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(badgeColor.legibleForeground(in: environment))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Capsule().fill(badgeColor))
+                            .offset(x: 4, y: 4)
+                    }
                 }
-            }
-            .overlay(alignment: .bottomTrailing) {
-                if extraTagCount > 0 {
-                    Text("+\(extraTagCount)")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(badgeColor.legibleForeground(in: environment))
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 1)
-                        .background(Capsule().fill(badgeColor))
-                        .offset(x: 4, y: 4)
-                }
-            }
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(name)

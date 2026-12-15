@@ -17,8 +17,10 @@ struct SageToolbar: ToolbarContent {
             .disabled(isNextDisabled)
         }
 
-        ToolbarItem(placement: .topBarTrailing) {
-            addButton
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            ToolbarItem(placement: .topBarTrailing) {
+                addButton
+            }
         }
     }
 

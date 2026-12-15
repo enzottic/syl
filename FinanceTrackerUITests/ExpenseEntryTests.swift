@@ -23,6 +23,119 @@ final class ExpenseEntryTests: XCTestCase {
         button.tap()
     }
 
+    func testComparisonOpensHistoryAndAddExpensePreservesNavigation() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
+        continueAfterFailure = false
+        app.launch()
+        let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
+        XCTAssertTrue(comparison.waitForExistence(timeout: 15))
+        app.buttons["Previous Month"].firstMatch.tap()
+        comparison.tap()
+        XCTAssertTrue(app.navigationBars["Spending Breakdown"].waitForExistence(timeout: 5))
+        app.segmentedControls.buttons["By category"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Needs"].firstMatch.waitForExistence(timeout: 5))
+        let bar = app.tabBars.firstMatch
+        let add = app.buttons["add-expense-button"].firstMatch
+        XCTAssertGreaterThan(add.frame.midX, bar.buttons["Search"].frame.maxX)
+        XCTAssertGreaterThan(add.frame.midX, app.frame.width * 0.8)
+        add.tap()
+        let field = app.textFields["expense-name-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        dragDown(from: app.staticTexts["What did you buy?"])
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(bar.buttons["Home"].isSelected)
+        XCTAssertTrue(app.segmentedControls.buttons["By category"].firstMatch.isSelected)
+        let history = app.buttons["spending-history-link"].firstMatch
+        if !history.isHittable { app.swipeUp() }
+        history.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["stats-scroll-view"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["stats-next-month"].firstMatch.isEnabled)
+    }
+
+    func testSpendingHistoryClearsPhoneTabBarWithAllTagsShown() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
+        continueAfterFailure = false
+        app.launch()
+        let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
+        XCTAssertTrue(comparison.waitForExistence(timeout: 15))
+        app.buttons["Previous Month"].firstMatch.tap()
+        comparison.tap()
+
+        let bar = app.tabBars.firstMatch
+        let history = app.buttons["spending-history-link"].firstMatch
+        let toggle = app.buttons["spending-tags-toggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        if history.frame.maxY > bar.frame.minY { app.swipeUp() }
+        XCTAssertLessThanOrEqual(history.frame.maxY, bar.frame.minY)
+        toggle.tap()
+        XCTAssertTrue(app.buttons["Bills & Utilities"].firstMatch.waitForExistence(timeout: 5))
+        app.scrollViews["spending-comparison"].swipeUp(velocity: .fast)
+        XCTAssertLessThanOrEqual(history.frame.maxY, bar.frame.minY)
+        XCTAssertTrue(history.isHittable)
+        history.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["stats-scroll-view"].waitForExistence(timeout: 5))
+    }
+
+    func testSpendingBreakdownExpandsTopThreeTagsAndAlwaysShowsAllCategories() {
+        continueAfterFailure = false
+        app.launch()
+        let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
+        XCTAssertTrue(comparison.waitForExistence(timeout: 15))
+        // The first two seeded months have identical savings and recurring bills.
+        for _ in 0..<4 { app.buttons["Previous Month"].firstMatch.tap() }
+        comparison.tap()
+        let toggle = app.buttons["spending-tags-toggle"].firstMatch
+        let tagNames = ["Dining", "Groceries", "Entertainment", "Shopping", "Other", "Bills & Utilities", "Subscriptions"]
+        let tags = app.buttons.matching(NSPredicate(format: "label IN %@", tagNames))
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.label, "Show all")
+        XCTAssertEqual(tags.allElementsBoundByIndex.map(\.label), Array(tagNames.prefix(3)))
+        if !toggle.isHittable { app.swipeUp() }
+        toggle.tap()
+        XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Show less", timeout: 5))
+        XCTAssertEqual(tags.count, tagNames.count)
+        if !toggle.isHittable { app.swipeUp() }
+        toggle.tap()
+        XCTAssertTrue(toggle.wait(for: \.label, toEqual: "Show all", timeout: 5))
+        XCTAssertEqual(tags.count, 3)
+
+        let categories = app.segmentedControls.buttons["By category"].firstMatch
+        if !categories.isHittable { app.swipeDown() }
+        categories.tap()
+        XCTAssertTrue(toggle.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Needs"].firstMatch.exists)
+        XCTAssertTrue(app.buttons["Wants"].firstMatch.exists)
+        let savings = app.buttons["Savings"].firstMatch
+        XCTAssertEqual((savings.value as? String)?.filter(\.isNumber), "0")
+        savings.tap()
+        let amounts = app.descendants(matching: .any)["spending-change-amounts"].firstMatch
+        XCTAssertTrue(amounts.waitForExistence(timeout: 5))
+        XCTAssertEqual(amounts.label.filter(\.isNumber), "800800")
+        savings.tap()
+        XCTAssertTrue(amounts.waitForNonExistence(timeout: 5))
+    }
+
+    func testAddingFromSearchKeepsTheQuery() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
+        continueAfterFailure = false
+        app.launch()
+        XCTAssertTrue(app.buttons["add-expense-button"].firstMatch.waitForExistence(timeout: 15))
+        app.selectTab("Search")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        search.tap()
+        search.typeText("Coffee\n")
+        let add = app.buttons["add-expense-button"].firstMatch
+        XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        add.tap()
+        let entry = app.textFields["expense-name-field"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 5))
+        dragDown(from: app.staticTexts["What did you buy?"])
+        XCTAssertTrue(entry.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.tabBars.buttons["Search"].firstMatch.isSelected)
+        XCTAssertEqual(search.value as? String, "Coffee")
+    }
+
     func testSaveAfterBackNavigationWithKeyboardOpen() {
         let name = "Market \(UUID().uuidString.prefix(6))"
         startEntry(name: name)

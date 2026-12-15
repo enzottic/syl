@@ -15,7 +15,7 @@ enum DashboardWidget: String, CaseIterable, Identifiable {
     static func defaultOrder(isPad: Bool) -> [Self] {
         isPad
             ? [.categories, .thisWeek, .expenseCalendar, .recentExpenses, .mostSpentTags, .upcomingRecurring]
-            : allCases
+            : [.categories, .upcomingRecurring, .thisWeek, .expenseCalendar, .mostSpentTags, .recentExpenses]
     }
 
     static func resolvedOrder(_ saved: [String], defaultOrder: [Self] = Self.defaultOrder) -> [Self] {
@@ -27,9 +27,9 @@ enum DashboardWidget: String, CaseIterable, Identifiable {
             default: Self(rawValue: value)
             }
         }
-        // Defaults are saved too. Put This Week beside Budget on upgrade, but
-        // append it after the user's choices if they customized their order.
-        if migrated == defaultOrder.filter({ $0 != .thisWeek }) { return defaultOrder }
+        // Defaults are saved too. Only upgrade known default layouts, not custom orders.
+        let previous = defaultOrder == Self.defaultOrder(isPad: false) ? allCases : defaultOrder
+        if migrated == previous || migrated == previous.filter({ $0 != .thisWeek }) { return defaultOrder }
         return (migrated + defaultOrder)
             .filter { seen.insert($0).inserted }
     }

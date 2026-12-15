@@ -16,7 +16,7 @@ platform :ios do
     frame
   end
 
-  desc "Capture the unfolded iPhone Duo's Stats screen (unfold the Duo in Device Hub first)"
+  desc "Capture the unfolded iPhone Duo's spending comparison (unfold the Duo in Device Hub first)"
   lane :capture_duo_open do
     sh("./capture_duo_open.sh", "screenshots/en-US")
   end

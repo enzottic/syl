@@ -4,7 +4,6 @@ import SageKit
 struct MonthlyOverviewHeader: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.relativeDateReference) private var referenceDate
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,7 +12,6 @@ struct MonthlyOverviewHeader: View {
 
     let month: Date
     let totalSpent: Double
-    let change: Double?
 
     private var totalBudget: Double { Double(config.totalMonthlyIncome) }
     private var status: BudgetStatus { BudgetStatus(spent: totalSpent, budget: totalBudget) }
@@ -26,9 +24,6 @@ struct MonthlyOverviewHeader: View {
                     .accessibilityAddTraits(.isHeader)
             }
             gauge
-            if let change {
-                trendPill(change: change)
-            }
         }
         .fontDesign(.rounded)
         .multilineTextAlignment(.center)
@@ -74,7 +69,7 @@ struct MonthlyOverviewHeader: View {
                             .padding(.top, 44)
                             .padding(.bottom, 8)
                     }
-                    .frame(maxWidth: 300)
+                    .frame(maxWidth: horizontalSizeClass == .regular ? 300 : 260)
                     .contentShape(.rect)
             }
         }
@@ -94,33 +89,10 @@ struct MonthlyOverviewHeader: View {
         default: (Text("Total spent"), totalSpent)
         }
     }
-
-    private func trendPill(change: Double) -> some View {
-        let calendar = Calendar.current
-        let previous = calendar.date(byAdding: .month, value: -1, to: month)!
-        let comparison = calendar.isDate(month, equalTo: referenceDate, toGranularity: .month)
-            ? (previous..<calendar.date(byAdding: .month, value: -1, to: referenceDate)!).formatted(.interval.month(.abbreviated).day())
-            : previous.formatted(.dateTime.month(.wide))
-        let percent = abs(change).formatted(.percent.precision(.fractionLength(0...1)))
-        return HStack(spacing: 5) {
-            if change == 0 {
-                Text("Same as \(comparison)")
-            } else {
-                Image(systemName: change > 0 ? "arrow.up.right" : "arrow.down.right")
-                    .accessibilityHidden(true)
-                Text(change > 0 ? "\(percent) more than \(comparison)" : "\(percent) less than \(comparison)")
-            }
-        }
-        .font(.caption.weight(.medium))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(.thinMaterial, in: .capsule)
-        .accessibilityIdentifier("dashboard-monthly-trend")
-    }
 }
 
 #Preview {
-    MonthlyOverviewHeader(month: Calendar.current.dateInterval(of: .month, for: .now)!.start, totalSpent: 1200, change: -0.12)
+    MonthlyOverviewHeader(month: .now, totalSpent: 1200)
         .background { DaylightBackground() }
         .environmentInjection()
 }

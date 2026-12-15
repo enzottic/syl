@@ -11,13 +11,17 @@ struct StatsView: View {
     @AppStorage("statsShowsWantsLine") private var showsWantsLine = true
     @AppStorage("statsShowsSavingsLine") private var showsSavingsLine = true
     
-    @State private var selectedMonth = Calendar.current.dateInterval(of: .month, for: Date())!.start
+    @State private var selectedMonth: Date
     @State private var timeframe: StatsTimeframe = .monthly
     @State private var selectedCategory: ExpenseCategory?
     @State private var selectedTag: ExpenseTag?
     @State private var selectedBar: String?
     @State private var showsMonthPicker = false
     @State private var statsViewport: CGRect = .zero
+
+    init(month: Date) {
+        _selectedMonth = State(initialValue: Calendar.current.dateInterval(of: .month, for: month)!.start)
+    }
 
     private var visibleCategories: [ExpenseCategory] {
         ExpenseCategory.allCases.filter { category in
@@ -81,42 +85,37 @@ struct StatsView: View {
                                                     firstRecordedDate: firstRecordedDate, now: now)
             let periods = chartData(history: expenses, selected: monthSummary, now: now)
 
-            NavigationStack {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 20) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            StatsActiveFilters(selectedCategory: $selectedCategory, selectedTag: $selectedTag)
-                            StatsMonthlyChart(summary: monthSummary, selectedMonth: selectedMonth, isCurrentMonth: isCurrentMonth,
-                                              selectedCategory: $selectedCategory, tagID: tagID,
-                                              visibleCategories: visibleCategories, statsViewport: statsViewport)
-                        }
-                        .zIndex(1)
-
-                        InsightsCard(summary: monthSummary, isCurrentMonth: isCurrentMonth)
-
-                        if tagID == nil {
-                            topTags(monthSummary)
-                        }
-
-                        historyChart(periods: periods)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        StatsActiveFilters(selectedCategory: $selectedCategory, selectedTag: $selectedTag)
+                        StatsMonthlyChart(summary: monthSummary, selectedMonth: selectedMonth, isCurrentMonth: isCurrentMonth,
+                                          selectedCategory: $selectedCategory, tagID: tagID,
+                                          visibleCategories: visibleCategories, statsViewport: statsViewport)
                     }
-                    .padding()
-                }
-                .accessibilityIdentifier("stats-scroll-view")
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { statsViewport = $0 }
-                .navigationTitle("Stats")
-                .navigationSubtitle(selectedMonth.formatted(.dateTime.month(.wide).year()))
-                .gradientBackground(color: accentColor)
-                .toolbar { statsToolbar }
-                .onChange(of: selectedBar) { _, label in
-                    if timeframe == .monthly, let item = periods.first(where: { $0.label == label }) {
-                        selectedMonth = item.periodStart
-                        selectedBar = nil
+                    .zIndex(1)
+
+                    historyChart(periods: periods)
+                    if tagID == nil {
+                        topTags(monthSummary)
                     }
                 }
-                .sheet(isPresented: $showsMonthPicker) {
-                    MonthPicker(month: selectedMonth) { selectedMonth = $0 }
+                .padding()
+            }
+            .accessibilityIdentifier("stats-scroll-view")
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { statsViewport = $0 }
+            .navigationTitle("Spending History")
+            .navigationSubtitle(selectedMonth.formatted(.dateTime.month(.wide).year()))
+            .gradientBackground(color: accentColor)
+            .toolbar { statsToolbar }
+            .onChange(of: selectedBar) { _, label in
+                if timeframe == .monthly, let item = periods.first(where: { $0.label == label }) {
+                    selectedMonth = item.periodStart
+                    selectedBar = nil
                 }
+            }
+            .sheet(isPresented: $showsMonthPicker) {
+                MonthPicker(month: selectedMonth) { selectedMonth = $0 }
             }
         }
     }
@@ -484,4 +483,4 @@ private extension StatsView {
     }
 }
 
-#Preview { StatsView().environmentInjection() }
+#Preview { NavigationStack { StatsView(month: .now) }.environmentInjection() }

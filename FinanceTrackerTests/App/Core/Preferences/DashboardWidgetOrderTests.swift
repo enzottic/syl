@@ -7,13 +7,13 @@ struct DashboardWidgetOrderTests {
     func repairsSavedOrderKeepingTheFirstLegacyCategoryPosition(first: String) {
         let saved = ["recentExpenses", "removedWidget", first, "monthlyOverview", "expenseCalendar", "recentExpenses", "categories"]
         let resolved = DashboardWidget.resolvedOrder(saved, defaultOrder: DashboardWidget.defaultOrder(isPad: false))
-        #expect(resolved == [.recentExpenses, .categories, .expenseCalendar, .thisWeek, .mostSpentTags, .upcomingRecurring])
+        #expect(resolved == [.recentExpenses, .categories, .expenseCalendar, .upcomingRecurring, .thisWeek, .mostSpentTags])
     }
 
     @Test(arguments: [false, true])
     func upgradesThePreviousDefaultWithoutReorderingCustomDashboards(isPad: Bool) {
         let defaults = DashboardWidget.defaultOrder(isPad: isPad)
-        let previous = defaults.filter { $0 != .thisWeek }
+        let previous = (isPad ? defaults : DashboardWidget.allCases).filter { $0 != .thisWeek }
         let saved = ["monthlyOverview"] + previous.map(\.rawValue)
         #expect(DashboardWidget.resolvedOrder(saved, defaultOrder: defaults) == defaults)
 
@@ -21,6 +21,16 @@ struct DashboardWidgetOrderTests {
         let upgraded = DashboardWidget.resolvedOrder(custom.map(\.rawValue) + ["monthlyOverview"], defaultOrder: defaults)
         #expect(upgraded == custom + [.thisWeek])
         #expect(DashboardWidget.resolvedOrder(upgraded.map(\.rawValue), defaultOrder: defaults) == upgraded)
+    }
+
+    @Test
+    func promotesUpcomingExpensesOnlyForThePreviousPhoneDefault() {
+        let defaults = DashboardWidget.defaultOrder(isPad: false)
+        let saved = ["categories", "thisWeek", "expenseCalendar", "mostSpentTags", "upcomingRecurring", "recentExpenses"]
+        let updated = DashboardWidget.resolvedOrder(saved, defaultOrder: defaults)
+        #expect(updated.prefix(2) == [.categories, .upcomingRecurring])
+        let custom = Array(saved.reversed())
+        #expect(DashboardWidget.resolvedOrder(custom, defaultOrder: defaults).map(\.rawValue) == custom)
     }
 
     @Test(arguments: [false, true])

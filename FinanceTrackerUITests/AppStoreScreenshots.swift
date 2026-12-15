@@ -18,16 +18,17 @@ final class AppStoreScreenshots: XCTestCase {
 
         snapshot("01-Home")
 
+        app.buttons["dashboard-monthly-trend"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["spending-comparison"].waitForExistence(timeout: 5))
+        snapshot("03-Stats")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
         app.swipeUp(velocity: .fast)
         app.swipeUp(velocity: .fast)
         snapshot("04-HomeBottom")
 
         app.selectTab("Expenses")
         snapshot("05-Expenses")
-
-        app.selectTab("Stats")
-        XCTAssertTrue(app.descendants(matching: .any)["stats-scroll-view"].waitForExistence(timeout: 5))
-        snapshot("03-Stats")
 
         app.selectTab("Settings")
         let tagsRow = app.staticTexts["Tags"].firstMatch

@@ -2,6 +2,12 @@ import SwiftUI
 import SageKit
 
 struct UpcomingRecurringWidget: View {
+    @Environment(AppConfiguration.self) private var config
+    @Environment(\.relativeDateReference) private var referenceDate
+    @Environment(\.categoryColors) private var categoryColors
+    @ScaledMetric(relativeTo: .caption2) private var dateWidth = 42.0
+    @ScaledMetric(relativeTo: .callout) private var glyphWidth = 20.0
+
     struct UpcomingRule: Identifiable {
         let rule: RecurringExpenseRule
         let date: Date
@@ -18,95 +24,85 @@ struct UpcomingRecurringWidget: View {
     let upcoming: [UpcomingRule]
 
     var body: some View {
-        Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 12) {
-                    ForEach(upcoming.prefix(5)) { item in
-                        UpcomingRecurringCard(rule: item.rule, nextDate: item.date)
-                            .frame(width: 150)
+        let days = Dictionary(grouping: upcoming.prefix(5)) { Calendar.current.startOfDay(for: $0.date) }
+            .sorted { $0.key < $1.key }
+        let today = Calendar.current.startOfDay(for: referenceDate)
+        VStack(alignment: .leading, spacing: 12) {
+            DashboardCardHeader(title: DashboardWidget.upcomingRecurring.title)
+            VStack(spacing: 7) {
+                ForEach(days, id: \.key) { day in
+                    if day.key != days.first?.key {
+                        Divider().padding(.leading, dateWidth + 12)
+                    }
+                    HStack(alignment: .top, spacing: 12) {
+                        DueDateLabel(date: day.key, isToday: day.key == today)
+                            .frame(width: dateWidth)
+                        VStack(spacing: 0) {
+                            ForEach(day.value) { item in
+                                expenseRow(item)
+                            }
+                        }
+                        .frame(minHeight: 48)
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 4)
             }
-        } header: {
-            Text("Upcoming Expenses")
-                .font(.subheadline)
-                .fontWeight(.semibold)
         }
+        .fontDesign(.rounded)
+    }
+
+    private func expenseRow(_ item: UpcomingRule) -> some View {
+        let rule = item.rule
+        let tag = rule.tags?.first ?? rule.tag
+        let tagColor = config.expenseColorSource == .tag ? tag?.color : nil
+        let amount = rule.amount.currencyString(code: config.ledgerCurrencyCode)
+        let name = Text(rule.name)
+        let value = Text(amount).monospacedDigit()
+        return HStack(spacing: 8) {
+            TagGlyphView(tag?.glyph ?? .symbol("calendar"))
+                .foregroundStyle(tagColor ?? rule.category.color(in: categoryColors))
+                .frame(width: glyphWidth)
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    name
+                    Spacer(minLength: 8)
+                    value
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    name
+                    value
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .font(.callout.weight(.medium))
+        .padding(.vertical, 4)
+        .frame(minHeight: 40)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([rule.name, tag?.name, amount, item.date.formatted(date: .complete, time: .omitted)]
+            .compactMap { $0 }.joined(separator: ", "))
     }
 }
 
-private struct UpcomingRecurringCard: View {
-    @Environment(AppConfiguration.self) private var config
-    let rule: RecurringExpenseRule
-    let nextDate: Date
-
-    private var daysAway: Int {
-        UpcomingExpenseDays.count(until: nextDate)
-    }
-
-    private var isImminent: Bool { daysAway <= 3 }
-
-    private var tag: ExpenseTag? {
-        rule.tags?.first ?? rule.tag
-    }
-
-    private var relativeDateDescription: String {
-        switch daysAway {
-        case 0: "Today"
-        case 1: "Tomorrow"
-        default: "\(daysAway) days away"
-        }
-    }
-
-    private var accessibilityDescription: String {
-        [
-            rule.name,
-            tag?.name,
-            rule.amount.currencyString(code: config.ledgerCurrencyCode),
-            relativeDateDescription
-        ]
-        .compactMap { $0 }
-        .joined(separator: ". ")
-    }
+private struct DueDateLabel: View {
+    @Environment(\.self) private var environment
+    let date: Date
+    let isToday: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                if let tag {
-                    TagGlyphView(tag: tag)
-                        .font(.title2)
-                        .foregroundStyle(tag.color)
-                }
-
-                Spacer()
-
-                Text(daysAway == 0 ? "today" : daysAway == 1 ? "1 day" : "\(daysAway)d")
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(isImminent ? .black : .secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
-                    .background(isImminent ? Color.orange : Color.secondary.opacity(0.15))
-                    .clipShape(Capsule())
-            }
-
-            Text(rule.name)
-                .font(.subheadline)
-                .fontWeight(.medium)
-                .lineLimit(1)
-
-            Text(rule.amount.currencyString(code: config.ledgerCurrencyCode))
-                .font(.headline)
-                .fontWeight(.bold)
+        VStack(spacing: 1) {
+            (isToday ? Text("Today") : Text(date, format: .dateTime.month(.abbreviated)))
+                .font(.caption2.weight(.medium))
+                .opacity(isToday ? 1 : 0.68)
+            Text(date, format: .dateTime.day())
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.sageBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 14))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityDescription)
+        .foregroundStyle(isToday ? Color.sageTint.legibleForeground(in: environment) : .primary)
+        .padding(.vertical, 5)
+        .padding(.horizontal, 3)
+        .frame(maxWidth: .infinity, minHeight: 48)
+        .background(isToday ? Color.sageTint : .clear, in: .rect(cornerRadius: 14))
+        .accessibilityHidden(true)
     }
 }
 

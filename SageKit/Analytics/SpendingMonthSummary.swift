@@ -15,6 +15,8 @@ public struct SpendingMonthSummary {
 
     public let expenses: [Expense]
     public let total: Double
+    public let previousExpenses: [Expense]
+    public let previousDays: [Point]
     public let previousTotal: Double
     public var change: Double? { previousTotal > 0 ? (total - previousTotal) / previousTotal : nil }
     public let averageDays: [Point]
@@ -33,6 +35,8 @@ public struct SpendingMonthSummary {
               interval.start <= now else {
             self.expenses = []
             total = 0
+            previousExpenses = []
+            previousDays = []
             previousTotal = 0
             days = []
             categoryDays = [:]
@@ -56,7 +60,8 @@ public struct SpendingMonthSummary {
         var daily: [Int: Double] = [:]
         var byCategory: [ExpenseCategory: [Int: Double]] = [:]
         var history: [Int: Double] = [:]
-        var previous = 0.0
+        var previous: [Expense] = []
+        var previousDaily: [Int: Double] = [:]
         var earliest = firstRecordedDate ?? interval.start
 
         for expense in expenses where expense.date <= now && expense.date < interval.end {
@@ -69,7 +74,8 @@ public struct SpendingMonthSummary {
             } else if matches {
                 earliest = min(earliest, expense.date)
                 if expense.date >= previousStart && expense.date <= previousCutoff {
-                    previous += expense.amount
+                    previous.append(expense)
+                    previousDaily[calendar.component(.day, from: expense.date), default: 0] += expense.amount
                 }
                 if expense.date >= historyStart {
                     history[calendar.component(.day, from: expense.date), default: 0] += expense.amount
@@ -79,7 +85,12 @@ public struct SpendingMonthSummary {
 
         self.expenses = selected
         total = selected.total
-        previousTotal = previous
+        previousExpenses = previous
+        previousTotal = previous.total
+        let previousDayCount = previousCutoff == interval.start
+            ? calendar.dateComponents([.day], from: previousStart, to: interval.start).day!
+            : visibleDays
+        previousDays = Self.cumulative(previousDaily, dayCount: previousDayCount)
         days = Self.cumulative(daily, dayCount: visibleDays)
         categoryDays = Dictionary(uniqueKeysWithValues: ExpenseCategory.allCases.map {
             ($0, Self.cumulative(byCategory[$0] ?? [:], dayCount: visibleDays))

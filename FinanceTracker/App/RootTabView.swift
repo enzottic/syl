@@ -16,11 +16,20 @@ struct RootTabView: View {
         UIDevice.current.userInterfaceIdiom == .pad
     }
 
+    private var tabSelection: Binding<SageTab> {
+        Binding(get: { appRouter.selectedTab }, set: { tab in
+            if tab == .addExpense {
+                appRouter.addExpense()
+            } else {
+                appRouter.selectedTab = tab
+            }
+        })
+    }
+
     var body: some View {
         @Bindable var appRouter = appRouter
 
-        TabView(selection: $appRouter.selectedTab) {
-
+        TabView(selection: tabSelection) {
             Tab("Home", systemImage: "house", value: SageTab.home) {
                 DashboardView()
             }
@@ -29,20 +38,22 @@ struct RootTabView: View {
                 ExpensesView()
             }
 
-            Tab("Stats", systemImage: "chart.bar", value: SageTab.stats) {
-                StatsView()
-            }
-
             // Keep Settings as a real tab on every idiom: a sidebar-only entry point
             // disappears in compact iPad widths (Slide Over, narrow Split View).
             Tab("Settings", systemImage: "gear", value: SageTab.settings) {
                 SettingsView()
             }
 
-            Tab("Search", systemImage: "magnifyingglass", value: SageTab.search, role: .search) {
+            Tab("Search", systemImage: "magnifyingglass", value: SageTab.search, role: isPad ? .search : nil) {
                 SearchExpensesView()
             }
 
+            if !isPad {
+                Tab("Add Expense", systemImage: "plus", value: SageTab.addExpense, role: .prominent) {
+                    EmptyView()
+                }
+                .accessibilityIdentifier("add-expense-button")
+            }
         }
         .modifier(PlatformTabViewStyle(isPad: isPad))
         .tabViewSearchActivation(.searchTabSelection)
@@ -77,8 +88,11 @@ struct RootTabView: View {
             // Lets fastlane/capture_duo_open.sh open a tab without UI automation, which folds the iPhone Duo simulator.
             let arguments = ProcessInfo.processInfo.arguments
             if let index = arguments.firstIndex(of: "-screenshot-tab"), arguments.indices.contains(index + 1) {
-                let tabs: [String: SageTab] = ["home": .home, "expenses": .expenses, "stats": .stats, "settings": .settings]
+                let tabs: [String: SageTab] = ["home": .home, "expenses": .expenses, "settings": .settings]
                 appRouter.selectedTab = tabs[arguments[index + 1]] ?? .home
+                if arguments[index + 1] == "stats" {
+                    appRouter.homePath = [.comparison(Calendar.current.dateInterval(of: .month, for: .now)!.start)]
+                }
             }
             #endif
             if !notifications.dashboardRequested, expenseOpenRequest.expenseID == nil,

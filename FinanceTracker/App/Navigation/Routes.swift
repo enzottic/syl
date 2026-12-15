@@ -4,14 +4,16 @@ import SageKit
 enum SageTab: Hashable {
     case home
     case expenses
-    case stats
     case settings
     case search
+    case addExpense
 }
 
 enum AppRoute: Hashable {
     case expenseDetail(Expense)
     case categoryDetail(ExpenseCategory, Date)
+    case comparison(Date)
+    case spendingHistory(Date)
 }
 
 struct ExpenseEntryRequest: Identifiable {
@@ -43,6 +45,10 @@ extension View {
                 EditExpenseView(expense: expense, tab: tab)
             case .categoryDetail(let category, let month):
                 CategoryDetailView(category: category, month: month)
+            case .comparison(let month):
+                SpendingComparisonView(month: month)
+            case .spendingHistory(let month):
+                StatsView(month: month)
             }
         }
     }

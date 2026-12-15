@@ -61,9 +61,10 @@ private struct DashboardWidgets: View {
         let totals: SpendingTotals
         let tags: [TagSpending]
         let upcoming: [UpcomingRecurringWidget.UpcomingRule]
-        let change: Double?
+        let comparison: SpendingComparison
 
-        init(month: DateInterval, window: [Expense], rules: [RecurringExpenseRule], scheduled: [Expense], referenceDate: Date) {
+        init(month: DateInterval, window: [Expense], rules: [RecurringExpenseRule], scheduled: [Expense],
+             referenceDate: Date, currencyCode: String) {
             let isCurrent = (month.start..<month.end).contains(referenceDate)
             calendar = SpendingCalendarMonth(month: month.start, expenses: window, recurringRules: rules,
                                              now: referenceDate, existingRecurringExpenses: scheduled)
@@ -73,13 +74,13 @@ private struct DashboardWidgets: View {
             tags = TagSpending.ranked(in: expenses, limit: 3)
             upcoming = isCurrent ? rules.compactMap { UpcomingRecurringWidget.UpcomingRule($0) }
                 .sorted { $0.date < $1.date } : []
-            change = SpendingMonthSummary(month: month.start, expenses: window).change
+            comparison = SpendingComparison(month: month.start, expenses: window, currencyCode: currencyCode)
         }
     }
 
     var body: some View {
         let cards = Cards(month: month, window: comparisonWindow, rules: recurringRules,
-                          scheduled: scheduledExpenses, referenceDate: referenceDate)
+                          scheduled: scheduledExpenses, referenceDate: referenceDate, currencyCode: config.ledgerCurrencyCode)
         let widgets = config.dashboardWidgetOrder.filter { id in
             switch id {
             case .thisWeek: !cards.calendar.week.isEmpty
@@ -97,9 +98,13 @@ private struct DashboardWidgets: View {
             let cardWidth = max(0, wide ? (geometry.size.width - 56) / 2 : geometry.size.width - 32)
             ScrollView {
                 VStack(spacing: 0) {
-                    MonthlyOverviewHeader(month: month.start, totalSpent: cards.totals.total, change: cards.change)
+                    MonthlyOverviewHeader(month: month.start, totalSpent: cards.totals.total)
                         .padding(.top, geometry.safeAreaInsets.top)
                         .background { DaylightBackground() }
+
+                    SpendingComparisonLink(comparison: cards.comparison)
+                        .frame(maxWidth: wide ? 560 : cardWidth)
+                        .padding(.top, -10)
 
                     Grid(horizontalSpacing: 16, verticalSpacing: wide ? 16 : 12) {
                         ForEach(Array(stride(from: 0, to: widgets.count, by: columns)), id: \.self) { index in
@@ -113,7 +118,7 @@ private struct DashboardWidgets: View {
                             }
                         }
                     }
-                    .padding(.top, 28)
+                    .padding(.top, wide ? 16 : 12)
                     .padding(.bottom, 16)
                 }
             }
