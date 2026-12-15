@@ -47,7 +47,7 @@ private struct DashboardWidgets: View {
         let interval = calendar.dateInterval(of: .month, for: month)!
         let previous = calendar.date(byAdding: .month, value: -1, to: interval.start)!
         let week = SpendingCalendarMonth.weekInterval(in: interval, now: referenceDate, calendar: calendar)
-        let end = max(interval.end, week.end)
+        let end = max(interval.end, week?.end ?? interval.end)
         self.month = interval
         self.referenceDate = referenceDate
         _comparisonWindow = Query(ExpenseFetchDescriptors.range(start: previous, end: end))
@@ -82,6 +82,7 @@ private struct DashboardWidgets: View {
                           scheduled: scheduledExpenses, referenceDate: referenceDate)
         let widgets = config.dashboardWidgetOrder.filter { id in
             switch id {
+            case .thisWeek: !cards.calendar.week.isEmpty
             case .mostSpentTags: !cards.tags.isEmpty
             case .upcomingRecurring: !cards.upcoming.isEmpty
             case .recentExpenses: !cards.recentExpenses.isEmpty

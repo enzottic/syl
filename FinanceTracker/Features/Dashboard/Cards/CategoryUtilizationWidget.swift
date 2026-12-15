@@ -11,12 +11,10 @@ struct CategoryUtilizationWidget: View {
     let totals: SpendingTotals
 
     var body: some View {
-        let income = config.totalMonthlyIncome
-        let monthly = Text("\(income.currencyString(code: config.ledgerCurrencyCode)) monthly")
         Section {
             VStack(alignment: .leading, spacing: 10) {
                 DashboardCardHeader(title: DashboardWidget.categories.title,
-                                    detail: income > 0 ? monthly : Text("No budget set"))
+                                    detail: config.totalMonthlyIncome > 0 ? nil : Text("No budget set"))
                 ForEach(ExpenseCategory.allCases, id: \.self) { category in
                     row(category)
                 }

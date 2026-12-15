@@ -6,22 +6,29 @@ enum DashboardCardStyle {
 
 struct DashboardCardHeader: View {
     let title: LocalizedStringKey
-    let detail: Text
+    var detail: Text?
 
     var body: some View {
         let heading = Text(title).font(.headline)
-        let caption = detail.font(.footnote).foregroundStyle(DaylightBackground.secondaryLabel)
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
+        Group {
+            if let detail {
+                let caption = detail.font(.footnote).foregroundStyle(DaylightBackground.secondaryLabel)
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline) {
+                        heading
+                        Spacer(minLength: 8)
+                        caption
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        heading
+                        caption
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            } else {
                 heading
-                Spacer(minLength: 8)
-                caption
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(alignment: .leading, spacing: 4) {
-                heading
-                caption
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)

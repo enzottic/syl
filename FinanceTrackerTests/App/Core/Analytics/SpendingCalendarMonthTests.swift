@@ -74,14 +74,14 @@ struct SpendingCalendarMonthTests {
         }
     }
 
-    @Test(arguments: [(1, 22), (2, 23)])
-    func pastMonthsShowTheirLastCompleteLocalWeek(firstWeekday: Int, firstDay: Int) throws {
+    @Test(arguments: [1, 2])
+    func pastMonthsOmitTheWeekStrip(firstWeekday: Int) throws {
         var calendar = self.calendar
         calendar.firstWeekday = firstWeekday
         let november = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 1)))
         let december = try #require(calendar.date(byAdding: .month, value: 1, to: november))
         let result = SpendingCalendarMonth(month: november, expenses: [], now: december, calendar: calendar)
-        #expect(result.week.map { calendar.component(.day, from: $0.date) } == Array(firstDay..<(firstDay + 7)))
+        #expect(result.week.isEmpty)
     }
 
     @Test(arguments: [(3, 8, 23), (11, 1, 25)]) @MainActor

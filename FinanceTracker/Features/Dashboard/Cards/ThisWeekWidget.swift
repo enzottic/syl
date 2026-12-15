@@ -15,12 +15,10 @@ struct ThisWeekWidget: View {
     var body: some View {
         if let first = days.first, let last = days.last {
             let today = Calendar.current.startOfDay(for: referenceDate)
-            let current = (first.date...last.date).contains(today)
             let selected = days.first { $0.date == (selectedDate ?? today) } ?? last
             Section {
                 VStack(spacing: 12) {
-                    DashboardCardHeader(title: current ? DashboardWidget.thisWeek.title : "Last full week",
-                                        detail: Text(first.date..<last.date, format: .interval.month(.abbreviated).day()))
+                    DashboardCardHeader(title: DashboardWidget.thisWeek.title)
                     ViewThatFits(in: .horizontal) {
                         dayStrip(selected: selected.date)
                         ScrollViewReader { proxy in

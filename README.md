@@ -2,7 +2,7 @@
 
 Syl is a private expense tracker for iPhone and iPad. Record purchases and refunds, schedule recurring expenses, and see how much of each monthly budget is left. Apple Watch, widgets, Siri, and Shortcuts use the same ledger.
 
-On **Home**, tap the monthly total to switch between spent and remaining. Syl remembers your choice. Expand a **Budget** category to see its progress or open **Details**. Select a day in **This Week** to see recorded expenses and upcoming bills. For past months, the strip shows the last full week. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
+On **Home**, tap the monthly total to switch between spent and remaining. Syl remembers your choice. Expand a **Budget** category to see its progress or open **Details**. Select a day in **This Week** to see recorded expenses and upcoming bills. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
 
 ## Run locally
 

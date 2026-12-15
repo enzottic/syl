@@ -26,11 +26,9 @@ nonisolated struct SpendingCalendarMonth {
     let days: [Day]
     let week: [Day]
 
-    static func weekInterval(in month: DateInterval, now: Date, calendar: Calendar) -> DateInterval {
-        // For historical months, show the last complete week in that month.
-        let anchor = (month.start..<month.end).contains(now)
-            ? now : calendar.date(byAdding: .weekOfYear, value: -1, to: month.end)!
-        return calendar.dateInterval(of: .weekOfYear, for: anchor)!
+    static func weekInterval(in month: DateInterval, now: Date, calendar: Calendar) -> DateInterval? {
+        guard (month.start..<month.end).contains(now) else { return nil }
+        return calendar.dateInterval(of: .weekOfYear, for: now)
     }
 
     init(month: Date, expenses: [Expense], recurringRules: [RecurringExpenseRule] = [], now: Date = .now,
@@ -46,8 +44,8 @@ nonisolated struct SpendingCalendarMonth {
         // Weekday components are Sunday = 1, regardless of the locale's first weekday.
         leadingEmptyDays = calendar.component(.weekday, from: interval.start) - 1
         let weekInterval = Self.weekInterval(in: interval, now: now, calendar: calendar)
-        let start = min(interval.start, weekInterval.start)
-        let end = max(interval.end, weekInterval.end)
+        let start = weekInterval.map { min(interval.start, $0.start) } ?? interval.start
+        let end = weekInterval.map { max(interval.end, $0.end) } ?? interval.end
         var monthly: [Expense] = []
         var recorded: [Date: [Expense]] = [:]
         for expense in expenses {
@@ -96,6 +94,8 @@ nonisolated struct SpendingCalendarMonth {
             date = calendar.dateInterval(of: .day, for: date)!.end
         }
         days = visibleDays.filter { $0.date >= interval.start && $0.date < interval.end }
-        week = visibleDays.filter { $0.date >= weekInterval.start && $0.date < weekInterval.end }
+        week = weekInterval.map { interval in
+            visibleDays.filter { $0.date >= interval.start && $0.date < interval.end }
+        } ?? []
     }
 }

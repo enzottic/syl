@@ -84,9 +84,6 @@
         }
       }
     },
-    "%@ monthly" : {
-
-    },
     "%@ more than %@" : {
       "localizations" : {
         "en" : {
@@ -758,9 +755,6 @@
 
     },
     "Keep Editing" : {
-
-    },
-    "Last full week" : {
 
     },
     "Ledger Currency" : {

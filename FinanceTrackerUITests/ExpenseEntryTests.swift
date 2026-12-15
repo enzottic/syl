@@ -149,8 +149,10 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(showAll.exists)
         app.buttons["Previous Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(week.waitForNonExistence(timeout: 5))
         app.buttons["Next Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForExistence(timeout: 5))
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
     }
 
     func testRecentExpenseSwipeActsOnTheSelectedRow() {
