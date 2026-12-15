@@ -45,16 +45,18 @@ struct ExpenseCSVCodecTests {
         #expect(expense.currencyCode == nil)
     }
 
-    @Test
-    func legacyImportRequiresExplicitCurrencyConsent() throws {
-        let csv = "name,date,amount,category,tag,note\nCoffee,2026-08-12T18:30:00Z,4.5,Wants,Food,"
+    @Test(arguments: [("USD", -12.34), ("JPY", -123.0), ("JPY", 4.5), ("KWD", -0.001)])
+    func legacyImportRequiresConsentAndPreservesTheOriginalAmount(currencyCode: String, amount: Double) throws {
+        let csv = "name,date,amount,category,tag,note\nCoffee,2026-08-12T18:30:00Z,\(amount),Wants,Food,"
         let expenses = try ExpenseCSVCodec.decode(csv)
-        #expect(throws: ExpenseCSVError.legacyCurrencyConfirmationRequired) {
-            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "USD")
-        }
-        try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "USD", allowLegacy: true)
-        #expect(expenses.first?.amount == 4.5)
         #expect(expenses.first?.currencyCode == nil)
+        #expect(throws: ExpenseCSVError.legacyCurrencyConfirmationRequired) {
+            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: currencyCode)
+        }
+        try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: currencyCode, allowLegacy: true)
+        let decoded = try ExpenseCSVCodec.decode(ExpenseCSVCodec.encode(expenses, currencyCode: currencyCode))
+        #expect(decoded.first?.amount == amount)
+        #expect(decoded.first?.currencyCode == currencyCode)
     }
 
     @Test
@@ -124,19 +126,6 @@ struct ExpenseCSVCodecTests {
     }
 
     @Test
-    func decodeReportsInvalidValuesWithoutPartialData() {
-        let csv = """
-        name,date,amount,category,tag,note
-        Coffee,2026-08-12T18:30:00Z,4.5,Wants,Food,
-        Rent,2026-08-01T12:00:00Z,not-a-number,Needs,Housing,
-        """
-
-        #expect(throws: ExpenseCSVError.invalidAmount(row: 3, value: "not-a-number")) {
-            try ExpenseCSVCodec.decode(csv)
-        }
-    }
-
-    @Test
     func decodeRejectsUnclosedQuotedField() {
         let csv = "name,date,amount,category,tag,note\nCoffee,2026-08-12T18:30:00Z,4.5,Wants,Food,\"not closed"
 
@@ -148,7 +137,7 @@ struct ExpenseCSVCodecTests {
     }
 
     @Test(arguments: [
-        ("USD", "48.695"), ("USD", "-48.695"),
+        ("USD", "48.695"), ("USD", "-48.695"), ("USD", String(0.1 + 0.2)),
         ("USD", "0.004"), ("USD", "-12.345"), ("USD", "999999999.990001"),
         ("JPY", "4.5"), ("KWD", "12.3456")
     ])
@@ -182,7 +171,7 @@ struct ExpenseCSVCodecTests {
         }
     }
 
-    @Test(arguments: ["0", "-0", "NaN", "inf", "-inf", "1000000001", "-1000000001"])
+    @Test(arguments: ["not-a-number", "0", "-0", "NaN", "inf", "-inf", "1000000001", "-1000000001"])
     func decodeRejectsInvalidAmountsEvenWithoutCurrency(amount: String) {
         for currencySuffix in ["", ",USD"] {
             let header = currencySuffix.isEmpty ? ExpenseCSVCodec.legacyHeader : ExpenseCSVCodec.header
@@ -192,30 +181,6 @@ struct ExpenseCSVCodecTests {
                 try ExpenseCSVCodec.decode(csv)
             }
         }
-    }
-
-    @Test(arguments: [("USD", -12.34), ("JPY", -123.0), ("KWD", -12.345), ("KWD", -0.001)])
-    func legacyRefundRoundTripsWithoutConversion(currencyCode: String, amount: Double) throws {
-        let csv = "name,date,amount,category,tag,note\nRefund,2026-08-12T18:30:00Z,\(amount),Wants,,"
-        let expenses = try ExpenseCSVCodec.decode(csv)
-        try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: currencyCode, allowLegacy: true)
-        let encoded = try ExpenseCSVCodec.encode(expenses, currencyCode: currencyCode)
-        let decoded = try ExpenseCSVCodec.decode(encoded)
-        #expect(decoded.first?.amount == amount)
-        #expect(decoded.first?.currencyCode == currencyCode)
-    }
-
-    @Test
-    func legacyConsentPreservesHistoricalPrecision() throws {
-        let csv = "name,date,amount,category,tag,note\nCoffee,2026-08-12T18:30:00Z,4.5,Wants,,"
-        let expenses = try ExpenseCSVCodec.decode(csv)
-        #expect(throws: ExpenseCSVError.legacyCurrencyConfirmationRequired) {
-            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "JPY")
-        }
-        try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "JPY", allowLegacy: true)
-        let decoded = try ExpenseCSVCodec.decode(ExpenseCSVCodec.encode(expenses, currencyCode: "JPY"))
-        #expect(decoded.first?.amount == 4.5)
-        #expect(decoded.first?.currencyCode == "JPY")
     }
 
     @Test(arguments: [0.0, -0.0, 1_000_000_001, -1_000_000_001, Double.nan, Double.infinity, -Double.infinity])
@@ -231,13 +196,5 @@ struct ExpenseCSVCodecTests {
         #expect(throws: expected) {
             try ExpenseCSVCodec.encode(expenses, currencyCode: "USD")
         }
-    }
-
-    @Test
-    func binaryArithmeticRoundTripsWithoutRounding() throws {
-        let amount = 0.1 + 0.2
-        let expenses = [ExportableExpense(name: "Sum", date: .now, amount: amount, category: "Wants", tag: "", note: "")]
-        let decoded = try ExpenseCSVCodec.decode(ExpenseCSVCodec.encode(expenses, currencyCode: "USD"))
-        #expect(decoded.first?.amount == amount)
     }
 }

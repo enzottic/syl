@@ -53,10 +53,6 @@ struct ExpenseImportServiceTests {
                 saveCount += 1
                 #expect(context !== uiContext)
                 #expect(!context.autosaveEnabled)
-                let imports = try context.fetch(FetchDescriptor<Expense>()).filter { $0.name.hasPrefix("Imported") }
-                #expect(imports.count == rows.count)
-                #expect(imports.allSatisfy { $0.modelContext === context })
-                #expect(imports.allSatisfy { ($0.tags ?? []).allSatisfy { $0.modelContext === context && $0 !== tag } })
                 try context.save()
             }
         )
@@ -292,12 +288,7 @@ struct ExpenseImportServiceTests {
             date: Date(timeIntervalSince1970: 1_723_500_000.125)
         ))
         try source.mainContext.save()
-        let sourceReader = ModelContext(source)
-        let saved = try #require(sourceReader.fetch(FetchDescriptor<Expense>()).first)
-        let rows = [ExportableExpense(
-            name: saved.name, date: saved.date, amount: saved.amount,
-            category: saved.category.rawValue, tag: "", note: saved.note
-        )]
+        let rows = try ModelContext(source).fetch(FetchDescriptor<Expense>()).toExportable()
         let csv = try ExpenseCSVCodec.encode(rows, currencyCode: "USD")
         let decoded = try ExpenseCSVCodec.decode(csv)
         let restored = try SageModelContainer.make(for: .test)
@@ -305,15 +296,9 @@ struct ExpenseImportServiceTests {
         let plan = try importer.plan(.csv(decoded), ledgerCurrencyCode: "USD")
         let result = try await importer.execute(plan, currencyGate: { "USD" })
         #expect(result.inserted == 1)
-        let restoredReader = ModelContext(restored)
-        let expense = try #require(restoredReader.fetch(FetchDescriptor<Expense>()).first)
-        #expect(expense.amount == amount)
-        let reexported = try ExpenseCSVCodec.encode([ExportableExpense(
-            name: expense.name, date: expense.date, amount: expense.amount,
-            category: expense.category.rawValue, tag: "", note: expense.note
-        )], currencyCode: "USD")
-        #expect(reexported == csv)
-        #expect(saved.amount == amount)
+        let expenses = try ModelContext(restored).fetch(FetchDescriptor<Expense>())
+        #expect(expenses.map(\.amount) == [amount])
+        #expect(try ExpenseCSVCodec.encode(expenses.toExportable(), currencyCode: "USD") == csv)
     }
 
     @Test @MainActor

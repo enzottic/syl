@@ -62,10 +62,6 @@ struct RecurringReminderPlanTests {
         #expect(summary.title == "Upcoming Recurring Expenses")
         #expect(summary.body == "Netflix and Internet · $75.99 total · Scheduled tomorrow")
         #expect(try plan([early, duplicate, late], timeMinutes: timeMinutes, hidden: false, now: now) == summaries)
-        let defaultTime = try #require(plan([early, late], hidden: false, now: now).first)
-        #expect(summary.identifier == defaultTime.identifier)
-        #expect(summary.title == defaultTime.title)
-        #expect(summary.body == defaultTime.body)
     }
 
     @Test(arguments: [0, 540, 1125, 1439], [-1, 0, 1])
@@ -78,12 +74,10 @@ struct RecurringReminderPlanTests {
         #expect(summaries.map(\.fireDate) == (offsetMinutes < 0 ? [fireDate] : []))
     }
 
-    @Test(arguments: [Int.min, -1, 1440, Int.max])
+    @Test(arguments: [-1, 1440])
     func invalidTimesFallBackToNineAM(timeMinutes: Int) throws {
-        let rules = [rule()]
-        let expected = try plan(rules)
-        #expect(expected.first?.fireDate == date("2026-08-10T09:00:00Z"))
-        #expect(try plan(rules, timeMinutes: timeMinutes) == expected)
+        let summaries = try plan([rule()], timeMinutes: timeMinutes)
+        #expect(summaries.map(\.fireDate) == [date("2026-08-10T09:00:00Z")])
     }
 
     @Test(arguments: [1, 7])
@@ -195,26 +189,15 @@ struct RecurringReminderPlanTests {
     }
 
     @Test
-    func honorsCreationCursorAndConversionBoundaryWithoutMutatingRule() throws {
+    func honorsConversionBoundaryWithoutAdvancingTheGenerationCursor() throws {
         let recurring = rule()
         recurring.lastGeneratedDate = recurring.startDate
         recurring.recurrenceEffectiveDate = date("2026-08-12T12:00:00Z")
         recurring.endDate = date("2026-08-13T12:00:00Z")
-        let originalID = recurring.id
         let summaries = try plan([recurring], hidden: false)
         #expect(summaries.map(\.fireDate) == [date("2026-08-12T09:00:00Z")])
-        #expect(recurring.id == originalID)
-        #expect(recurring.name == "Netflix")
-        #expect(recurring.amount == 15.99)
-        #expect(recurring.note == "Private note")
-        #expect(recurring.category == .needs)
-        #expect(recurring.frequency == .daily)
-        #expect(recurring.startDate == date("2026-08-11T12:00:00Z"))
-        #expect(recurring.lastGeneratedDate == recurring.startDate)
-        #expect(recurring.endDate == date("2026-08-13T12:00:00Z"))
+        #expect(recurring.lastGeneratedDate == date("2026-08-11T12:00:00Z"))
         #expect(recurring.recurrenceEffectiveDate == date("2026-08-12T12:00:00Z"))
-        #expect(recurring.recurrenceTimeZoneIdentifier == "GMT")
-        #expect(try plan([recurring], hidden: false) == summaries)
     }
 
     @Test

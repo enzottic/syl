@@ -56,19 +56,20 @@ struct ExpenseSearchTests {
     }
 
     @Test @MainActor
-    func filtersByCategoryTagTextAndAmount() throws {
+    func combinesCategoryTagTextAndAmountFilters() throws {
         let store = try makeStore()
         let dining = ExpenseTag(name: "Dining Out", uiColor: .orange, emoji: "🍽️")
         store.context.insert(dining)
-        let match = Expense(name: "Bistro", amount: 42, category: .wants, tags: [dining], note: "Birthday dinner")
+        let match = Expense(name: "Bistro", amount: 42, category: .wants, tags: [dining])
         store.addExpense(match)
         store.addExpense(Expense(name: "Bistro", amount: 42, category: .needs, tags: [dining]))
-        store.addExpense(Expense(name: "Groceries", amount: 42, category: .wants))
-        store.addExpense(Expense(name: "Cafe", amount: 8, category: .wants, tags: [dining]))
+        store.addExpense(Expense(name: "Bistro", amount: 42, category: .wants))
+        store.addExpense(Expense(name: "Cafe", amount: 42, category: .wants, tags: [dining]))
+        store.addExpense(Expense(name: "Bistro", amount: 8, category: .wants, tags: [dining]))
         try store.save()
 
         let result = try store.searchExpenses(ExpenseSearchCriteria(
-            text: "birthday", category: .wants, tagNames: ["dining"], minimumAmount: 20
+            text: "bistro", category: .wants, tagNames: ["dining"], minimumAmount: 20
         ))
 
         #expect(result.expenses.map(\.id) == [match.id])

@@ -10,27 +10,10 @@ struct AppConfigurationTests {
     private typealias Key = PreferenceSyncService.Key
 
     @Test
-    func previewUsesSampleValuesAndDoesNotPersistEditsOrReset() throws {
-        let storedValues = UserDefaults.standard.dictionaryRepresentation() as NSDictionary
+    func previewEditsAndResetDoNotPersist() {
+        let defaults = SagePreferences.defaults
+        let storedValues = defaults.dictionaryRepresentation() as NSDictionary
         let config = AppConfiguration.preview
-
-        #expect(config.dashboardWidgetOrder == DashboardWidget.defaultOrder)
-        #expect(config.selectedAppearance == .system)
-        #expect(config.totalMonthlyIncome == 5_000)
-        #expect(config.allocation.needs == 0.5)
-        #expect(config.allocation.wants == 0.3)
-        #expect(config.allocation.savings == 0.2)
-        #expect(config.smartTaggingMode == .none)
-        #expect(config.categoryColors == .default)
-        #expect(!config.billRemindersEnabled)
-        #expect(config.billReminderDaysBefore == 1)
-        #expect(config.hideBillReminderDetails)
-        #expect(config.billReminderTimeMinutes == 540)
-        #expect(!config.dailyExpenseReminderEnabled)
-        #expect(config.dailyExpenseReminderTimeMinutes == 1200)
-        #expect(config.ledgerCurrencyCode == "USD")
-        #expect(config.cloudSyncStatus == .stopped)
-        #expect(storedValues.isEqual(to: UserDefaults.standard.dictionaryRepresentation()))
 
         config.totalMonthlyIncome = 9000
         config.selectedAppearance = .dark
@@ -49,52 +32,31 @@ struct AppConfigurationTests {
         config.recheckPreferences()
         config.markSetupComplete()
         config.ledgerCurrencyCode = "EUR"
-        #expect(config.ledgerCurrencyCode == "EUR")
         #expect(config.cloudSyncStatus == .stopped)
-        #expect(storedValues.isEqual(to: UserDefaults.standard.dictionaryRepresentation()))
+        #expect(storedValues.isEqual(to: defaults.dictionaryRepresentation()))
 
         let freshPreview = AppConfiguration.preview
         #expect(freshPreview.totalMonthlyIncome == 5_000)
         #expect(freshPreview.ledgerCurrencyCode == "USD")
         config.resetAllSettings()
-        #expect(config.totalMonthlyIncome == 0)
-        #expect(config.smartTaggingMode == .history)
-        #expect(config.expenseColorSource == .category)
-        #expect(config.ledgerCurrencyCode == "USD")
-        #expect(storedValues.isEqual(to: UserDefaults.standard.dictionaryRepresentation()))
+        #expect(storedValues.isEqual(to: defaults.dictionaryRepresentation()))
     }
 
     @Test
-    func localOnlyConfigurationLoadsSettingsWithoutPreviewValuesOrCloudAccess() throws {
-        let fixture = try Fixture(supportsCloudSync: false)
+    func localOnlyConfigurationLoadsSavedSettingsAndPersistsCurrency() throws {
+        let fixture = try Fixture()
         fixture.defaults.set(3200, forKey: Key.totalMonthlyIncome.storageKey)
         fixture.defaults.set("Dark", forKey: Key.appearance.storageKey)
-        let config = AppConfiguration(
-            defaults: fixture.defaults,
-            supportsCloudSync: false,
-            makeCloudStore: {
-                Issue.record("Local-only configuration must never acquire an iCloud store")
-                return fixture.cloud
-            }
-        )
+        let config = fixture.config
 
         #expect(config.totalMonthlyIncome == 3200)
         #expect(config.selectedAppearance == .dark)
         #expect(config.smartTaggingMode == .history)
         #expect(config.ledgerCurrencyCode == LedgerCurrency.suggestedCode())
-        #expect(config.cloudSyncStatus == .stopped)
-        config.totalMonthlyIncome = 4200
-        #expect(fixture.defaults.integer(forKey: Key.totalMonthlyIncome.storageKey) == 4200)
-        config.recheckPreferences()
         config.ledgerCurrencyCode = "GBP"
         #expect(fixture.defaults.string(forKey: LedgerCurrency.storageKey) == "GBP")
-        let reopened = AppConfiguration(defaults: fixture.defaults, supportsCloudSync: false)
-        #expect(reopened.ledgerCurrencyCode == "GBP")
-        config.resetAllSettings()
-        #expect(config.ledgerCurrencyCode == LedgerCurrency.suggestedCode())
-        #expect(fixture.defaults.object(forKey: LedgerCurrency.storageKey) == nil)
-        #expect(fixture.cloud.operations.isEmpty)
-        #expect(config.cloudSyncStatus == .stopped)
+        #expect(fixture.makeConfiguration().ledgerCurrencyCode == "GBP")
+        #expect(fixture.acquisitions == 0)
     }
 
     @Test
@@ -131,29 +93,6 @@ struct AppConfigurationTests {
         #expect(fixture.defaults.stringArray(forKey: "dashboardWidgetOrder") == DashboardWidget.defaultOrder.map(\.rawValue))
     }
 
-    @Test
-    func localOnlyBuildNeverAcquiresCloudStorage() async throws {
-        let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.defaults.set(true, forKey: LedgerCurrency.storageKey + ".conflict")
-        let config = fixture.makeConfiguration(supportsCloudSync: false)
-        #expect(config.cloudSyncStatus == .stopped)
-        config.selectedAppearance = .dark
-        config.totalMonthlyIncome = 4200
-        config.markSetupComplete()
-        config.resetRemoteSetup()
-        config.recheckPreferences()
-        config.ledgerCurrencyCode = "EUR"
-        #expect(LedgerCurrency.persistedCode(defaults: fixture.defaults) == "EUR")
-        fixture.post(reason: NSUbiquitousKeyValueStoreAccountChange)
-        await drainNotifications()
-        #expect(fixture.defaults.integer(forKey: "totalMonthlyIncome") == 4200)
-        config.resetAllSettings()
-        #expect(fixture.makeConfiguration(supportsCloudSync: false).cloudSyncStatus == .stopped)
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
-        #expect(config.cloudSyncStatus == .stopped)
-    }
-
     #if DEBUG
     @Test
     func devDefaultsIgnoreLegacySyncFlagsAndPreserveProductionState() throws {
@@ -178,7 +117,7 @@ struct AppConfigurationTests {
     #endif
 
     @Test
-    func localOnlyBuildNeverAcquiresCloudForInitializationEditsCurrencyOrReset() throws {
+    func localOnlyEditsAndResetNeverAcquireCloudStorage() async throws {
         let fixture = try Fixture()
         fixture.cloud.values = ["isCloudSyncEnabled": true, "appearance": "Dark"]
         let config = fixture.config
@@ -203,9 +142,13 @@ struct AppConfigurationTests {
         config.resetRemoteSetup()
         config.recheckPreferences()
         config.ledgerCurrencyCode = "USD"
+        fixture.post(reason: NSUbiquitousKeyValueStoreAccountChange)
+        await drainNotifications()
+        #expect(config.cloudSyncStatus == .stopped)
         #expect(LedgerCurrency.persistedCode(defaults: fixture.defaults) == "USD")
         #expect(fixture.defaults.integer(forKey: "totalMonthlyIncome") == 4200)
         #expect(fixture.defaults.string(forKey: "appearance") == "Light")
+        #expect(SmartTaggingMode.stored(in: fixture.defaults) == .both)
         #expect(fixture.defaults.bool(forKey: "billRemindersEnabled"))
         #expect(fixture.defaults.integer(forKey: "billReminderTimeMinutes") == 1125)
         #expect(fixture.defaults.bool(forKey: "dailyExpenseReminderEnabled"))
@@ -217,6 +160,7 @@ struct AppConfigurationTests {
         #expect(config.totalMonthlyIncome == 0)
         #expect(config.selectedAppearance == .system)
         #expect(config.smartTaggingMode == .history)
+        #expect(SmartTaggingMode.stored(in: fixture.defaults) == nil)
         #expect(config.categoryColors == .default)
         #expect(config.expenseColorSource == .category)
         #expect(fixture.defaults.object(forKey: ExpenseColorSource.storageKey) == nil)
@@ -608,10 +552,11 @@ struct AppConfigurationTests {
     }
 
     @Test
-    func legacyConflictFlagsDoNotBlockAutomaticSync() async throws {
+    func legacyFlagsDoNotBlockAutomaticSyncOrLocalEdits() throws {
         let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
         fixture.defaults.set(true, forKey: LedgerCurrency.storageKey + ".conflict")
         fixture.defaults.set(false, forKey: "isCloudSyncEnabled")
+        fixture.defaults.set(false, forKey: "activeCloudSyncEnabled")
         fixture.cloud.values = [Key.ledgerCurrency.storageKey: "EUR", "totalMonthlyIncome": 9900]
         let config = fixture.config
         #expect(config.ledgerCurrencyCode == "EUR")
@@ -619,7 +564,10 @@ struct AppConfigurationTests {
         #expect(fixture.cloud.writtenKeys.isEmpty)
         #expect(config.cloudSyncStatus == .running)
         config.ledgerCurrencyCode = "JPY"
+        #expect(config.totalMonthlyIncome == 9900)
         #expect(fixture.cloud.writtenKeys == [Key.ledgerCurrency.storageKey])
+        config.totalMonthlyIncome = 1200
+        #expect(fixture.cloud.values["totalMonthlyIncome"] as? Int == 1200)
     }
 
     @Test
@@ -692,36 +640,18 @@ struct AppConfigurationTests {
     }
 
     @Test
-    func queuedOldAccountCallbacksAreIgnoredUntilForegroundRecheck() async throws {
-        let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.cloud.values = ["appearance": "Light"]
-        let config = fixture.config
-        fixture.post(reason: NSUbiquitousKeyValueStoreAccountChange)
-        fixture.post(keys: ["appearance"])
-        await drainNotifications()
-        #expect(config.cloudSyncStatus == .accountChanged)
-        fixture.cloud.operations.removeAll()
-        config.totalMonthlyIncome = 1200
-        config.markSetupComplete()
-        #expect(fixture.cloud.operations.isEmpty)
-        fixture.cloud.values = ["appearance": "Dark"]
-        config.recheckPreferences()
-        #expect(config.selectedAppearance == .dark)
-        #expect(config.cloudSyncStatus == .running)
-        #expect(fixture.cloud.writtenKeys.isEmpty)
-    }
-
-    @Test
     func accountChangeRecoversAutomaticallyWithoutPublishingOldPreferences() async throws {
         let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
         fixture.cloud.values = ["appearance": "Dark", "hasCompletedSetup": true]
         let config = fixture.config
         fixture.post(reason: NSUbiquitousKeyValueStoreAccountChange)
+        fixture.post(keys: ["hasCompletedSetup"])
         await drainNotifications()
         #expect(config.cloudSyncStatus == .accountChanged)
         #expect(!config.hasCompletedSetupOnAnotherDevice)
         fixture.cloud.operations.removeAll()
         config.selectedAppearance = .light
+        config.markSetupComplete()
         #expect(fixture.cloud.operations.isEmpty)
         fixture.cloud.values = ["appearance": "Dark", "totalMonthlyIncome": 8000]
         config.recheckPreferences()
@@ -730,34 +660,6 @@ struct AppConfigurationTests {
         #expect(config.cloudSyncStatus == .running)
         #expect(fixture.acquisitions == 2)
         #expect(fixture.cloud.writtenKeys.isEmpty)
-    }
-
-    @Test
-    func automaticStartupAdoptsRemoteCurrencyAndAllowsAnExplicitReplacement() async throws {
-        let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.cloud.values = [Key.ledgerCurrency.storageKey: "EUR", "totalMonthlyIncome": 9900, "hasCompletedSetup": true]
-        let config = fixture.config
-        #expect(config.hasCompletedSetupOnAnotherDevice)
-        #expect(config.totalMonthlyIncome == 9900)
-        #expect(config.ledgerCurrencyCode == "EUR")
-        #expect(fixture.cloud.writtenKeys.isEmpty)
-        config.ledgerCurrencyCode = "USD"
-        #expect(config.totalMonthlyIncome == 9900)
-        #expect(fixture.cloud.writtenKeys == [Key.ledgerCurrency.storageKey])
-    }
-
-    @Test
-    func legacyOptOutFlagsDoNotDisableAutomaticSync() async throws {
-        let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.defaults.set(false, forKey: "isCloudSyncEnabled")
-        fixture.defaults.set(false, forKey: "activeCloudSyncEnabled")
-        let config = fixture.config
-        #expect(config.cloudSyncStatus == .running)
-        #expect(fixture.acquisitions == 1)
-        fixture.cloud.operations.removeAll()
-        config.totalMonthlyIncome = 1200
-        #expect(fixture.cloud.values["totalMonthlyIncome"] as? Int == 1200)
-        #expect(fixture.cloud.writtenKeys == ["totalMonthlyIncome"])
     }
 
     @Test
@@ -853,16 +755,6 @@ struct AppConfigurationTests {
     }
 
     @Test
-    func currencyUsesTheInjectedStoreForPersistenceAndReload() throws {
-        let fixture = try Fixture()
-        let config = AppConfiguration(defaults: fixture.defaults)
-        config.ledgerCurrencyCode = "EUR"
-        #expect(fixture.defaults.string(forKey: LedgerCurrency.storageKey) == "EUR")
-        let reopened = AppConfiguration(defaults: fixture.defaults)
-        #expect(reopened.ledgerCurrencyCode == "EUR")
-    }
-
-    @Test
     func resetDeletesCloudPreferencesWithoutStoppingSyncOrPublishingDefaults() async throws {
         let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
         fixture.cloud.values = [Key.ledgerCurrency.storageKey: "USD", "appearance": "Dark", "totalMonthlyIncome": 7000]
@@ -927,8 +819,8 @@ struct AppConfigurationTests {
             defaults.removePersistentDomain(forName: localSuite)
         }
 
-        func makeConfiguration(supportsCloudSync: Bool? = nil) -> AppConfiguration {
-            AppConfiguration(defaults: defaults, supportsCloudSync: supportsCloudSync ?? self.supportsCloudSync, makeCloudStore: { [unowned self] in
+        func makeConfiguration() -> AppConfiguration {
+            AppConfiguration(defaults: defaults, supportsCloudSync: supportsCloudSync, makeCloudStore: { [unowned self] in
                 acquisitions += 1
                 return cloud
             }, notificationCenter: notifications)

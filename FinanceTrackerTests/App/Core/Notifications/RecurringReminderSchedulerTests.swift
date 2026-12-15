@@ -36,10 +36,11 @@ struct RecurringReminderSchedulerTests {
         try await test(defaults)
     }
 
-    @Test
-    func stableRefreshDoesNotReAddAndUsesAbsolutePrivateTrigger() async throws {
+    @Test(arguments: [UNAuthorizationStatus.authorized, .provisional, .ephemeral])
+    func stableRefreshDoesNotReAddAndUsesAbsolutePrivateTrigger(status: UNAuthorizationStatus) async throws {
         try await withDefaults { defaults in
             let client = TestNotificationClient()
+            client.status = status
             let clock = Clock()
             let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             let planned = summary()
@@ -60,14 +61,14 @@ struct RecurringReminderSchedulerTests {
             await scheduler.waitUntilIdle()
             #expect(client.added.count == 1)
             #expect(scheduler.scheduledCount == 1)
-            #expect(scheduler.authorizationStatus == .authorized)
+            #expect(scheduler.authorizationStatus == status)
             #expect(scheduler.errorMessage == nil)
             #expect(!scheduler.isRefreshing)
         }
     }
 
-    @Test(arguments: [0, 10, 64, 70])
-    func capacityKeepsEarliestAndPreservesUnrelated(unrelated: Int) async {
+    @Test(arguments: [(0, 60), (10, 54), (64, 0), (70, 0)])
+    func capacityKeepsEarliestAndPreservesUnrelated(unrelated: Int, capacity: Int) async {
         await withDefaults { defaults in
             let client = TestNotificationClient()
             let clock = Clock()
@@ -79,7 +80,6 @@ struct RecurringReminderSchedulerTests {
             }
             scheduler.refresh(enabled: true, hideDetails: false) { summaries.reversed() }
             await scheduler.waitUntilIdle()
-            let capacity = min(60, max(0, 64 - unrelated))
             #expect(client.added.map(\.identifier) == summaries.prefix(capacity).map(\.identifier))
             #expect(scheduler.scheduledCount == capacity)
             #expect(client.pending.filter { !RecurringReminderPlan.owns($0.identifier) }.count == unrelated)
@@ -337,7 +337,7 @@ struct RecurringReminderSchedulerTests {
     }
 
     @Test
-    func futureCutoffsAllowReplacementAndClearedRequestsToBeRestored() async {
+    func clearedFutureRequestsAreRestoredUntilRemovedFromThePlan() async {
         await withDefaults { defaults in
             let client = TestNotificationClient()
             let clock = Clock()
@@ -349,12 +349,7 @@ struct RecurringReminderSchedulerTests {
             scheduler.refresh(enabled: true, hideDetails: false) { [original] }
             await scheduler.waitUntilIdle()
             #expect(client.added.count == 2)
-            let shifted = summary(fireDate: original.fireDate.addingTimeInterval(3_600))
-            scheduler.refresh(enabled: true, hideDetails: false) { [shifted] }
-            await scheduler.waitUntilIdle()
-            #expect(client.added.count == 3)
-            #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey) as? [String: Date]
-                == [shifted.identifier: shifted.fireDate])
+            #expect(client.pending.map(\.identifier) == [original.identifier])
             scheduler.refresh(enabled: true, hideDetails: false) { [] }
             await scheduler.waitUntilIdle()
             #expect(client.pending.isEmpty)
@@ -490,20 +485,6 @@ struct RecurringReminderSchedulerTests {
             #expect(scheduler.errorMessage != nil)
             #expect(scheduler.scheduledCount == 0)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey)?.isEmpty == true)
-        }
-    }
-
-    @Test(arguments: [UNAuthorizationStatus.provisional, .ephemeral])
-    func nonPromptingAuthorizedStatusesCanSchedule(status: UNAuthorizationStatus) async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            client.status = status
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
-            scheduler.refresh(enabled: true, hideDetails: true) { [summary()] }
-            await scheduler.waitUntilIdle()
-            #expect(scheduler.authorizationStatus == status)
-            #expect(scheduler.scheduledCount == 1)
         }
     }
 }

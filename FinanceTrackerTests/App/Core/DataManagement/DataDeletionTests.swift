@@ -7,7 +7,7 @@ import UIKit
 @Suite("Data deletion")
 struct DataDeletionTests {
     @Test @MainActor
-    func expensesOnlyKeepsRecurringRules() throws {
+    func expensesOnlyDeletesSavedAndPendingExpensesButKeepsRules() throws {
         let container = try SageModelContainer.make(for: .test)
         let context = container.mainContext
         let rule = RecurringExpenseRule(
@@ -21,6 +21,7 @@ struct DataDeletionTests {
         context.insert(Expense(name: "Rent", amount: 1_000, category: .needs))
         context.insert(rule)
         try context.save()
+        context.insert(Expense(name: "Unsaved", amount: 5, category: .wants))
 
         try DataDeletion.expensesOnly.perform(in: context)
 
@@ -104,20 +105,6 @@ struct DataDeletionTests {
         #expect(try context.fetch(FetchDescriptor<ExpenseAccount>()).isEmpty)
     }
 
-    @Test @MainActor
-    func missingExportDoesNotCreateDocumentsDirectory() throws {
-        let fileManager = DeletionFileManager()
-        let container = try SageModelContainer.make(for: .test)
-        let context = container.mainContext
-        context.insert(Expense(name: "Purchase", amount: 20, category: .wants))
-        try context.save()
-
-        try DataDeletion.fullReset.perform(in: context, fileManager: fileManager)
-
-        #expect(!fileManager.fileExists(atPath: fileManager.documentsDirectory.path))
-        #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
-    }
-
     @Test(arguments: ["sage-export.csv", "Inbox/receipt.jpg"]) @MainActor
     func fileRemovalFailurePropagatesBeforeDeletingModels(path: String) throws {
         let fileManager = DeletionFileManager()
@@ -176,18 +163,8 @@ struct DataDeletionTests {
     }
 
     @Test @MainActor
-    func deletionIncludesUnsavedExpense() throws {
-        let container = try SageModelContainer.make(for: .test)
-        let context = container.mainContext
-        context.insert(Expense(name: "Unsaved", amount: 5, category: .wants))
-
-        try DataDeletion.expensesOnly.perform(in: context)
-
-        #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
-    }
-
-    @Test @MainActor
-    func fullResetIncludesUnsavedModels() throws {
+    func fullResetIncludesUnsavedModelsWithoutCreatingMissingDirectories() throws {
+        let fileManager = DeletionFileManager()
         let container = try SageModelContainer.make(for: .test)
         let context = container.mainContext
         context.insert(Expense(name: "Unsaved", amount: 5, category: .wants))
@@ -198,8 +175,9 @@ struct DataDeletionTests {
         ))
         context.insert(ExpenseAccount(id: UUID(), name: "Unsaved account", type: .bankAccount))
 
-        try DataDeletion.fullReset.perform(in: context, fileManager: DeletionFileManager())
+        try DataDeletion.fullReset.perform(in: context, fileManager: fileManager)
 
+        #expect(!fileManager.fileExists(atPath: fileManager.documentsDirectory.path))
         #expect(try context.fetch(FetchDescriptor<Expense>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<ExpenseTag>()).isEmpty)
         #expect(try context.fetch(FetchDescriptor<RecurringExpenseRule>()).isEmpty)

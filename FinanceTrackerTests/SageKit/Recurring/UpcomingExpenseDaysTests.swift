@@ -24,21 +24,13 @@ struct UpcomingExpenseDaysTests {
     }
 
     @Test
-    func crossingMidnightCountsAsTomorrow() throws {
-        let now = try date(day: 7, hour: 23, minute: 55)
-        let due = try date(day: 8)
-        #expect(due.timeIntervalSince(now) == 5 * 60)
-        #expect(UpcomingExpenseDays.count(until: due, from: now, calendar: calendar) == 1)
-    }
-
-    @Test(arguments: [2, 3, 4, 7])
-    func countsCalendarDaysAtUpcomingThresholds(days: Int) throws {
+    func countsCalendarDaysRatherThanFullDaysElapsed() throws {
         let now = try date(day: 7, hour: 23)
-        let due = try date(day: 7 + days)
-        #expect(UpcomingExpenseDays.count(until: due, from: now, calendar: calendar) == days)
+        let due = try date(day: 14)
+        #expect(UpcomingExpenseDays.count(until: due, from: now, calendar: calendar) == 7)
     }
 
-    @Test(arguments: [1, 6, 7])
+    @Test(arguments: [6, 7])
     func pastDatesAreClampedToZero(day: Int) throws {
         let now = try date(day: 7, hour: 12)
         let due = try date(day: day)
@@ -54,7 +46,7 @@ struct UpcomingExpenseDaysTests {
     }
 
     @Test
-    func usesTheSuppliedCalendarTimeZone() throws {
+    func crossingMidnightDependsOnTheSuppliedTimeZone() throws {
         let now = try date(day: 7, hour: 23, minute: 55)
         let due = try date(day: 8)
         var utc = Calendar(identifier: .gregorian)

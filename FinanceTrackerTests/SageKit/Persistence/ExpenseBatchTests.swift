@@ -61,6 +61,7 @@ struct ExpenseBatchTests {
 
         let stored = try store.fetchExpenses()
         #expect(stored.count == 3)
+        #expect(Set(stored.map(\.id)) == [id1, id2, id3])
         let tj = try #require(stored.first { $0.id == id1 })
         #expect(tj.amount == 54.25)
         #expect(tj.tags?.map(\.id) == [groceries.id])
@@ -72,8 +73,8 @@ struct ExpenseBatchTests {
         let container = try SageModelContainer.make(for: .test)
         let store = ExpenseStore(modelContainer: container)
 
-        await #expect(throws: ExpenseBatchError.self) {
-            try await store.addExpensesAndSave(
+        do {
+            _ = try await store.addExpensesAndSave(
                 [
                     ExpenseBatchItem(name: "Valid Lunch", amount: 12, category: .wants),
                     ExpenseBatchItem(name: "Bad Decimals", amount: Decimal(string: "12.345")!, category: .wants),
@@ -82,6 +83,9 @@ struct ExpenseBatchTests {
                 currencyCode: "USD",
                 options: ExpenseBatchOptions(createMissingTags: false, useSmartTagging: false)
             )
+            Issue.record("Invalid batch was accepted")
+        } catch ExpenseBatchError.validationFailed(let issues) {
+            #expect(issues.map(\.index) == [1, 2])
         }
 
         #expect(try store.fetchExpenses().isEmpty)
@@ -132,7 +136,7 @@ struct ExpenseBatchTests {
         let container = try SageModelContainer.make(for: .test)
         let store = ExpenseStore(modelContainer: container)
 
-        await #expect(throws: ExpenseBatchError.self) {
+        await #expect(throws: ExpenseBatchError.currencyMismatch(expected: "USD", actual: "EUR")) {
             try await store.addExpensesAndSave(
                 [ExpenseBatchItem(name: "Croissant", amount: 4, category: .wants)],
                 currencyCode: "USD",
@@ -147,12 +151,12 @@ struct ExpenseBatchTests {
         let container = try SageModelContainer.make(for: .test)
         let store = ExpenseStore(modelContainer: container)
 
+        let items = [
+            ExpenseBatchItem(name: "Bus", amount: 3, category: .needs, tagNames: ["Transit"]),
+            ExpenseBatchItem(name: "Subway", amount: 3, category: .needs, tagNames: ["transit"])
+        ]
         let preview = try await store.addExpensesAndSave(
-            [
-                ExpenseBatchItem(name: "Bus", amount: 3, category: .needs, tagNames: ["Transit"]),
-                ExpenseBatchItem(name: "Subway", amount: 3, category: .needs, tagNames: ["transit"])
-            ],
-            currencyCode: "USD",
+            items, currencyCode: "USD",
             options: ExpenseBatchOptions(createMissingTags: true, useSmartTagging: false, dryRun: true)
         )
         #expect(preview.dryRun)
@@ -162,11 +166,7 @@ struct ExpenseBatchTests {
         #expect(try store.fetchAllTags().isEmpty)
 
         let committed = try await store.addExpensesAndSave(
-            [
-                ExpenseBatchItem(name: "Bus", amount: 3, category: .needs, tagNames: ["Transit"]),
-                ExpenseBatchItem(name: "Subway", amount: 3, category: .needs, tagNames: ["transit"])
-            ],
-            currencyCode: "USD",
+            items, currencyCode: "USD",
             options: ExpenseBatchOptions(createMissingTags: true, useSmartTagging: false, dryRun: false)
         )
         #expect(committed.added.count == 2)

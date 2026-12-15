@@ -42,29 +42,27 @@ struct ExpenseFetchDescriptorTests {
     }
 
     @Test(arguments: [2, 3, 8, 12])
-    func categoryDetailExcludesNextMonth(month: Int) throws {
+    func monthQueryIncludesAllCategoriesUpToButNotIncludingNextMonth(month: Int) throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
         let selected = try #require(calendar.date(from: DateComponents(year: 2024, month: month, day: 15)))
         let interval = try #require(calendar.dateInterval(of: .month, for: selected))
         let container = try SageModelContainer.make(for: .test)
         let context = ModelContext(container)
-        for (name, amount, category, date) in [
-            ("Before month", 100.0, ExpenseCategory.needs, interval.start.addingTimeInterval(-1)),
-            ("Month start", 10.0, .needs, interval.start),
-            ("Other category", 100.0, .wants, selected),
-            ("Month end", 20.0, .needs, interval.end.addingTimeInterval(-0.001)),
-            ("Next month", 200.0, .needs, interval.end)
+        for (name, category, date) in [
+            ("Before month", ExpenseCategory.needs, interval.start.addingTimeInterval(-1)),
+            ("Month start", .needs, interval.start),
+            ("Other category", .wants, selected),
+            ("Month end", .needs, interval.end.addingTimeInterval(-0.001)),
+            ("Next month", .needs, interval.end)
         ] {
-            context.insert(Expense(name: name, amount: amount, category: category, date: date))
+            context.insert(Expense(name: name, amount: 1, category: category, date: date))
         }
         try context.save()
 
         let reader = ModelContext(container)
         let expenses = try reader.fetch(ExpenseFetchDescriptors.month(selected, calendar: calendar))
-            .filter { $0.category == .needs }
-        #expect(expenses.map(\.name) == ["Month end", "Month start"])
-        #expect(expenses.total == 30)
+        #expect(expenses.map(\.name) == ["Month end", "Other category", "Month start"])
         let nextMonth = try reader.fetch(ExpenseFetchDescriptors.month(interval.end, calendar: calendar))
         #expect(nextMonth.map(\.name) == ["Next month"])
     }

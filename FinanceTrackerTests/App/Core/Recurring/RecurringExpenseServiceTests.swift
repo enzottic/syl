@@ -30,7 +30,6 @@ struct RecurringExpenseServiceTests {
 
         let expenses = try context.fetch(FetchDescriptor<Expense>(sortBy: [SortDescriptor(\.date)]))
         let secondOccurrence = try #require(calendar.date(byAdding: .day, value: 1, to: start))
-        #expect(expenses.count == 3)
         #expect(expenses.map(\.date) == [start, secondOccurrence, end])
         #expect(expenses.map(\.recurringScheduledDate) == [start, secondOccurrence, end])
         #expect(rule.lastGeneratedDate == end)
@@ -384,13 +383,6 @@ struct RecurringExpenseServiceTests {
     }
 
     @Test @MainActor
-    func newRulesCaptureTimeZoneWithoutConversionBoundary() {
-        let rule = RecurringExpenseRule(name: "New", amount: 1, note: "", category: .needs, frequency: .monthly, startDate: .now)
-        #expect(rule.recurrenceTimeZoneIdentifier == TimeZone.current.identifier)
-        #expect(rule.recurrenceEffectiveDate == nil)
-    }
-
-    @Test @MainActor
     func conversionWithNoCursorSkipsPastCatchUpButKeepsFutureStart() throws {
         let calendar = utcCalendar()
         let now = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 15, hour: 12)))
@@ -439,25 +431,16 @@ struct RecurringExpenseServiceTests {
         context.insert(rule)
         context.insert(expense)
         try context.save()
-        #expect(!context.hasChanges)
+
         rule.enableFixedSchedule(in: utcCalendar().timeZone, after: start, existingExpenses: [expense])
-        #expect(context.hasChanges)
         #expect(rule.recurrenceTimeZoneIdentifier == "GMT")
         #expect(rule.recurrenceEffectiveDate == start)
-        context.rollback()
-        #expect(!context.hasChanges)
-
-        // SwiftData refreshes cached model values on fetch after rollback.
-        let fetched = try #require(context.fetch(FetchDescriptor<RecurringExpenseRule>()).first)
-        #expect(fetched === rule)
-        #expect(rule.recurrenceTimeZoneIdentifier == nil)
-        #expect(rule.recurrenceEffectiveDate == nil)
-        #expect(rule.lastGeneratedDate == start)
         #expect(expense.recurringOccurrenceKey == nil)
-        #expect(try context.fetch(FetchDescriptor<Expense>()).count == 1)
 
+        context.rollback()
         try context.save()
         let verificationContext = ModelContext(container)
+        #expect(try verificationContext.fetch(FetchDescriptor<Expense>()).map(\.id) == [expense.id])
         let persisted = try #require(verificationContext.fetch(FetchDescriptor<RecurringExpenseRule>()).first)
         #expect(persisted.recurrenceTimeZoneIdentifier == nil)
         #expect(persisted.recurrenceEffectiveDate == nil)

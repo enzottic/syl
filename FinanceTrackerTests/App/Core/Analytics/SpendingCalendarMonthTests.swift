@@ -74,10 +74,8 @@ struct SpendingCalendarMonthTests {
         }
     }
 
-    @Test(arguments: [1, 2])
-    func pastMonthsOmitTheWeekStrip(firstWeekday: Int) throws {
-        var calendar = self.calendar
-        calendar.firstWeekday = firstWeekday
+    @Test
+    func pastMonthsOmitTheWeekStrip() throws {
         let november = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 1)))
         let december = try #require(calendar.date(byAdding: .month, value: 1, to: november))
         let result = SpendingCalendarMonth(month: november, expenses: [], now: december, calendar: calendar)

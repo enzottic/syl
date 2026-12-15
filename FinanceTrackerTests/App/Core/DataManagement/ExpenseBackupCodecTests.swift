@@ -7,17 +7,17 @@ import UIKit
 @Suite("Expense JSON backup codec")
 struct ExpenseBackupCodecTests {
     @Test(arguments: ["nan", "inf", "1000000000.1", "-1000000000.1"])
-    func invalidAmountIdentifiesTheRecord(amount: String) {
+    func invalidAmountIdentifiesTheRecordOnExport(amount: String) throws {
         let id = UUID().uuidString
         let row = ExpenseBackup.Record(id: id, name: "Problem expense", dateSecondsSince2001: 123,
                                        amount: amount, category: "Needs", note: "", tagIDs: [])
         do {
-            try ExpenseBackupCodec.validate(.init(currency: "USD", tags: [], expenses: [row]))
+            _ = try ExpenseBackupCodec.encode(.init(currency: "USD", tags: [], expenses: [row]))
             Issue.record("Expected invalid amount")
-        } catch {
-            #expect(error.localizedDescription.contains("Problem expense"))
-            #expect(error.localizedDescription.contains(id))
-            #expect(error.localizedDescription.contains(amount))
+        } catch ExpenseBackupError.invalid(let detail) {
+            #expect(detail.contains("Problem expense"))
+            #expect(detail.contains(id))
+            #expect(detail.contains(amount))
         }
     }
 
@@ -42,7 +42,7 @@ struct ExpenseBackupCodecTests {
         let data = Data("{\"format\":\"sage.expense-backup\",\"version\":1,\"currency\":\"USD\",\"tags\":[],\"expenses\":[]}".utf8)
         #expect(try ExpenseBackupCodec.decode(data).recurringRules.isEmpty)
         let missingRules = Data(String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"version\":1", with: "\"version\":2").utf8)
-        #expect(throws: (any Error).self) { try ExpenseBackupCodec.decode(missingRules) }
+        #expect(throws: DecodingError.self) { try ExpenseBackupCodec.decode(missingRules) }
     }
 
     @Test(arguments: ["frequency", "zone", "amount", "date", "cursor", "duplicate", "tag", "missingCursor", "missingBoundary", "missingZone"])
@@ -55,7 +55,8 @@ struct ExpenseBackupCodecTests {
             let key = field == "missingCursor" ? "lastGeneratedDateSecondsSince2001" : (field == "missingBoundary" ? "recurrenceEffectiveDateSecondsSince2001" : "recurrenceTimeZoneIdentifier")
             rules[0].removeValue(forKey: key)
             object["recurringRules"] = rules
-            #expect(throws: (any Error).self) { try ExpenseBackupCodec.decode(JSONSerialization.data(withJSONObject: object)) }
+            let invalid = try JSONSerialization.data(withJSONObject: object)
+            #expect(throws: DecodingError.self) { try ExpenseBackupCodec.decode(invalid) }
             return
         }
         switch field {
@@ -89,9 +90,8 @@ struct ExpenseBackupCodecTests {
         #expect(restored.expenses[0].note == row.note)
         #expect(restored.expenses[0].recurringOccurrenceKey == row.recurringOccurrenceKey)
         #expect(restored.expenses[0].recurringExpenseID == rule.uuidString.lowercased())
-        #expect(restored.tags.count == 2)
-        #expect(restored.tags.allSatisfy { $0.name == "Work|Travel" && $0.id == $0.id.lowercased() })
-        #expect(restored.tags.map(\.id) == restored.tags.map(\.id).sorted())
+        #expect(restored.tags.map(\.id) == [tagID.lowercased(), otherTagID.lowercased()].sorted())
+        #expect(restored.tags.map(\.name) == ["Work|Travel", "Work|Travel"])
         #expect(try ExpenseBackupCodec.encode(restored) == data)
     }
 
@@ -117,11 +117,11 @@ struct ExpenseBackupCodecTests {
             missing[0].removeValue(forKey: key)
             object["expenses"] = missing
             let invalid = try JSONSerialization.data(withJSONObject: object)
-            #expect(throws: (any Error).self) { try ExpenseBackupCodec.decode(invalid) }
+            #expect(throws: DecodingError.self) { try ExpenseBackupCodec.decode(invalid) }
         }
     }
 
-    @Test(arguments: ["format", "version", "currency", "id", "duplicateExpense", "duplicateTag", "duplicateReference", "missingTag", "unusedTag", "category", "nan", "infinity", "amountOverflow", "dateOverflow", "dateNaN", "keyOnly", "wrongRule", "uppercaseKey", "noncanonicalMillis", "overflowMillis", "duplicateOccurrence"])
+    @Test(arguments: ["format", "version", "currency", "id", "duplicateExpense", "duplicateTag", "duplicateReference", "missingTag", "unusedTag", "category", "dateOverflow", "dateNaN", "keyOnly", "wrongRule", "uppercaseKey", "noncanonicalMillis", "overflowMillis", "duplicateOccurrence"])
     func rejectsInvalidDTOAndExport(field: String) throws {
         let tag = ExpenseBackup.Tag(id: UUID().uuidString, name: "Tag")
         let rule = UUID()
@@ -139,9 +139,6 @@ struct ExpenseBackupCodecTests {
         case "missingTag": backup.tags = []
         case "unusedTag": backup.expenses[0].tagIDs = []
         case "category": backup.expenses[0].category = "Unknown"
-        case "nan": backup.expenses[0].amount = "nan"
-        case "infinity": backup.expenses[0].amount = "inf"
-        case "amountOverflow": backup.expenses[0].amount = "1000000000.1"
         case "dateOverflow": backup.expenses[0].dateSecondsSince2001 = Double(Int64.max)
         case "dateNaN": backup.expenses[0].dateSecondsSince2001 = .nan
         case "keyOnly": backup.expenses[0].recurringExpenseID = nil

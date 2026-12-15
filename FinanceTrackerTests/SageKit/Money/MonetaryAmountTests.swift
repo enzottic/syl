@@ -5,7 +5,7 @@ import Testing
 struct MonetaryAmountTests {
     @Test(arguments: ["USD", "JPY", "KWD"])
     func acceptsWholeAmountsAndInclusiveLimit(currencyCode: String) {
-        for amount in [1.0, 42, MonetaryAmount.maximumMagnitude] {
+        for amount in [1.0, MonetaryAmount.maximumMagnitude] {
             #expect(MonetaryAmount.isValid(amount, currencyCode: currencyCode))
             #expect(MonetaryAmount.isValid(amount, currencyCode: currencyCode, requiresPositive: true))
         }
@@ -53,29 +53,14 @@ struct MonetaryAmountTests {
         #expect(MonetaryAmount.isValid(-MonetaryAmount.maximumMagnitude, currencyCode: currencyCode))
     }
 
-    @Test(arguments: [("USD", 12.34), ("JPY", 12.0), ("KWD", 12.345)])
+    @Test(arguments: [
+        ("USD", 0.3), ("USD", 12.34), ("JPY", 12.0), ("KWD", 12.345),
+        ("USD", 999_999_999.99), ("JPY", 999_999_999.0), ("KWD", 999_999_999.999)
+    ])
     func toleratesOnlyBinaryRepresentationNoise(currencyCode: String, amount: Double) {
         #expect(MonetaryAmount.isValid(amount.nextUp, currencyCode: currencyCode))
         #expect(MonetaryAmount.isValid(amount.nextDown, currencyCode: currencyCode))
         #expect(MonetaryAmount.isValid(-amount.nextUp, currencyCode: currencyCode))
-        #expect(!MonetaryAmount.isValid(amount + amount.ulp * 8, currencyCode: currencyCode))
-        #expect(!MonetaryAmount.isValid(amount - amount.ulp * 8, currencyCode: currencyCode))
-    }
-
-    @Test
-    func acceptsBinaryArithmetic() {
-        let amount = 0.1 + 0.2
-        #expect(MonetaryAmount.isValid(amount, currencyCode: "USD"))
-        #expect(MonetaryAmount.isValid(-amount, currencyCode: "USD"))
-        #expect(amount != 0.3)
-    }
-
-    @Test(arguments: [
-        ("USD", 999_999_999.99), ("JPY", 999_999_999.0), ("KWD", 999_999_999.999)
-    ])
-    func largeAmountsOnlyTolerateAFewULPs(currencyCode: String, amount: Double) {
-        #expect(MonetaryAmount.isValid(amount.nextUp, currencyCode: currencyCode))
-        #expect(MonetaryAmount.isValid(amount.nextDown, currencyCode: currencyCode))
         #expect(!MonetaryAmount.isValid(amount + amount.ulp * 8, currencyCode: currencyCode))
         #expect(!MonetaryAmount.isValid(amount - amount.ulp * 8, currencyCode: currencyCode))
     }

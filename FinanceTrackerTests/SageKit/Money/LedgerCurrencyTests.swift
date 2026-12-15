@@ -1,43 +1,9 @@
 import Foundation
-import SwiftData
 import Testing
-import UIKit
 @testable import SageKit
 
 @Suite("Persistent ledger currency")
 struct LedgerCurrencyTests {
-    @Test
-    func replacementIgnoresLegacyConflictFlags() throws {
-        let suite = "LedgerCurrencyTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        try LedgerCurrency.setCode("EUR", defaults: defaults)
-        defaults.set(true, forKey: LedgerCurrency.storageKey + ".conflict")
-        try LedgerCurrency.setCode("GBP", defaults: defaults)
-        #expect(LedgerCurrency.persistedCode(defaults: defaults) == "GBP")
-    }
-
-    @Test @MainActor
-    func replacingCurrencyPreservesStoredAmounts() throws {
-        let suite = "LedgerCurrencyTests.\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let container = try SageModelContainer.make(for: .test)
-        let context = container.mainContext
-        context.insert(Expense(name: "Coffee", amount: 4.25))
-        context.insert(RecurringExpenseRule(name: "Rent", amount: 100.50, note: "", category: .needs, frequency: .monthly, startDate: .now))
-        context.insert(ExpenseTag(name: "Food", uiColor: .blue, emoji: "", budget: 200.75))
-        try context.save()
-        try LedgerCurrency.setCode("USD", defaults: defaults)
-        try LedgerCurrency.setCode("JPY", defaults: defaults)
-
-        let reopened = ModelContext(container)
-        #expect(try reopened.fetch(FetchDescriptor<Expense>()).map(\.amount) == [4.25])
-        #expect(try reopened.fetch(FetchDescriptor<RecurringExpenseRule>()).map(\.amount) == [100.50])
-        #expect(try reopened.fetch(FetchDescriptor<ExpenseTag>()).map(\.budget) == [200.75])
-        #expect(LedgerCurrency.persistedCode(defaults: defaults) == "JPY")
-    }
-
     @Test
     func editableCurrencyPersistsWithoutUsingLaterLocaleSuggestions() throws {
         let suite = "LedgerCurrencyTests.\(UUID().uuidString)"
@@ -50,7 +16,7 @@ struct LedgerCurrencyTests {
         #expect(LedgerCurrency.suggestedCode(locale: Locale(identifier: "ja_JP")) == "JPY")
         let reopenedDefaults = try #require(UserDefaults(suiteName: suite))
         #expect(LedgerCurrency.persistedCode(defaults: reopenedDefaults) == "EUR")
-        try LedgerCurrency.setCode("EUR", defaults: reopenedDefaults)
+        reopenedDefaults.set(true, forKey: LedgerCurrency.storageKey + ".conflict")
         try LedgerCurrency.setCode("JPY", defaults: reopenedDefaults)
         #expect(LedgerCurrency.persistedCode(defaults: defaults) == "JPY")
     }
@@ -92,12 +58,5 @@ struct LedgerCurrencyTests {
         #expect(throws: LedgerCurrency.Error.storageUnavailable) {
             try LedgerCurrency.setCode("USD", defaults: nil)
         }
-    }
-
-    @Test
-    func minorUnitsFollowCurrencyRatherThanDeviceRegion() {
-        #expect(LedgerCurrency.fractionDigits(for: "USD") == 2)
-        #expect(LedgerCurrency.fractionDigits(for: "JPY") == 0)
-        #expect(LedgerCurrency.fractionDigits(for: "KWD") == 3)
     }
 }

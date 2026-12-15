@@ -37,6 +37,7 @@ private struct Harness {
     var context: ModelContext { container.mainContext }
 
     init() throws {
+        UIColorValueTransformer.register()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -65,7 +66,7 @@ private struct Harness {
 @Suite("Expense Spotlight indexer", .serialized)
 struct ExpenseSpotlightIndexerTests {
     @Test @MainActor
-    func firstUpdateRebuildsEveryExpenseAndTag() async throws {
+    func firstUpdateIndexesExpensesAndTagsOnlyOnce() async throws {
         let harness = try Harness()
         defer { harness.cleanUp() }
         let tag = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
@@ -81,48 +82,43 @@ struct ExpenseSpotlightIndexerTests {
         #expect(harness.index.deleteAllExpensesCount == 1)
         #expect(Set(harness.index.indexedExpenses) == [first.id, second.id])
         #expect(harness.index.indexedTags.map(\.id) == [tag.id])
-        let state = try #require(harness.indexer.loadState())
-        #expect(state.version == ExpenseSpotlightIndexer.indexVersion)
-        #expect(state.expenseIDs == [first.id, second.id])
-        #expect(state.token != nil)
+        #expect(harness.indexer.loadState()?.expenseIDs == [first.id, second.id])
+
+        harness.index.reset()
+        try await harness.indexer.update()
+        #expect(harness.index.indexedExpenses.isEmpty)
+        #expect(harness.index.indexedTags.isEmpty)
+        #expect(harness.index.deletedExpenses.isEmpty)
+        #expect(harness.index.deleteAllExpensesCount == 0)
+        #expect(harness.index.deleteAllTagsCount == 0)
     }
 
     @Test @MainActor
-    func laterUpdatesIndexOnlyChangedExpenses() async throws {
+    func addingATaggedExpenseAndEditingAnotherIndexesOnlyThoseExpenses() async throws {
         let harness = try Harness()
         defer { harness.cleanUp() }
         let existing = Expense(name: "Rent", amount: 1_200)
+        let unchanged = Expense(name: "Latte", amount: 5)
+        let tag = ExpenseTag(name: "Food", uiColor: .brown, emoji: "")
         harness.context.insert(existing)
+        harness.context.insert(unchanged)
+        harness.context.insert(tag)
         try harness.context.save()
         try await harness.indexer.update()
         harness.index.reset()
 
-        let added = Expense(name: "Groceries", amount: 80)
+        let added = Expense(name: "Groceries", amount: 80, tags: [tag])
         harness.context.insert(added)
         existing.amount = 1_250
         try harness.context.save()
         try await harness.indexer.update()
 
         #expect(harness.index.deleteAllExpensesCount == 0)
+        #expect(harness.index.deleteAllTagsCount == 0)
+        #expect(harness.index.indexedTags.isEmpty)
         #expect(Set(harness.index.indexedExpenses) == [existing.id, added.id])
         #expect(harness.index.deletedExpenses.isEmpty)
-        #expect(harness.indexer.loadState()?.expenseIDs == [existing.id, added.id])
-    }
-
-    @Test @MainActor
-    func updateWithNoNewHistoryDoesNothing() async throws {
-        let harness = try Harness()
-        defer { harness.cleanUp() }
-        harness.context.insert(Expense(name: "Rent", amount: 1_200))
-        try harness.context.save()
-        try await harness.indexer.update()
-        harness.index.reset()
-
-        try await harness.indexer.update()
-
-        #expect(harness.index.indexedExpenses.isEmpty)
-        #expect(harness.index.deletedExpenses.isEmpty)
-        #expect(harness.index.deleteAllExpensesCount == 0)
+        #expect(harness.indexer.loadState()?.expenseIDs == [existing.id, unchanged.id, added.id])
     }
 
     @Test @MainActor
@@ -187,25 +183,6 @@ struct ExpenseSpotlightIndexerTests {
         #expect(harness.index.deleteAllTagsCount == 1)
         #expect(harness.index.indexedTags.map(\.name) == ["Cafés"])
         #expect(harness.index.indexedExpenses == [tagged.id])
-    }
-
-    @Test @MainActor
-    func taggingAnExpenseDoesNotReindexTags() async throws {
-        let harness = try Harness()
-        defer { harness.cleanUp() }
-        let tag = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
-        harness.context.insert(tag)
-        try harness.context.save()
-        try await harness.indexer.update()
-        harness.index.reset()
-
-        let expense = Expense(name: "Latte", amount: 5, tags: [tag])
-        harness.context.insert(expense)
-        try harness.context.save()
-        try await harness.indexer.update()
-
-        #expect(harness.index.deleteAllTagsCount == 0)
-        #expect(harness.index.indexedExpenses == [expense.id])
     }
 
     @Test @MainActor

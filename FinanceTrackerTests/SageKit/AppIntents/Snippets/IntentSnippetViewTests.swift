@@ -90,9 +90,9 @@ struct IntentSnippetViewTests {
         let unknownSymbol = ExpenseTag(name: "Travel", uiColor: .blue, emoji: "✈️", symbolName: "not.a.real.symbol")
         let emojiTag = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
 
-        #expect(symbolTag.entity.symbolName == "fork.knife")
+        #expect(symbolTag.entity.glyph == .symbol("fork.knife"))
         #expect(symbolTag.entity.plainLabel == "Dining")
-        #expect(unknownSymbol.entity.symbolName == nil)
+        #expect(unknownSymbol.entity.glyph == .emoji("✈️"))
         #expect(unknownSymbol.entity.plainLabel == "✈️ Travel")
         #expect(emojiTag.entity.plainLabel == "☕ Coffee")
     }
@@ -101,26 +101,21 @@ struct IntentSnippetViewTests {
 @Suite("Shared expense row")
 struct ExpenseRowViewTests {
     @Test @MainActor
-    func siriRowUsesTheFirstTagsMarkAndCountsTheRest() {
+    func siriRowShowsTagsAndRecurrenceWhenPresent() {
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         let work = ExpenseTag(name: "Work", uiColor: .gray, emoji: "💼", symbolName: "briefcase")
-        let expense = Expense(name: "Latte", amount: 5.25, category: .wants, tags: [work, coffee]).entity
+        let expense = Expense(name: "Latte", amount: 5.25, category: .wants, tags: [work, coffee], recurringExpenseId: UUID()).entity
 
         let row = ExpenseRowView(expense, colors: .default)
 
         #expect(row.name == "Latte")
         #expect(row.glyph == expense.tags.first?.glyph)
         #expect(row.extraTagCount == 1)
-        #expect(row.isRecurring == false)
-        #expect(ExpenseRowView(Expense(name: "Rent", amount: 900).entity, colors: .default).glyph == nil)
-    }
+        #expect(row.isRecurring)
 
-    @Test
-    func tagEntityGlyphMatchesTheAppsRule() {
-        let symbolTag = ExpenseTag(name: "Dining", uiColor: .orange, emoji: "🍽️", symbolName: "fork.knife")
-        let unknownSymbol = ExpenseTag(name: "Travel", uiColor: .blue, emoji: "✈️", symbolName: "not.a.real.symbol")
-
-        #expect(symbolTag.entity.glyph == symbolTag.glyph)
-        #expect(unknownSymbol.entity.glyph == unknownSymbol.glyph)
+        let plain = ExpenseRowView(Expense(name: "Rent", amount: 900).entity, colors: .default)
+        #expect(plain.glyph == nil)
+        #expect(plain.extraTagCount == 0)
+        #expect(!plain.isRecurring)
     }
 }

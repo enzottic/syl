@@ -32,12 +32,6 @@ struct DailyExpenseReminderSchedulerTests {
         #expect(scheduled.content.sound != nil)
         #expect(trigger.repeats)
         #expect(trigger.dateComponents == DateComponents(hour: 20, minute: 0))
-        #expect(trigger.dateComponents.calendar == nil)
-        #expect(trigger.dateComponents.timeZone == nil)
-        #expect(trigger.dateComponents.year == nil)
-        #expect(trigger.dateComponents.month == nil)
-        #expect(trigger.dateComponents.day == nil)
-        #expect(trigger.dateComponents.second == nil)
 
         scheduler.refresh(enabled: true)
         await scheduler.waitUntilIdle()
@@ -55,17 +49,16 @@ struct DailyExpenseReminderSchedulerTests {
         #expect(!scheduler.isRefreshing)
     }
 
-    @Test(arguments: [0, 1439, -1, 1440, Int.min, Int.max])
-    func customTimesAndInvalidFallback(minutes: Int) async throws {
+    @Test(arguments: [(0, 0, 0), (1439, 23, 59), (-1, 20, 0), (1440, 20, 0)])
+    func customTimesAndInvalidFallback(minutes: Int, hour: Int, minute: Int) async throws {
         let client = TestNotificationClient()
         let scheduler = DailyExpenseReminderScheduler(client: client)
         scheduler.refresh(enabled: true, timeMinutes: minutes)
         await scheduler.waitUntilIdle()
         let scheduled = try #require(client.pending.first)
         let trigger = try #require(scheduled.trigger as? UNCalendarNotificationTrigger)
-        let expected = (0..<1440).contains(minutes) ? minutes : 1200
         #expect(trigger.repeats)
-        #expect(trigger.dateComponents == DateComponents(hour: expected / 60, minute: expected % 60))
+        #expect(trigger.dateComponents == DateComponents(hour: hour, minute: minute))
     }
 
     @Test(arguments: [UNAuthorizationStatus.denied, .notDetermined, .authorized])

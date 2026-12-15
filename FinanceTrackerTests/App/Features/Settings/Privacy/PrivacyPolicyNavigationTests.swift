@@ -14,9 +14,9 @@ struct PrivacyPolicyNavigationTests {
     }
 
     @Test
-    func loadsThePolicyItself() {
+    func initialLoadsAndRedirectsStayInTheWebView() {
         #expect(decision("https://getsyl.app/privacy", isLinkTap: false) == .load)
-        #expect(decision("https://getsyl.app/privacy/", isLinkTap: false) == .load)
+        #expect(decision("https://www.getsyl.app/privacy", isLinkTap: false) == .load)
     }
 
     @Test
@@ -28,11 +28,7 @@ struct PrivacyPolicyNavigationTests {
 
     @Test(arguments: [
         "mailto:contact@getsyl.app",
-        "https://www.apple.com/legal/privacy/",
-        "https://developers.cloudflare.com/web-analytics/faq/",
-        "https://www.adobe.com/privacy/policy.html",
-        "https://enzottic.me",
-        "https://getsyl.app/",
+        "https://www.getsyl.app/privacy",
         "https://getsyl.app/contact",
     ])
     func tappedLinksOpenOutsideTheApp(_ link: String) {
@@ -43,11 +39,6 @@ struct PrivacyPolicyNavigationTests {
     func nonWebSchemesNeverLoadInTheMainFrame() {
         #expect(decision("mailto:contact@getsyl.app", isLinkTap: false) == .openExternally)
         #expect(decision("tel:5555555555", isLinkTap: false) == .openExternally)
-    }
-
-    @Test
-    func redirectsAndScriptNavigationsStayInTheWebView() {
-        #expect(decision("https://www.getsyl.app/privacy", isLinkTap: false) == .load)
     }
 
     @Test

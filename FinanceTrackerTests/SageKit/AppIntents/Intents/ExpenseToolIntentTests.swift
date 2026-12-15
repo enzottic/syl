@@ -6,12 +6,14 @@ import UIKit
 @testable import SageKit
 
 @MainActor
-private func makeAddIntent(_ store: ExpenseStore, name: String = "Coffee", amount: Decimal = 4) -> AddExpenseAppIntent {
+func makeAddIntent(
+    _ store: ExpenseStore, name: String = "Coffee", amount: Decimal = 4, currencyCode: String = "USD"
+) -> AddExpenseAppIntent {
     var intent = AddExpenseAppIntent()
     intent.expenseStore = store
-    intent.currencyCodeProvider = { "USD" }
+    intent.currencyCodeProvider = { currencyCode }
     intent.name = name
-    intent.amount = IntentCurrencyAmount(amount: amount, currencyCode: "USD")
+    intent.amount = IntentCurrencyAmount(amount: amount, currencyCode: currencyCode)
     intent.smartTaggingModeProvider = { .none }
     return intent
 }
@@ -100,71 +102,30 @@ struct AddExpenseToolTests {
         #expect(try store.fetchExpenses().isEmpty)
     }
 
-    @Test @MainActor
-    func explicitCategoryWinsOverInference() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
-        store.addExpense(Expense(name: "Coffee", amount: 4, category: .wants))
-        try store.save()
-        let intent = makeAddIntent(store)
-        intent.category = .needs
-
-        _ = try await intent.perform()
-
-        #expect(try store.fetchExpenses().filter { $0.category == .needs }.count == 1)
-    }
-
-    @Test @MainActor
-    func suggestsTheTagFromHistoryWhenSmartTaggingAllowsIt() async throws {
+    @Test(arguments: [
+        (SmartTaggingMode.history, false, true), (.none, false, false), (.history, true, false)
+    ]) @MainActor
+    func suggestsOnlyVisibleTagsWhenHistoryIsEnabled(mode: SmartTaggingMode, hidden: Bool, suggested: Bool) async throws {
         let container = try SageModelContainer.make(for: .test)
         let store = ExpenseStore(modelContainer: container)
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
+        coffee.isHiddenFromExpenseEntry = hidden
         store.context.insert(coffee)
         store.addExpense(Expense(name: "Latte", amount: 5, category: .wants, date: .now.addingTimeInterval(-86_400), tags: [coffee]))
         try store.save()
         var intent = makeAddIntent(store, name: "latte")
-        intent.smartTaggingModeProvider = { .history }
+        intent.smartTaggingModeProvider = { mode }
 
         _ = try await intent.perform()
 
         let added = try #require(store.fetchRecentExpenses(limit: 1).first)
-        #expect(added.tags?.map(\.id) == [coffee.id])
+        #expect(added.name == "latte")
+        #expect(added.tags?.map(\.id) == (suggested ? [coffee.id] : []))
         #expect(added.category == .wants)
     }
 
     @Test @MainActor
-    func suggestsNothingWhenSmartTaggingIsOff() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
-        let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
-        store.context.insert(coffee)
-        store.addExpense(Expense(name: "Latte", amount: 5, category: .wants, date: .now.addingTimeInterval(-86_400), tags: [coffee]))
-        try store.save()
-
-        _ = try await makeAddIntent(store, name: "Latte").perform()
-
-        #expect(try store.fetchRecentExpenses(limit: 1).first?.tags?.isEmpty == true)
-    }
-
-    @Test @MainActor
-    func neverSuggestsAHiddenTag() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
-        let hidden = ExpenseTag(name: "Old Coffee", uiColor: .brown, emoji: "☕")
-        hidden.isHiddenFromExpenseEntry = true
-        store.context.insert(hidden)
-        store.addExpense(Expense(name: "Latte", amount: 5, category: .wants, date: .now.addingTimeInterval(-86_400), tags: [hidden]))
-        try store.save()
-        var intent = makeAddIntent(store, name: "Latte")
-        intent.smartTaggingModeProvider = { .history }
-
-        _ = try await intent.perform()
-
-        #expect(try store.fetchRecentExpenses(limit: 1).first?.tags?.isEmpty == true)
-    }
-
-    @Test @MainActor
-    func keepsGivenTagsInsteadOfSuggesting() async throws {
+    func explicitCategoryAndTagsOverrideHistory() async throws {
         let container = try SageModelContainer.make(for: .test)
         let store = ExpenseStore(modelContainer: container)
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
@@ -175,20 +136,14 @@ struct AddExpenseToolTests {
         try store.save()
         var intent = makeAddIntent(store, name: "Latte")
         intent.smartTaggingModeProvider = { .history }
+        intent.category = .needs
         intent.tags = [work.entity]
 
         _ = try await intent.perform()
 
-        #expect(try store.fetchRecentExpenses(limit: 1).first?.tags?.map(\.id) == [work.id])
-    }
-
-    @Test
-    func smartTaggingModeIsReadFromTheAppsSettingsKey() {
-        #expect(SmartTaggingMode.storageKey == PreferenceSyncService.Key.smartTaggingMode.storageKey)
-        let defaults = UserDefaults(suiteName: UUID().uuidString)!
-        #expect(SmartTaggingMode.stored(in: defaults) == nil)
-        defaults.set(SmartTaggingMode.both.rawValue, forKey: SmartTaggingMode.storageKey)
-        #expect(SmartTaggingMode.stored(in: defaults) == .both)
+        let added = try #require(store.fetchRecentExpenses(limit: 1).first)
+        #expect(added.tags?.map(\.id) == [work.id])
+        #expect(added.category == .needs)
     }
 
     @Test @MainActor
@@ -236,14 +191,14 @@ struct UpdateExpenseToolTests {
         #expect(saved.note == "Morning")
     }
 
-    @Test @MainActor
-    func replacesTagsAndClearsTheNote() async throws {
+    @Test(arguments: [true, false]) @MainActor
+    func replacesTagsAndClearsTheNoteOnlyIfTheTagExists(tagExists: Bool) async throws {
         let container = try SageModelContainer.make(for: .test)
         let store = ExpenseStore(modelContainer: container)
         let old = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         let new = ExpenseTag(name: "Work", uiColor: .gray, emoji: "💼")
         store.context.insert(old)
-        store.context.insert(new)
+        if tagExists { store.context.insert(new) }
         let expense = Expense(name: "Latte", amount: 5, tags: [old], note: "Morning")
         store.addExpense(expense)
         try store.save()
@@ -251,11 +206,15 @@ struct UpdateExpenseToolTests {
         intent.tags = [new.entity]
         intent.note = ""
 
-        _ = try await intent.perform()
+        if tagExists {
+            _ = try await intent.perform()
+        } else {
+            await #expect(throws: ExpenseStore.WriteError.missingTag(new.id)) { try await intent.perform() }
+        }
 
         let saved = try #require(try persisted(expense.id, in: container))
-        #expect(saved.tags?.map(\.id) == [new.id])
-        #expect(saved.note.isEmpty)
+        #expect(saved.tags?.map(\.id) == [tagExists ? new.id : old.id])
+        #expect(saved.note == (tagExists ? "" : "Morning"))
     }
 
     @Test @MainActor

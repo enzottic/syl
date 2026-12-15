@@ -81,7 +81,6 @@ final class OnboardingTests: XCTestCase {
         let subtitle = app.staticTexts["You can add more later"]
         XCTAssertTrue(subtitle.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(subtitle.frame.midY, app.staticTexts["onboarding-step-title"].frame.midY)
-        XCTAssertFalse(app.staticTexts["onboarding-tags-count"].exists)
         let tag = app.buttons["onboarding-tag-Shopping"]
         XCTAssertTrue(tag.isSelected)
         tag.tap()

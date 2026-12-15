@@ -48,33 +48,6 @@ struct ExpenseBackupImportTests {
     }
 
     @Test(arguments: [false, true])
-    func recurringRulesAndNewTagsRollBackTogether(cancel: Bool) async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let tagID = UUID().uuidString
-        let rule = ExpenseBackup.Rule(id: UUID().uuidString, name: "Rule", amount: "10", category: "Needs", note: "", tagIDs: [tagID], frequency: "Daily", startDateSecondsSince2001: 800_000_000)
-        let backup = ExpenseBackup(currency: "USD", tags: [.init(id: tagID, name: "New tag")], expenses: [], recurringRules: [rule])
-        let service = ExpenseImportService(modelContainer: container)
-        let plan = try service.plan(.backup(backup), ledgerCurrencyCode: "USD")
-        let task = Task {
-            try await service.execute(plan, currencyGate: { "USD" }, progress: { _ in
-                if cancel { withUnsafeCurrentTask { $0?.cancel() } }
-            }, save: { _ in throw Failure.expected })
-        }
-        do {
-            _ = try await task.value
-            Issue.record("Expected rollback")
-        } catch {
-            #expect(cancel ? error is CancellationError : error is Failure)
-        }
-        let reader = ModelContext(container)
-        reader.insert(Expense(name: "Unrelated later save", amount: 1))
-        try reader.save()
-        #expect(try reader.fetchCount(FetchDescriptor<RecurringExpenseRule>()) == 0)
-        #expect(try reader.fetchCount(FetchDescriptor<ExpenseTag>()) == 0)
-        #expect(try await service.execute(service.plan(.backup(backup), ledgerCurrencyCode: "USD"), currencyGate: { "USD" }).insertedRules == 1)
-    }
-
-    @Test(arguments: [false, true])
     func recurringRuleSnapshotRestoreAndRepeat(legacy: Bool) async throws {
         let source = try SageModelContainer.make(for: .test)
         source.mainContext.autosaveEnabled = false
@@ -154,8 +127,8 @@ struct ExpenseBackupImportTests {
         #expect(try importer.plan(.backup(backup), ledgerCurrencyCode: "USD").result.totalInserted == 0)
     }
 
-    @Test(arguments: ["saveFailure", "newRule", "replaceRule", "duplicateRule", "renameTag"])
-    func recurringImportAtomicityAndInterleavedChanges(kind: String) async throws {
+    @Test(arguments: ["newRule", "replaceRule", "duplicateRule", "renameTag"])
+    func recurringImportRechecksInterleavedChanges(kind: String) async throws {
         let container = try SageModelContainer.make(for: .test)
         let writer = ModelContext(container)
         writer.autosaveEnabled = false
@@ -176,7 +149,7 @@ struct ExpenseBackupImportTests {
                     if kind == "renameTag" {
                         tag.name = "New local name"
                         existing.name = "Local rule edit"
-                    } else if ["newRule", "replaceRule", "duplicateRule"].contains(kind) {
+                    } else {
                         if kind == "replaceRule" { writer.delete(existing); try writer.save() }
                         let collision = RecurringExpenseRule(name: "Interleaved", amount: 3, note: "", category: .needs, frequency: .daily, startDate: .now)
                         collision.id = kind == "newRule" ? newID : existing.id
@@ -184,12 +157,12 @@ struct ExpenseBackupImportTests {
                     }
                     try writer.save()
                 } catch { Issue.record(error) }
-            }, save: { context in
-                if kind == "saveFailure" { throw Failure.expected }
-                try context.save()
             })
             #expect(kind == "renameTag")
-        } catch { #expect(kind != "renameTag") }
+        } catch let error as ExpenseImportError {
+            #expect(kind != "renameTag")
+            #expect(error == (kind == "duplicateRule" ? .conflictingRules : .changed))
+        }
         let reader = ModelContext(container)
         let rules = try reader.fetch(FetchDescriptor<RecurringExpenseRule>())
         if kind == "renameTag" {
@@ -231,14 +204,12 @@ struct ExpenseBackupImportTests {
         var saves = 0
         let result = try await service.execute(review, currencyGate: { "USD" }, save: { context in
             saves += 1
-            #expect(!context.autosaveEnabled)
-            let expenses = try context.fetch(FetchDescriptor<Expense>())
-            #expect(expenses.allSatisfy { $0.modelContext === context && ($0.tags ?? []).allSatisfy { $0.modelContext === context } })
             try context.save()
         })
         #expect(result.inserted == 2 && saves == 1)
         let editor = ModelContext(container)
         let saved = try #require(editor.fetch(FetchDescriptor<Expense>()).first { $0.id == UUID(uuidString: rows[0].id) })
+        #expect(Set((saved.tags ?? []).map(\.id)) == [tagID, sameNameID])
         saved.name = "Local edit"
         saved.amount = 1.2345
         saved.date = saved.date.addingTimeInterval(999)
@@ -414,27 +385,34 @@ struct ExpenseBackupImportTests {
         #expect(try reader.fetch(FetchDescriptor<Expense>()).first { $0.name == "Backup" }?.tags?.first?.id == tag.id)
     }
 
-    @Test(arguments: [false, true])
-    func failureAndCancellationRollbackAndReleaseGuard(cancel: Bool) async throws {
+    @Test(arguments: [1, 27, nil])
+    func failedOrCancelledImportRollsBackRulesExpensesAndTags(cancelAfter: Int?) async throws {
         let container = try SageModelContainer.make(for: .test)
         let service = ExpenseImportService(modelContainer: container)
         let tagID = UUID()
-        let backup = ExpenseBackup(currency: "USD", tags: [.init(id: tagID.uuidString, name: "New")], expenses: (0..<30).map { _ in record(tags: [tagID]) })
+        let rule = ExpenseBackup.Rule(id: UUID().uuidString, name: "Rule", amount: "10", category: "Needs",
+                                      note: "", tagIDs: [tagID.uuidString], frequency: "Daily", startDateSecondsSince2001: 800_000_000)
+        let backup = ExpenseBackup(currency: "USD", tags: [.init(id: tagID.uuidString, name: "New")],
+                                   expenses: (0..<30).map { _ in record(tags: [tagID]) }, recurringRules: [rule])
         let review = try service.plan(.backup(backup), ledgerCurrencyCode: "USD")
         var failedContext: ModelContext?
+        var completed = 0
         let task = Task { @MainActor in
             try await service.execute(review, currencyGate: { "USD" }, progress: { count in
-                if cancel && count == 26 { withUnsafeCurrentTask { $0?.cancel() } }
+                completed = count
+                if count == cancelAfter { withUnsafeCurrentTask { $0?.cancel() } }
             }, save: { context in failedContext = context; throw Failure.expected })
         }
         do { _ = try await task.value; Issue.record("Expected failure") }
-        catch is CancellationError { #expect(cancel) }
-        catch Failure.expected { #expect(!cancel) }
+        catch is CancellationError { #expect(completed == cancelAfter) }
+        catch Failure.expected { #expect(cancelAfter == nil) }
         if let failedContext { #expect(!failedContext.hasChanges); try failedContext.save() }
         let reader = ModelContext(container)
+        #expect(try reader.fetchCount(FetchDescriptor<RecurringExpenseRule>()) == 0)
         #expect(try reader.fetchCount(FetchDescriptor<Expense>()) == 0)
         #expect(try reader.fetchCount(FetchDescriptor<ExpenseTag>()) == 0)
-        #expect(try await service.execute(review, currencyGate: { "USD" }).inserted == 30)
+        let retry = try await service.execute(review, currencyGate: { "USD" })
+        #expect(retry.inserted == 30 && retry.insertedRules == 1)
     }
 
     @Test
@@ -525,8 +503,8 @@ struct ExpenseBackupImportTests {
         container = nil
         let reopened = try open()
         let service = ExpenseImportService(modelContainer: reopened)
-        #expect(try service.plan(.backup(backup), ledgerCurrencyCode: "USD").result.skipped == 1)
-        #expect(try service.plan(.backup(backup), ledgerCurrencyCode: "USD").result.skippedRules == 1)
+        let review = try service.plan(.backup(backup), ledgerCurrencyCode: "USD")
+        #expect(review.result.skipped == 1 && review.result.skippedRules == 1)
         let reader = ModelContext(reopened)
         let saved = try #require(reader.fetch(FetchDescriptor<Expense>()).first)
         #expect(saved.date == row.date && saved.amount == 48.695 && saved.id == UUID(uuidString: row.id))

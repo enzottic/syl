@@ -103,6 +103,7 @@ struct ExpenseEntryStoreTests {
         #expect(rule.startDate == draft.date)
         #expect(rule.lastGeneratedDate == draft.date)
         #expect(rule.recurrenceTimeZoneIdentifier == TimeZone.current.identifier)
+        #expect(rule.recurrenceEffectiveDate == nil)
         #expect(rule.endDate == nil)
         #expect(expense.recurringExpenseId == rule.id)
         let key = RecurringExpenseOccurrence.key(ruleID: rule.id, scheduledDate: draft.date)

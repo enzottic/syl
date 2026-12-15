@@ -60,19 +60,28 @@ struct PreferenceSyncServiceTests {
         #expect(fixture.cloud.operations == operations)
     }
 
-    @Test
-    func localChangesPublishWithoutSynchronizingAndNeverBulkUpload() {
+    @Test(arguments: [nil, "EUR", "invalid"] as [String?])
+    func localChangesOnlyPublishEditedKeysWithoutEcho(remoteCurrency: String?) {
         let fixture = Fixture(enabled: true)
+        let currencyKey = Key.ledgerCurrency.storageKey
+        fixture.cloud.values[currencyKey] = remoteCurrency
         fixture.service.start()
         fixture.cloud.operations.removeAll()
-        fixture.exerciseOutbound()
+        fixture.snapshots.removeAll()
+
+        fixture.service.publish([.appearance: "Light", .totalMonthlyIncome: 2500])
+        fixture.service.markSetupComplete()
+        #expect(Set(fixture.cloud.operations) == [.write("appearance"), .write("totalMonthlyIncome"), .write("hasCompletedSetup")])
         #expect(fixture.cloud.values["appearance"] as? String == "Light")
         #expect(fixture.cloud.values["totalMonthlyIncome"] as? Int == 2500)
         #expect(fixture.cloud.values["hasCompletedSetup"] as? Bool == true)
-        #expect(!fixture.cloud.operations.contains(.synchronize))
-        #expect(fixture.cloud.values[Key.ledgerCurrency.storageKey] as? String == "USD")
-        #expect(!fixture.cloud.operations.contains { if case .read = $0 { return true }; return false })
-        #expect(!fixture.cloud.operations.contains(.write("isCloudSyncEnabled")))
+        #expect(fixture.cloud.values[currencyKey] as? String == remoteCurrency)
+
+        fixture.cloud.operations.removeAll()
+        fixture.service.publish([.ledgerCurrency: "USD"])
+        #expect(fixture.cloud.operations == [.write(currencyKey)])
+        #expect(fixture.cloud.values[currencyKey] as? String == "USD")
+        #expect(fixture.snapshots.isEmpty)
     }
 
     @Test(arguments: [NSUbiquitousKeyValueStoreInitialSyncChange, NSUbiquitousKeyValueStoreServerChange])
@@ -192,47 +201,9 @@ struct PreferenceSyncServiceTests {
         fixture.cloud.synchronizationResult = false
         fixture.service.start()
         #expect(fixture.service.status == .synchronizationUnavailable)
-        #expect(fixture.consent)
         #expect(fixture.snapshots.count == 1)
         fixture.service.markSetupComplete()
         #expect(fixture.cloud.operations.contains(.write("hasCompletedSetup")))
-    }
-
-    @Test
-    func currencyPublishesWithoutReadingOrDeliveringARemoteSnapshot() {
-        let fixture = Fixture(enabled: true)
-        fixture.service.start()
-        fixture.cloud.operations.removeAll()
-        fixture.snapshots.removeAll()
-        fixture.service.publish([.ledgerCurrency: "USD"])
-        #expect(fixture.cloud.values[Key.ledgerCurrency.storageKey] as? String == "USD")
-        #expect(fixture.snapshots.isEmpty)
-        #expect(fixture.cloud.operations == [.write(Key.ledgerCurrency.storageKey)])
-    }
-
-    @Test(arguments: ["EUR", "USD", "invalid", ""])
-    func existingCurrencyCanBeReplaced(remote: String) {
-        let fixture = Fixture(enabled: true)
-        fixture.cloud.values[Key.ledgerCurrency.storageKey] = remote
-        fixture.service.start()
-        fixture.cloud.operations.removeAll()
-        fixture.service.publish([.ledgerCurrency: "JPY"])
-        #expect(fixture.cloud.operations == [.write(Key.ledgerCurrency.storageKey)])
-        #expect(fixture.cloud.values[Key.ledgerCurrency.storageKey] as? String == "JPY")
-    }
-
-    @Test
-    func incomePublishesIndependentlyOfCurrency() {
-        let fixture = Fixture(enabled: true)
-        fixture.service.start()
-        for remote in [nil, "EUR", "invalid", "USD"] as [String?] {
-            fixture.cloud.values[Key.ledgerCurrency.storageKey] = remote
-            fixture.cloud.operations.removeAll()
-            fixture.service.publish([.totalMonthlyIncome: 100, .appearance: "Dark"])
-            #expect(Set(fixture.cloud.operations) == [.write("totalMonthlyIncome"), .write("appearance")])
-            #expect(fixture.cloud.values["totalMonthlyIncome"] as? Int == 100)
-            #expect(fixture.cloud.values[Key.ledgerCurrency.storageKey] as? String == remote)
-        }
     }
 
     @Test
@@ -241,7 +212,6 @@ struct PreferenceSyncServiceTests {
         fixture.service.start()
         fixture.cloud.operations.removeAll()
         #expect(fixture.service.reset())
-        #expect(fixture.consent)
         #expect(Set(fixture.cloud.operations) == Set(Key.allCases.map { .remove($0.storageKey) } + [.synchronize]))
         #expect(fixture.cloud.operations.last == .synchronize)
         fixture.service.stop()
