@@ -9,7 +9,7 @@ struct DashboardCardHeader: View {
     var detail: Text?
 
     var body: some View {
-        let heading = Text(title).font(.headline)
+        let heading = Text(title).font(.subheadline.weight(.semibold))
         Group {
             if let detail {
                 let caption = detail.font(.footnote).foregroundStyle(DaylightBackground.secondaryLabel)
@@ -30,6 +30,7 @@ struct DashboardCardHeader: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .fontDesign(.rounded)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
     }

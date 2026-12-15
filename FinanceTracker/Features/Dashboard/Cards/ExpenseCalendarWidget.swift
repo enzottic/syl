@@ -23,9 +23,7 @@ struct ExpenseCalendarWidget: View {
             .frame(maxWidth: 560)
             .frame(maxWidth: .infinity)
         } header: {
-            Text("Expense Calendar")
-                .font(.subheadline)
-                .fontWeight(.semibold)
+            DashboardCardHeader(title: DashboardWidget.expenseCalendar.title)
         }
         .onChange(of: month.days.first?.date) { selectedDate = nil }
     }

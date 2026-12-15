@@ -12,7 +12,7 @@ struct CategoryUtilizationWidget: View {
 
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 DashboardCardHeader(title: DashboardWidget.categories.title,
                                     detail: config.totalMonthlyIncome > 0 ? nil : Text("No budget set"))
                 ForEach(ExpenseCategory.allCases, id: \.self) { category in

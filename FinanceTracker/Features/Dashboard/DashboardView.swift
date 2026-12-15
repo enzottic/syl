@@ -156,7 +156,7 @@ private struct DashboardWidgets: View {
             Section {
                 TopSpendingBreakdown(rows: cards.tags, accentColor: .sage)
             } header: {
-                Text("Top Tags").font(.subheadline.weight(.semibold))
+                DashboardCardHeader(title: DashboardWidget.mostSpentTags.title)
             }
         case .upcomingRecurring:
             UpcomingRecurringWidget(upcoming: cards.upcoming)

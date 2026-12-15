@@ -13,9 +13,7 @@ struct RecentExpensesDashboardWidget: View {
             DashboardExpenseList(expenses: recentExpenses)
         } header: {
             HStack(alignment: .firstTextBaseline) {
-                Text("Recent Expenses")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
+                DashboardCardHeader(title: DashboardWidget.recentExpenses.title)
                 Button("Show All") {
                     appRouter.navigate(to: .expenses(selectedMonth))
                 }

@@ -41,7 +41,7 @@ struct SpendingComparisonView: View {
                     card {
                         HStack {
                             Label("Spending History", systemImage: "chart.bar")
-                                .font(.headline)
+                                .font(.subheadline.weight(.semibold))
                             Spacer()
                             Image(systemName: "chevron.forward").foregroundStyle(.secondary)
                         }

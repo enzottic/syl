@@ -6,7 +6,7 @@ struct UpcomingRecurringWidget: View {
     @Environment(\.relativeDateReference) private var referenceDate
     @Environment(\.categoryColors) private var categoryColors
     @ScaledMetric(relativeTo: .caption2) private var dateWidth = 42.0
-    @ScaledMetric(relativeTo: .callout) private var glyphWidth = 20.0
+    @ScaledMetric(relativeTo: .body) private var glyphWidth = 20.0
 
     struct UpcomingRule: Identifiable {
         let rule: RecurringExpenseRule
@@ -55,8 +55,8 @@ struct UpcomingRecurringWidget: View {
         let tag = rule.tags?.first ?? rule.tag
         let tagColor = config.expenseColorSource == .tag ? tag?.color : nil
         let amount = rule.amount.currencyString(code: config.ledgerCurrencyCode)
-        let name = Text(rule.name)
-        let value = Text(amount).monospacedDigit()
+        let name = Text(rule.name).fontWeight(.semibold)
+        let value = Text(amount).fontWeight(.medium).monospacedDigit()
         return HStack(spacing: 8) {
             TagGlyphView(tag?.glyph ?? .symbol("calendar"))
                 .foregroundStyle(tagColor ?? rule.category.color(in: categoryColors))
@@ -74,7 +74,7 @@ struct UpcomingRecurringWidget: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.callout.weight(.medium))
+        .font(.body)
         .padding(.vertical, 4)
         .frame(minHeight: 40)
         .accessibilityElement(children: .ignore)
@@ -94,7 +94,7 @@ private struct DueDateLabel: View {
                 .font(.caption2.weight(.medium))
                 .opacity(isToday ? 1 : 0.68)
             Text(date, format: .dateTime.day())
-                .font(.title3.weight(.semibold))
+                .font(.body.weight(.semibold))
                 .monospacedDigit()
         }
         .foregroundStyle(isToday ? Color.sageTint.legibleForeground(in: environment) : .primary)
