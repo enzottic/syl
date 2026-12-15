@@ -96,17 +96,20 @@ private struct DashboardWidgets: View {
             let wide = geometry.size.width >= 2 * 340 + 16 + 40
             let columns = wide ? 2 : 1
             let cardWidth = max(0, wide ? (geometry.size.width - 56) / 2 : geometry.size.width - 32)
+            let rowSpacing: CGFloat = wide ? 16 : 12
             ScrollView {
                 VStack(spacing: 0) {
-                    MonthlyOverviewHeader(month: month.start, totalSpent: cards.totals.total)
-                        .padding(.top, geometry.safeAreaInsets.top)
-                        .background { DaylightBackground() }
+                    VStack(spacing: 0) {
+                        MonthlyOverviewHeader(month: month.start, totalSpent: cards.totals.total)
+                            .padding(.top, geometry.safeAreaInsets.top)
 
-                    SpendingComparisonLink(comparison: cards.comparison)
-                        .frame(maxWidth: wide ? 560 : cardWidth)
-                        .padding(.top, -10)
+                        SpendingComparisonLink(comparison: cards.comparison)
+                            .frame(maxWidth: wide ? 560 : cardWidth)
+                    }
+                    .padding(.bottom, rowSpacing)
+                    .background { DaylightBackground() }
 
-                    Grid(horizontalSpacing: 16, verticalSpacing: wide ? 16 : 12) {
+                    Grid(horizontalSpacing: 16, verticalSpacing: rowSpacing) {
                         ForEach(Array(stride(from: 0, to: widgets.count, by: columns)), id: \.self) { index in
                             GridRow {
                                 ForEach(widgets[index...].prefix(columns)) { id in
@@ -118,7 +121,6 @@ private struct DashboardWidgets: View {
                             }
                         }
                     }
-                    .padding(.top, wide ? 16 : 12)
                     .padding(.bottom, 16)
                 }
             }

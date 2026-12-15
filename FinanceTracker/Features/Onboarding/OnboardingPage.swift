@@ -119,7 +119,7 @@ struct OnboardingPage<Detail: View, Content: View, Footer: View>: View {
                     .frame(maxWidth: .infinity, minHeight: headerHeight)
                     .padding(.top, viewport.safeAreaInsets.top)
                     .background {
-                        DaylightBackground(isFinishing: isFinishing)
+                        DaylightBackground(bottomEdge: .curved(visibleFraction: isFinishing ? 0 : 1))
                             .overlay {
                                 Color.sage.opacity(launching ? 1 : 0)
                                     .animation(markAnimation, value: launching)

@@ -2,7 +2,12 @@ import SwiftUI
 import SageKit
 
 struct DaylightBackground: View {
-    var isFinishing = false
+    enum BottomEdge {
+        case faded
+        case curved(visibleFraction: CGFloat)
+    }
+
+    var bottomEdge: BottomEdge = .faded
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -10,10 +15,20 @@ struct DaylightBackground: View {
     static let secondaryLabel = Color.primary.opacity(0.68)
 
     var body: some View {
-        sky
-            .clipShape(DaylightSky(visibleFraction: isFinishing ? 0 : 1))
-            .padding(.bottom, -DaylightSky.rise)
-            .ignoresSafeArea(edges: .horizontal)
+        Group {
+            switch bottomEdge {
+            case .faded:
+                sky.overlay(alignment: .bottom) {
+                    LinearGradient(colors: [.sageBackground.opacity(0), .sageBackground],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 96)
+                }
+            case .curved(let visibleFraction):
+                sky.clipShape(DaylightSky(visibleFraction: visibleFraction))
+                    .padding(.bottom, -DaylightSky.rise)
+            }
+        }
+        .ignoresSafeArea(edges: .horizontal)
     }
 
     @ViewBuilder

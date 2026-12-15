@@ -19,13 +19,12 @@ struct ArcProgressGauge: View {
             arc.stroke(tint.opacity(0.16), style: stroke)
             arc.trimmedPath(from: 0, to: progress).stroke(tint, style: stroke)
 
-            let sun = Color(red: 1, green: 0.74, blue: 0.26)
             Circle()
-                .fill(sun)
+                .fill(tint)
                 .overlay { Circle().strokeBorder(.white.opacity(0.9), lineWidth: 3) }
                 .frame(width: 21, height: 21)
                 .padding(8)
-                .background(sun.opacity(0.25), in: Circle())
+                .background(tint.opacity(0.25), in: Circle())
                 .position(x: center.x + radius * cos(angle.radians),
                           y: center.y + radius * sin(angle.radians))
         }
