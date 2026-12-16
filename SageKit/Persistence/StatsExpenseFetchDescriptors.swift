@@ -17,6 +17,12 @@ public enum StatsExpenseFetchDescriptors {
         let chartEnd = lastBarMonth(selectedMonth: selectedMonth, currentMonth: currentMonth, calendar: calendar)
         let start = calendar.date(byAdding: .month, value: -6, to: selectedMonth)!
         let end = calendar.date(byAdding: .month, value: 1, to: chartEnd)!
+        return window(in: DateInterval(start: start, end: end), tagID: tagID)
+    }
+
+    public static func window(in interval: DateInterval, tagID: UUID? = nil) -> FetchDescriptor<Expense> {
+        let start = interval.start
+        let end = interval.end
         var descriptor = ExpenseFetchDescriptors.range(start: start, end: end)
         if let tagID {
             descriptor.predicate = #Predicate { expense in

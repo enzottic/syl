@@ -152,6 +152,7 @@
 			membershipExceptions = (
 				Core/Analytics/SpendingCalendarMonth.swift,
 				Core/Analytics/SpendingComparison.swift,
+				Core/Analytics/SpendingTrends.swift,
 				Core/DataManagement/DataDeletion.swift,
 				Core/DataManagement/ExpenseBackupCodec.swift,
 				Core/DataManagement/ExpenseCSVCodec.swift,

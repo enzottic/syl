@@ -23,7 +23,7 @@ final class ExpenseEntryTests: XCTestCase {
         button.tap()
     }
 
-    func testComparisonOpensHistoryAndAddExpensePreservesNavigation() throws {
+    func testAddingExpensePreservesSpendingBreakdown() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
         continueAfterFailure = false
         app.launch()
@@ -45,14 +45,10 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         XCTAssertTrue(bar.buttons["Home"].isSelected)
         XCTAssertTrue(app.segmentedControls.buttons["By category"].firstMatch.isSelected)
-        let history = app.buttons["spending-history-link"].firstMatch
-        if !history.isHittable { app.swipeUp() }
-        history.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["stats-scroll-view"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["stats-next-month"].firstMatch.isEnabled)
+        XCTAssertFalse(app.buttons["spending-history-link"].exists)
     }
 
-    func testSpendingHistoryClearsPhoneTabBarWithAllTagsShown() throws {
+    func testSpendingBreakdownClearsPhoneTabBarWithAllTagsShown() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
         continueAfterFailure = false
         app.launch()
@@ -62,18 +58,81 @@ final class ExpenseEntryTests: XCTestCase {
         comparison.tap()
 
         let bar = app.tabBars.firstMatch
-        let history = app.buttons["spending-history-link"].firstMatch
         let toggle = app.buttons["spending-tags-toggle"].firstMatch
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        if history.frame.maxY > bar.frame.minY { app.swipeUp() }
-        XCTAssertLessThanOrEqual(history.frame.maxY, bar.frame.minY)
+        if toggle.frame.maxY > bar.frame.minY { app.swipeUp() }
+        XCTAssertLessThanOrEqual(toggle.frame.maxY, bar.frame.minY)
         toggle.tap()
         XCTAssertTrue(app.buttons["Bills & Utilities"].firstMatch.waitForExistence(timeout: 5))
         app.scrollViews["spending-comparison"].swipeUp(velocity: .fast)
-        XCTAssertLessThanOrEqual(history.frame.maxY, bar.frame.minY)
-        XCTAssertTrue(history.isHittable)
-        history.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["stats-scroll-view"].waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(toggle.frame.maxY, bar.frame.minY)
+        XCTAssertTrue(toggle.isHittable)
+    }
+
+    func testSpendingTrendsSelectsMonthsAndWeeksInline() {
+        continueAfterFailure = false
+        app.launch()
+        let elements = app.descendants(matching: .any)
+        let card = elements["dashboard-widget-spendingTrends"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        let chart = elements["spending-trends-chart"].firstMatch
+        let total = elements["spending-trends-total"].firstMatch
+        let menu = card.buttons["spending-trends-timeframe"].firstMatch
+        for _ in 0..<6 where !chart.isHittable { app.swipeUp() }
+        XCTAssertTrue(total.isHittable)
+        XCTAssertLessThan(total.frame.maxY, chart.frame.minY)
+        XCTAssertFalse(card.staticTexts["Needs"].exists)
+        XCTAssertEqual(menu.label, "Months")
+        for timeframe in ["Months", "Weeks"] {
+            if menu.label != timeframe {
+                menu.tap()
+                app.buttons[timeframe].firstMatch.tap()
+                XCTAssertTrue(menu.wait(for: \.label, toEqual: timeframe, timeout: 5))
+            }
+            XCTAssertEqual(chart.buttons.count, 6)
+            XCTAssertTrue(chart.buttons.element(boundBy: 5).isSelected)
+            let latest = total.label
+            chart.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+            XCTAssertTrue(chart.buttons.element(boundBy: 0).wait(for: \.isSelected, toEqual: true, timeout: 5))
+            XCTAssertNotEqual(total.label, latest)
+            XCTAssertTrue(card.isHittable)
+        }
+    }
+
+    func testSpendingTrendsFiltersStayInTheHeader() {
+        continueAfterFailure = false
+        app.launch()
+        let elements = app.descendants(matching: .any)
+        let card = elements["dashboard-widget-spendingTrends"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15))
+        let chart = elements["spending-trends-chart"].firstMatch
+        let total = elements["spending-trends-total"].firstMatch
+        let filter = card.buttons["stats-filters"].firstMatch
+        let clear = card.buttons["spending-trends-clear-filters"].firstMatch
+        for _ in 0..<6 where !chart.isHittable { app.swipeUp() }
+        let originalTotal = total.label
+        let totalOffset = total.frame.minY - card.frame.minY
+        let chartOffset = chart.frame.minY - card.frame.minY
+
+        func select(_ field: String, _ option: String, expecting title: String) {
+            filter.tap()
+            app.buttons[field].firstMatch.tap()
+            app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", option)).firstMatch.tap()
+            XCTAssertTrue(clear.waitForExistence(timeout: 5))
+            XCTAssertEqual(clear.value as? String, title)
+            XCTAssertEqual(total.frame.minY - card.frame.minY, totalOffset, accuracy: 1)
+            XCTAssertEqual(chart.frame.minY - card.frame.minY, chartOffset, accuracy: 1)
+        }
+
+        select("Tag", "Bills & Utilities", expecting: "Bills & Utilities")
+        select("Category", "Needs", expecting: "Bills & Utilities · Needs")
+        select("Tag", "All Tags", expecting: "Needs")
+        select("Tag", "Dining", expecting: "Dining · Needs")
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(card.staticTexts["Spending Trends"].exists)
+        XCTAssertEqual(total.label, originalTotal)
+        XCTAssertEqual(chart.frame.minY - card.frame.minY, chartOffset, accuracy: 1)
     }
 
     func testSpendingBreakdownExpandsTopThreeTagsAndAlwaysShowsAllCategories() {

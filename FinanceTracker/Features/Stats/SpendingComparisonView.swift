@@ -34,21 +34,10 @@ struct SpendingComparisonView: View {
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                 }
+
                 card(padding: [.horizontal, .top]) {
                     SpendingChanges(comparison: comparison)
                 }
-                NavigationLink(value: AppRoute.spendingHistory(month)) {
-                    card {
-                        HStack {
-                            Label("Spending History", systemImage: "chart.bar")
-                                .font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.forward").foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("spending-history-link")
             }
             .fontDesign(.rounded)
             .frame(maxWidth: 620)

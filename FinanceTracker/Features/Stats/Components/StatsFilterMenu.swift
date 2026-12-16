@@ -5,7 +5,6 @@ import SageKit
 struct StatsFilterMenu: View {
     @Binding var selectedCategory: ExpenseCategory?
     @Binding var selectedTag: ExpenseTag?
-    @Binding var showsMonthPicker: Bool
     @Query(sort: \ExpenseTag.name) var expenseTags: [ExpenseTag]
 
     private var hasActiveFilters: Bool {
@@ -14,11 +13,6 @@ struct StatsFilterMenu: View {
 
     var body: some View {
         Menu {
-            Button { showsMonthPicker = true } label: {
-                Label("Choose Month", systemImage: "calendar")
-            }
-            .accessibilityIdentifier("stats-choose-month")
-
             Section {
                 Picker("Category", selection: $selectedCategory.animation()) {
                     Text("All Categories").tag(nil as ExpenseCategory?)
@@ -44,6 +38,8 @@ struct StatsFilterMenu: View {
             Label("Filters", systemImage: hasActiveFilters
                   ? "line.3.horizontal.decrease.circle.fill"
                   : "line.3.horizontal.decrease.circle")
+                .labelStyle(.iconOnly)
+                .frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityIdentifier("stats-filters")
     }
@@ -59,7 +55,6 @@ struct StatsFilterMenu: View {
     }()
     @Previewable @State var category: ExpenseCategory? = nil
     @Previewable @State var tag: ExpenseTag? = nil
-    @Previewable @State var showsMonthPicker = false
-    StatsFilterMenu(selectedCategory: $category, selectedTag: $tag, showsMonthPicker: $showsMonthPicker)
+    StatsFilterMenu(selectedCategory: $category, selectedTag: $tag)
         .modelContainer(container)
 }

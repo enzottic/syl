@@ -13,7 +13,6 @@ enum AppRoute: Hashable {
     case expenseDetail(Expense)
     case categoryDetail(ExpenseCategory, Date)
     case comparison(Date)
-    case spendingHistory(Date)
 }
 
 struct ExpenseEntryRequest: Identifiable {
@@ -47,8 +46,6 @@ extension View {
                 CategoryDetailView(category: category, month: month)
             case .comparison(let month):
                 SpendingComparisonView(month: month)
-            case .spendingHistory(let month):
-                StatsView(month: month)
             }
         }
     }

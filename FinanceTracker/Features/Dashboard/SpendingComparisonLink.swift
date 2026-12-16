@@ -39,12 +39,12 @@ struct SpendingComparisonLink: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Show spending breakdown and history")
+        .accessibilityHint("Show spending breakdown")
         .accessibilityIdentifier("dashboard-monthly-trend")
     }
 
     private var headline: Text {
-        guard let change = comparison.change else { return Text("Spending breakdown and history") }
+        guard let change = comparison.change else { return Text("Spending Breakdown") }
         let period = comparison.previousPeriod
         if change == 0 { return Text("Same as \(period)") }
         let amount = abs(change).budgetCurrencyString(code: config.ledgerCurrencyCode)

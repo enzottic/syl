@@ -162,6 +162,8 @@ private struct DashboardWidgets: View {
             UpcomingRecurringWidget(upcoming: cards.upcoming)
         case .recentExpenses:
             RecentExpensesDashboardWidget(recentExpenses: cards.recentExpenses, selectedMonth: month.start)
+        case .spendingTrends:
+            SpendingTrendsWidget(month: month)
         }
     }
 }

@@ -4,9 +4,11 @@ Syl is a private expense tracker for iPhone and iPad. Record purchases and refun
 
 On iPhone, tap **+** at the right end of the tab bar to add an expense without losing your place. On iPad, use **+** in the Home or Expenses toolbar.
 
-On **Home**, tap the monthly total to switch between spent and remaining. Syl remembers your choice. Tap the comparison below it to open **Spending Breakdown**. **By tag** shows the three biggest changes first. Tap **Show all** for the rest, including unchanged tags. **By category** always shows Needs, Wants, and Savings. Tap a row to compare both months' amounts or open **Spending History** for filters and weekly or monthly charts.
+On **Home**, tap the monthly total to switch between spent and remaining. Syl remembers your choice. Tap the comparison below it to open **Spending Breakdown**. **By tag** shows the three biggest changes first. Tap **Show all** for the rest, including unchanged tags. **By category** always shows Needs, Wants, and Savings. Tap a row to compare both months' amounts.
 
 The comparison uses the same elapsed time last month, or both full months for past dates. Expenses with multiple tags count in each tag, but only once in the total.
+
+**Spending Trends** is the last card on **Home** by default. Use the menu in the card header to compare six months or weeks ending today or at the end of the selected month. Stripes mark the period still in progress. Tap a bar to see its total above the chart without changing the rest of Home. Active tag and category filters replace the card title. Tap **×** to clear both, or use the filter menu to change just one.
 
 Expand a **Budget** category to see its progress or open **Details**. Select a day in **This Week** to see recorded expenses and upcoming bills. **Upcoming Expenses** groups the next five recurring bills by due date and highlights today. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
 

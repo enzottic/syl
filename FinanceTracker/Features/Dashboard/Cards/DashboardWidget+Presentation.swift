@@ -45,6 +45,7 @@ extension DashboardWidget {
         case .mostSpentTags: "Top Tags"
         case .upcomingRecurring: "Upcoming Expenses"
         case .recentExpenses: "Recent Expenses"
+        case .spendingTrends: "Spending Trends"
         }
     }
 
@@ -56,6 +57,7 @@ extension DashboardWidget {
         case .mostSpentTags: "tag"
         case .upcomingRecurring: "arrow.trianglehead.2.clockwise.rotate.90"
         case .recentExpenses: "list.bullet.rectangle"
+        case .spendingTrends: "chart.bar.xaxis"
         }
     }
 }
