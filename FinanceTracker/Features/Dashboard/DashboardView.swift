@@ -11,7 +11,9 @@ struct DashboardView: View {
     var body: some View {
         @Bindable var appRouter = appRouter
         NavigationStack(path: $appRouter.homePath) {
-            DashboardWidgets(month: selectedMonth, referenceDate: referenceDate)
+            // Wrapper around the whole dashboard.
+            // When selectedMonth changes all the SwiftData queries in MonthlyDashboard refresh
+            MonthlyDashboard(month: selectedMonth, referenceDate: referenceDate)
                 .navigationTitle(horizontalSizeClass == .regular ? "" : selectedMonth.formatted(.dateTime.month(.wide).year()))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(.hidden, for: .navigationBar)
@@ -33,9 +35,8 @@ struct DashboardView: View {
     }
 }
 
-private struct DashboardWidgets: View {
+private struct MonthlyDashboard: View {
     @Environment(AppConfiguration.self) private var config
-    @State private var isAtTop = true
     @Query private var comparisonWindow: [Expense]
     @Query private var recurringRules: [RecurringExpenseRule]
     @Query private var scheduledExpenses: [Expense]
@@ -48,6 +49,7 @@ private struct DashboardWidgets: View {
         let previous = calendar.date(byAdding: .month, value: -1, to: interval.start)!
         let week = SpendingCalendarMonth.weekInterval(in: interval, now: referenceDate, calendar: calendar)
         let end = max(interval.end, week?.end ?? interval.end)
+        
         self.month = interval
         self.referenceDate = referenceDate
         _comparisonWindow = Query(ExpenseFetchDescriptors.range(start: previous, end: end))
@@ -55,68 +57,100 @@ private struct DashboardWidgets: View {
         _scheduledExpenses = Query(ExpenseFetchDescriptors.recurringScheduled(in: DateInterval(start: interval.start, end: end)))
     }
 
-    private struct Cards {
-        let calendar: SpendingCalendarMonth
-        let recentExpenses: [Expense]
-        let totals: SpendingTotals
-        let tags: [TagSpending]
-        let upcoming: [UpcomingRecurringWidget.UpcomingRule]
-        let comparison: SpendingComparison
-
-        init(month: DateInterval, window: [Expense], rules: [RecurringExpenseRule], scheduled: [Expense],
-             referenceDate: Date, currencyCode: String) {
-            let isCurrent = (month.start..<month.end).contains(referenceDate)
-            calendar = SpendingCalendarMonth(month: month.start, expenses: window, recurringRules: rules,
-                                             now: referenceDate, existingRecurringExpenses: scheduled)
-            let expenses = calendar.recordedExpenses
-            recentExpenses = isCurrent ? Array(expenses.prefix(5)) : []
-            totals = SpendingTotals(expenses)
-            tags = TagSpending.ranked(in: expenses, limit: 3)
-            upcoming = isCurrent ? rules.compactMap { UpcomingRecurringWidget.UpcomingRule($0) }
-                .sorted { $0.date < $1.date } : []
-            comparison = SpendingComparison(month: month.start, expenses: window, currencyCode: currencyCode)
-        }
-    }
-
     var body: some View {
-        let cards = Cards(month: month, window: comparisonWindow, rules: recurringRules,
-                          scheduled: scheduledExpenses, referenceDate: referenceDate, currencyCode: config.ledgerCurrencyCode)
-        let widgets = config.dashboardWidgetOrder.filter { id in
-            switch id {
-            case .thisWeek: !cards.calendar.week.isEmpty
-            case .mostSpentTags: !cards.tags.isEmpty
-            case .upcomingRecurring: !cards.upcoming.isEmpty
-            case .recentExpenses: !cards.recentExpenses.isEmpty
+        let isCurrent = (month.start..<month.end).contains(referenceDate)
+        let calendar = SpendingCalendarMonth(month: month.start, expenses: comparisonWindow, recurringRules: recurringRules, now: referenceDate, existingRecurringExpenses: scheduledExpenses)
+        let expenses = calendar.recordedExpenses
+        let totals = SpendingTotals(expenses)
+        let tags = TagSpending.ranked(in: expenses, limit: 3)
+        let recentExpenses = isCurrent ? Array(expenses.prefix(5)) : []
+        let upcoming = isCurrent ? recurringRules.compactMap { UpcomingRecurringWidget.UpcomingRule($0) }
+            .sorted { $0.date < $1.date } : []
+        let comparison = SpendingComparison(month: month.start, expenses: comparisonWindow, currencyCode: config.ledgerCurrencyCode)
+
+        let widgets = config.dashboardWidgetOrder.filter { widget in
+            switch widget {
+            case .thisWeek: !calendar.week.isEmpty
+            case .mostSpentTags: !tags.isEmpty
+            case .upcomingRecurring: !upcoming.isEmpty
+            case .recentExpenses: !recentExpenses.isEmpty
             default: true
             }
         }
 
+        DashboardScrollView(widgets: widgets) { widget in
+            switch widget {
+            case .categories:
+                CategoryUtilizationWidget(month: month.start, totals: totals)
+            case .thisWeek:
+                ThisWeekWidget(days: calendar.week)
+            case .expenseCalendar:
+                ExpenseCalendarWidget(month: calendar)
+            case .mostSpentTags:
+                Section {
+                    TopSpendingBreakdown(rows: tags, accentColor: .sage)
+                } header: {
+                    DashboardCardHeader(title: widget.title)
+                }
+            case .upcomingRecurring:
+                UpcomingRecurringWidget(upcoming: upcoming)
+            case .recentExpenses:
+                RecentExpensesDashboardWidget(recentExpenses: recentExpenses, selectedMonth: month.start)
+            case .spendingTrends:
+                SpendingTrendsWidget(month: month)
+            }
+        } header: {
+            MonthlyOverviewHeader(month: month.start, totalSpent: totals.total)
+        } comparison: {
+            SpendingComparisonLink(comparison: comparison)
+        }
+    }
+}
+
+private struct DashboardScrollView<Content: View, Header: View, Comparison: View>: View {
+    @State private var isAtTop = true
+    let widgets: [DashboardWidget]
+    @ViewBuilder var content: (DashboardWidget) -> Content
+    @ViewBuilder var header: Header
+    @ViewBuilder var comparison: Comparison
+
+    var body: some View {
         GeometryReader { geometry in
-            // Two 340-point cards, a 16-point gutter and 20-point margins.
-            let wide = geometry.size.width >= 2 * 340 + 16 + 40
+            let columnSpacing: CGFloat = 16
+            let pairedWidth = (geometry.size.width - 2 * 20 - columnSpacing) / 2
+            let wide = pairedWidth >= 340
             let columns = wide ? 2 : 1
-            let cardWidth = max(0, wide ? (geometry.size.width - 56) / 2 : geometry.size.width - 32)
+            let cardWidth = wide ? pairedWidth : max(0, geometry.size.width - 2 * 16)
             let rowSpacing: CGFloat = wide ? 16 : 12
+            let rows = stride(from: 0, to: widgets.count, by: columns).map { start in
+                widgets[start...].prefix(columns)
+            }
+
             ScrollView {
                 VStack(spacing: 0) {
                     VStack(spacing: 0) {
-                        MonthlyOverviewHeader(month: month.start, totalSpent: cards.totals.total)
+                        header
                             .padding(.top, geometry.safeAreaInsets.top)
 
-                        SpendingComparisonLink(comparison: cards.comparison)
+                        comparison
                             .frame(maxWidth: wide ? 560 : cardWidth)
                     }
                     .padding(.bottom, rowSpacing)
                     .background { DaylightBackground() }
 
-                    Grid(horizontalSpacing: 16, verticalSpacing: rowSpacing) {
-                        ForEach(Array(stride(from: 0, to: widgets.count, by: columns)), id: \.self) { index in
+                    Grid(horizontalSpacing: columnSpacing, verticalSpacing: rowSpacing) {
+                        ForEach(rows, id: \.startIndex) { row in
                             GridRow {
-                                ForEach(widgets[index...].prefix(columns)) { id in
-                                    card(id, cards: cards)
-                                        .frame(width: cardWidth)
-                                        .accessibilityElement(children: .contain)
-                                        .accessibilityIdentifier("dashboard-widget-\(id.rawValue)")
+                                ForEach(row) { widget in
+                                    VStack(alignment: .leading, spacing: 12) {
+                                        content(widget)
+                                    }
+                                    .padding()
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                    .background(.cardBackground, in: .rect(cornerRadius: DashboardCardStyle.cornerRadius))
+                                    .frame(width: cardWidth)
+                                    .accessibilityElement(children: .contain)
+                                    .accessibilityIdentifier("dashboard-widget-\(widget.rawValue)")
                                 }
                             }
                         }
@@ -131,39 +165,6 @@ private struct DashboardWidgets: View {
             } action: { _, atTop in
                 isAtTop = atTop
             }
-        }
-    }
-
-    private func card(_ id: DashboardWidget, cards: Cards) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            widget(id, cards: cards)
-        }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.cardBackground, in: .rect(cornerRadius: DashboardCardStyle.cornerRadius))
-    }
-
-    @ViewBuilder
-    private func widget(_ id: DashboardWidget, cards: Cards) -> some View {
-        switch id {
-        case .categories:
-            CategoryUtilizationWidget(month: month.start, totals: cards.totals)
-        case .thisWeek:
-            ThisWeekWidget(days: cards.calendar.week)
-        case .expenseCalendar:
-            ExpenseCalendarWidget(month: cards.calendar)
-        case .mostSpentTags:
-            Section {
-                TopSpendingBreakdown(rows: cards.tags, accentColor: .sage)
-            } header: {
-                DashboardCardHeader(title: DashboardWidget.mostSpentTags.title)
-            }
-        case .upcomingRecurring:
-            UpcomingRecurringWidget(upcoming: cards.upcoming)
-        case .recentExpenses:
-            RecentExpensesDashboardWidget(recentExpenses: cards.recentExpenses, selectedMonth: month.start)
-        case .spendingTrends:
-            SpendingTrendsWidget(month: month)
         }
     }
 }
