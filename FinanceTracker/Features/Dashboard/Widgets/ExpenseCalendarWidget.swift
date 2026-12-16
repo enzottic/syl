@@ -3,45 +3,42 @@ import SageKit
 
 struct ExpenseCalendarWidget: View {
     @Environment(AppConfiguration.self) private var config
+    @Environment(\.relativeDateReference) private var referenceDate
     let month: SpendingCalendarMonth
     @State private var selectedDate: Date?
-    @ScaledMetric(relativeTo: .caption2) private var minimumDayWidth = 40.0
+    @ScaledMetric(relativeTo: .caption2) private var minimumDayWidth = 36.0
 
     private let calendar = Calendar.current
 
     var body: some View {
-        Section {
-            ViewThatFits(in: .horizontal) {
+        DashboardCardHeader(.expenseCalendar)
+        ViewThatFits(in: .horizontal) {
+            calendarGrid(month)
+                .frame(minWidth: minimumDayWidth * 7 + 24)
+            ScrollView(.horizontal) {
                 calendarGrid(month)
                     .frame(minWidth: minimumDayWidth * 7 + 24)
-                ScrollView(.horizontal) {
-                    calendarGrid(month)
-                        .frame(minWidth: minimumDayWidth * 7 + 24)
-                }
             }
-            .padding(.vertical, 8)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
-        } header: {
-            DashboardCardHeader(title: DashboardWidget.expenseCalendar.title)
         }
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
         .onChange(of: month.days.first?.date) { selectedDate = nil }
     }
 
     private func calendarGrid(_ month: SpendingCalendarMonth) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 6) {
             HStack(spacing: 4) {
                 ForEach(0..<7) { weekday in
                     Text(calendar.veryShortWeekdaySymbols[weekday])
-                        .font(.caption2.weight(.medium))
-                        .opacity(0.7)
+                        .font(DashboardCardStyle.axis)
+                        .foregroundStyle(DashboardCardStyle.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
                         .accessibilityLabel(calendar.weekdaySymbols[weekday])
                 }
             }
-            .padding(.bottom, 4)
+            .padding(.bottom, 2)
 
             ForEach(0..<((month.leadingEmptyDays + month.days.count + 6) / 7), id: \.self) { week in
                 HStack(spacing: 4) {
@@ -51,7 +48,7 @@ struct ExpenseCalendarWidget: View {
                             dayCell(month.days[index])
                         } else {
                             Color.clear
-                                .frame(maxWidth: .infinity, minHeight: 48)
+                                .frame(maxWidth: .infinity)
                                 .accessibilityHidden(true)
                         }
                     }
@@ -63,40 +60,15 @@ struct ExpenseCalendarWidget: View {
     }
 
     private func dayCell(_ day: SpendingCalendarMonth.Day) -> some View {
-        let isToday = calendar.isDateInToday(day.date)
+        let isToday = calendar.isDate(day.date, inSameDayAs: referenceDate)
         let isSelected = selectedDate == day.date
-        let highlighted = isToday || isSelected
-        let isFuture = day.date > calendar.startOfDay(for: .now)
+        let isFuture = day.date > calendar.startOfDay(for: referenceDate)
         let dayNumber = calendar.component(.day, from: day.date)
 
         return Button {
             selectedDate = day.date
         } label: {
-            VStack(spacing: 4) {
-                Text(dayNumber.formatted())
-                    .font(.caption)
-                    .fontWeight(isToday ? .bold : .medium)
-                    .foregroundStyle(.primary)
-                Text(calendarAmount(day.amount))
-                    .font(.caption2)
-                    .foregroundStyle(day.amount == 0 ? .secondary : .primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-            }
-            .monospacedDigit()
-            .padding(.horizontal, 2)
-            .padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: 48)
-            .background {
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(highlighted ? Color.sage.opacity(0.12) : isFuture ? Color.clear : Color(.tertiarySystemGroupedBackground))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(highlighted ? Color.sageTint : Color(.separator),
-                                  style: StrokeStyle(lineWidth: isToday ? 1.5 : 1,
-                                                     dash: day.upcomingExpenses.isEmpty ? [] : [3, 2]))
-            }
+            DashboardDateTile(day: day, style: .month(amount: calendarAmount(day.amount)), isSelected: isSelected)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)

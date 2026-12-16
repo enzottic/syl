@@ -8,6 +8,7 @@ struct ExpenseList: View {
 
     let expenses: [Expense]
     var groupedByDay = false
+    var rowStyle: ExpenseRowItem.Style = .standard
     var onRowHeightChange: ((PersistentIdentifier, CGFloat) -> Void)? = nil
 
     private struct Deletion {
@@ -60,13 +61,13 @@ struct ExpenseList: View {
     private func rows(_ items: [Expense]) -> some View {
         ForEach(items) { expense in
             NavigationLink(value: AppRoute.expenseDetail(expense)) {
+                let row = ExpenseRowItem(expense: expense, style: rowStyle)
                 if let onRowHeightChange {
-                    ExpenseRowItem(expense: expense)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
-                            onRowHeightChange(expense.persistentModelID, height)
-                        }
+                    row.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                        onRowHeightChange(expense.persistentModelID, height)
+                    }
                 } else {
-                    ExpenseRowItem(expense: expense)
+                    row
                 }
             }
             .buttonStyle(.plain)

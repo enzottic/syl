@@ -14,34 +14,35 @@ struct DailySpendingDetails: View {
         }
         .frame(maxHeight: 340)
         .fontDesign(.rounded)
+        .foregroundStyle(DashboardCardStyle.label)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("expense-calendar-day-details")
     }
 
     private var details: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: DashboardCardStyle.spacing) {
+            HStack(spacing: DashboardCardStyle.spacing) {
                 VStack(alignment: .leading, spacing: 3) {
                     summary
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(DaylightBackground.secondaryLabel)
+                        .font(DashboardCardStyle.row)
+                        .foregroundStyle(DashboardCardStyle.secondary)
                     if !day.isEmpty {
                         Text(day.amount.currencyString(code: config.ledgerCurrencyCode))
-                            .font(.title.bold())
-                            .monospacedDigit()
+                            .font(DashboardCardStyle.total)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
                             .accessibilityIdentifier("expense-calendar-day-total")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                DashboardDateTile(date: day.date, style: .selected)
+                DashboardDateTile(day: day, style: .detail, isSelected: true)
+                    .frame(minWidth: 44)
                     .fixedSize()
                     .accessibilitySortPriority(1)
             }
             if expenseCount > 1 {
                 Divider()
-                expenseList.font(.subheadline)
+                expenseList
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -67,14 +68,14 @@ struct DailySpendingDetails: View {
         let mixed = !day.expenses.isEmpty && !day.upcomingExpenses.isEmpty
         let code = config.ledgerCurrencyCode
         if mixed {
-            Text("Recorded Expenses").font(.caption).foregroundStyle(DaylightBackground.secondaryLabel)
+            Text("Recorded Expenses").font(DashboardCardStyle.detail).foregroundStyle(DashboardCardStyle.secondary)
         }
         ForEach(day.expenses) { expense in
             ExpenseDetailRow(name: expense.name, amount: expense.amount.currencyString(code: code))
                 .accessibilityValue(expense.category.rawValue)
         }
         if mixed {
-            Text("Upcoming Expenses").font(.caption).foregroundStyle(DaylightBackground.secondaryLabel)
+            Text("Upcoming Expenses").font(DashboardCardStyle.detail).foregroundStyle(DashboardCardStyle.secondary)
         }
         ForEach(day.upcomingExpenses) { expense in
             ExpenseDetailRow(name: expense.name, amount: expense.amount.currencyString(code: code))

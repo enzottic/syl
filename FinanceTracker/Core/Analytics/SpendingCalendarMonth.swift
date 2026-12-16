@@ -5,10 +5,12 @@ import SageKit
 nonisolated struct SpendingCalendarMonth {
     struct UpcomingExpense: Identifiable {
         let id: String
-        let name: String
-        let amount: Double
-        let category: ExpenseCategory
+        let rule: RecurringExpenseRule
         let date: Date
+
+        var name: String { rule.name }
+        var amount: Double { rule.amount }
+        var category: ExpenseCategory { rule.category }
     }
 
     struct Day: Identifiable {
@@ -74,9 +76,7 @@ nonisolated struct SpendingCalendarMonth {
                     if day > today, occurrence >= start,
                        let key = RecurringExpenseOccurrence.safeKey(ruleID: rule.id, scheduledDate: occurrence),
                        !existingKeys.contains(key) {
-                        upcoming[day, default: []].append(UpcomingExpense(
-                            id: key, name: rule.name, amount: rule.amount, category: rule.category, date: occurrence
-                        ))
+                        upcoming[day, default: []].append(UpcomingExpense(id: key, rule: rule, date: occurrence))
                     }
                     next = schedule.nextOccurrence(after: occurrence)
                 }

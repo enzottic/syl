@@ -17,20 +17,12 @@ struct SpendingTrendsWidget: View {
 
     var body: some View {
         let trends = SpendingTrends(month: month, timeframe: timeframe, referenceDate: referenceDate)
-        VStack(alignment: .leading, spacing: 12) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
-                    heading
-                    controls
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    heading
-                    controls
-                }
-            }
-            SpendingTrendsChart(trends: trends, category: selectedCategory, tagID: activeTag?.id)
+        DashboardPair {
+            heading
+        } trailing: {
+            controls
         }
-        .fontDesign(.rounded)
+        SpendingTrendsChart(trends: trends, category: selectedCategory, tagID: activeTag?.id)
     }
 
     private var filterTitle: Text? {
@@ -45,7 +37,7 @@ struct SpendingTrendsWidget: View {
     private var heading: some View {
         let filters = filterTitle
         // Measure the original heading so long filters never move the controls to a second row.
-        return DashboardCardHeader(title: DashboardWidget.spendingTrends.title)
+        return DashboardCardHeader(.spendingTrends)
             .opacity(filters == nil ? 1 : 0)
             .accessibilityHidden(filters != nil)
             .overlay(alignment: .leading) {
@@ -54,14 +46,15 @@ struct SpendingTrendsWidget: View {
                         selectedTag = nil
                         selectedCategory = nil
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 8) {
+                            DashboardWidget.spendingTrends.headerIcon
                             filters.lineLimit(1).truncationMode(.middle)
                             Image(systemName: "xmark")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .font(DashboardCardStyle.action)
+                                .foregroundStyle(.sageTint)
                                 .fixedSize()
                         }
-                        .font(.subheadline.weight(.semibold))
+                        .font(DashboardCardStyle.title)
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                     }
@@ -78,11 +71,12 @@ struct SpendingTrendsWidget: View {
         HStack(spacing: 0) {
             timeframeMenu
             StatsFilterMenu(selectedCategory: $selectedCategory, selectedTag: $selectedTag)
-                .font(.title3)
+                .font(DashboardCardStyle.symbol)
+                .foregroundStyle(.sageTint)
         }
         .tint(.sageTint)
-        .padding(.trailing, -10)
-        .padding(.vertical, -6)
+        .padding(.trailing, -12)
+        .padding(.vertical, -10)
     }
 
     private var timeframeMenu: some View {
@@ -93,14 +87,12 @@ struct SpendingTrendsWidget: View {
             }
             .pickerStyle(.inline)
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 4) {
                 Text(timeframe == .months ? "Months" : "Weeks")
                 Image(systemName: "chevron.down").imageScale(.small)
             }
-            .font(.footnote.weight(.semibold))
-            .padding(.horizontal, 11)
-            .padding(.vertical, 7)
-            .background(.sageTint.opacity(0.1), in: .capsule)
+            .font(DashboardCardStyle.action)
+            .foregroundStyle(.sageTint)
             .frame(minHeight: 44)
             .contentShape(.rect)
         }
@@ -113,6 +105,7 @@ private struct SpendingTrendsChart: View {
     @Environment(\.categoryColors) private var colors
     @Environment(\.self) private var environment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .caption2) private var chartHeight = 135.0
     @Query private var expenses: [Expense]
     @State private var selectedBar: String?
     let trends: SpendingTrends
@@ -126,10 +119,11 @@ private struct SpendingTrendsChart: View {
 
     var body: some View {
         let periods = trends.periods(in: expenses, category: category)
-        let selected = periods.first { axisLabel($0) == selectedBar } ?? periods.last!
+        let latest = periods.last!
+        let selected = periods.first { axisLabel($0) == selectedBar } ?? latest
         let tint = category?.color(in: colors) ?? .sageTint
         let code = config.ledgerCurrencyCode
-        summary(selected)
+        summary(selected, showPeriod: trends.timeframe == .weeks || selected.id != latest.id)
 
         Chart(periods) { period in
             BarMark(x: .value("Period", axisLabel(period)), y: .value("Spent", period.total), width: .ratio(0.55))
@@ -146,13 +140,13 @@ private struct SpendingTrendsChart: View {
                     if let label = value.as(String.self) {
                         let active = label == axisLabel(selected)
                         Text(label)
-                            .font(.caption2.weight(active ? .bold : .medium))
-                            .foregroundStyle(active ? tint.legibleForeground(in: environment) : DaylightBackground.secondaryLabel)
+                            .font(DashboardCardStyle.axis)
+                            .foregroundStyle(active ? Color.sageTint.legibleForeground(in: environment) : DashboardCardStyle.secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                             .padding(.horizontal, 3)
-                            .frame(minWidth: 36, minHeight: 23)
-                            .background(active ? tint : .clear, in: .capsule)
+                            .frame(minWidth: 34, minHeight: 22)
+                            .background(active ? Color.sageTint : .clear, in: .capsule)
                     }
                 }
             }
@@ -163,12 +157,13 @@ private struct SpendingTrendsChart: View {
                     AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
                     AxisValueLabel {
                         Text(amount, format: .currency(code: code).notation(.compactName).precision(.fractionLength(0...1)))
-                            .font(.caption2)
+                            .font(DashboardCardStyle.axis)
+                            .foregroundStyle(DashboardCardStyle.secondary)
                     }
                 }
             }
         }
-        .frame(height: 150)
+        .frame(height: chartHeight)
         .accessibilityRepresentation {
             ForEach(periods) { period in
                 Button(periodLabel(period)) { selectedBar = axisLabel(period) }
@@ -182,27 +177,25 @@ private struct SpendingTrendsChart: View {
         .sensoryFeedback(.selection, trigger: selectedBar) { _, newBar in newBar != nil }
     }
 
-    private func summary(_ period: SpendingTrends.Period) -> some View {
-        let amount = Text(period.total.budgetCurrencyString(code: config.ledgerCurrencyCode))
-            .font(.title.bold())
-            .monospacedDigit()
-            .contentTransition(.numericText(value: period.total))
-            .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: period.total)
-        let date = Text(periodLabel(period))
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(DaylightBackground.secondaryLabel)
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
-                amount
-                Spacer(minLength: 8)
-                date
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                amount.lineLimit(1).minimumScaleFactor(0.5)
-                date
+    private func summary(_ period: SpendingTrends.Period, showPeriod: Bool) -> some View {
+        let amount = period.total.budgetCurrencyString(code: config.ledgerCurrencyCode)
+        let date = periodLabel(period)
+        return DashboardPair(alignment: .firstTextBaseline) {
+            Text(amount)
+                .font(DashboardCardStyle.total)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .contentTransition(.numericText(value: period.total))
+                .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: period.total)
+        } trailing: {
+            if showPeriod {
+                Text(date)
+                    .font(DashboardCardStyle.detail)
+                    .foregroundStyle(DashboardCardStyle.secondary)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(amount), \(date)")
         .accessibilityIdentifier("spending-trends-total")
     }
 

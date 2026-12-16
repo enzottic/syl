@@ -87,10 +87,15 @@ private struct MonthlyDashboard: View {
             case .expenseCalendar:
                 ExpenseCalendarWidget(month: calendar)
             case .mostSpentTags:
-                Section {
-                    TopSpendingBreakdown(rows: tags, accentColor: .sage)
-                } header: {
-                    DashboardCardHeader(title: widget.title)
+                DashboardCardHeader(widget)
+                VStack(spacing: 0) {
+                    ForEach(tags) { tag in
+                        DashboardValueRow(
+                            name: tag.label, amount: tag.amount,
+                            glyph: tag.glyph ?? .symbol("tag"),
+                            color: tag.tintColor ?? .sageTint
+                        )
+                    }
                 }
             case .upcomingRecurring:
                 UpcomingRecurringWidget(upcoming: upcoming)
@@ -116,12 +121,11 @@ private struct DashboardScrollView<Content: View, Header: View, Comparison: View
 
     var body: some View {
         GeometryReader { geometry in
-            let columnSpacing: CGFloat = 16
-            let pairedWidth = (geometry.size.width - 2 * 20 - columnSpacing) / 2
+            let spacing = DashboardCardStyle.spacing
+            let pairedWidth = (geometry.size.width - 2 * 20 - spacing) / 2
             let wide = pairedWidth >= 340
             let columns = wide ? 2 : 1
-            let cardWidth = wide ? pairedWidth : max(0, geometry.size.width - 2 * 16)
-            let rowSpacing: CGFloat = wide ? 16 : 12
+            let cardWidth = wide ? pairedWidth : max(0, geometry.size.width - 2 * DashboardCardStyle.inset)
             let rows = stride(from: 0, to: widgets.count, by: columns).map { start in
                 widgets[start...].prefix(columns)
             }
@@ -135,17 +139,17 @@ private struct DashboardScrollView<Content: View, Header: View, Comparison: View
                         comparison
                             .frame(maxWidth: wide ? 560 : cardWidth)
                     }
-                    .padding(.bottom, rowSpacing)
+                    .padding(.bottom, spacing)
                     .background { DaylightBackground() }
 
-                    Grid(horizontalSpacing: columnSpacing, verticalSpacing: rowSpacing) {
+                    Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
                         ForEach(rows, id: \.startIndex) { row in
                             GridRow {
                                 ForEach(row) { widget in
-                                    VStack(alignment: .leading, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: spacing) {
                                         content(widget)
                                     }
-                                    .padding()
+                                    .padding(DashboardCardStyle.inset)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                                     .background(.cardBackground, in: .rect(cornerRadius: DashboardCardStyle.cornerRadius))
                                     .frame(width: cardWidth)
@@ -155,7 +159,10 @@ private struct DashboardScrollView<Content: View, Header: View, Comparison: View
                             }
                         }
                     }
-                    .padding(.bottom, 16)
+                    .fontDesign(.rounded)
+                    .foregroundStyle(DashboardCardStyle.label)
+                    .tint(.sageTint)
+                    .padding(.bottom, DashboardCardStyle.inset)
                 }
             }
             .ignoresSafeArea(.container, edges: .top)

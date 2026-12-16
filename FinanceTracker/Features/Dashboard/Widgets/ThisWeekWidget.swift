@@ -2,9 +2,7 @@ import SwiftUI
 import SageKit
 
 struct ThisWeekWidget: View {
-    @Environment(AppConfiguration.self) private var config
     @Environment(\.relativeDateReference) private var referenceDate
-    @Environment(\.categoryColors) private var categoryColors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var minimumDayWidth = 36.0
     @State private var selectedDate: Date?
@@ -16,22 +14,19 @@ struct ThisWeekWidget: View {
         if let first = days.first, let last = days.last {
             let today = Calendar.current.startOfDay(for: referenceDate)
             let selected = days.first { $0.date == (selectedDate ?? today) } ?? last
-            Section {
-                VStack(spacing: 12) {
-                    DashboardCardHeader(title: DashboardWidget.thisWeek.title)
-                    ViewThatFits(in: .horizontal) {
-                        dayStrip(selected: selected.date)
-                        ScrollViewReader { proxy in
-                            ScrollView(.horizontal) {
-                                dayStrip(selected: selected.date)
-                            }
-                            .onChange(of: selected.date, initial: true) {
-                                proxy.scrollTo(selected.date, anchor: .center)
-                            }
+            VStack(alignment: .leading, spacing: DashboardCardStyle.spacing) {
+                DashboardCardHeader(.thisWeek)
+                ViewThatFits(in: .horizontal) {
+                    dayStrip(selected: selected.date)
+                    ScrollViewReader { proxy in
+                        ScrollView(.horizontal) {
+                            dayStrip(selected: selected.date)
+                        }
+                        .onChange(of: selected.date, initial: true) {
+                            proxy.scrollTo(selected.date, anchor: .center)
                         }
                     }
                 }
-                .fontDesign(.rounded)
 
                 Divider()
                 VStack(alignment: .leading, spacing: 0) {
@@ -39,23 +34,13 @@ struct ThisWeekWidget: View {
                     DashboardExpenseList(expenses: selected.expenses)
                     if selected.isEmpty {
                         Text("No expenses")
-                            .font(.subheadline)
-                            .foregroundStyle(DaylightBackground.secondaryLabel)
-                            .frame(minHeight: 60)
+                            .font(DashboardCardStyle.detail)
+                            .foregroundStyle(DashboardCardStyle.secondary)
+                            .frame(maxWidth: .infinity, minHeight: DashboardCardStyle.rowHeight)
                             .accessibilityIdentifier("this-week-empty")
                     }
                     ForEach(selected.upcomingExpenses) { expense in
-                        ExpenseRowView(
-                            name: expense.name,
-                            amount: expense.amount.currencyString(code: config.ledgerCurrencyCode),
-                            date: String(localized: "Upcoming"),
-                            categoryName: expense.category.rawValue,
-                            categoryColor: expense.category.color(in: categoryColors),
-                            glyph: .symbol("calendar"),
-                            isRecurring: true
-                        )
-                        .padding(.vertical, 6)
-                        .accessibilityElement(children: .combine)
+                        DashboardBillRow(rule: expense.rule, date: expense.date, showsDueDate: false)
                     }
                 }
             }
@@ -65,7 +50,7 @@ struct ThisWeekWidget: View {
     }
 
     private func dayStrip(selected: Date) -> some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 4) {
             ForEach(days) { day in
                 DayButton(day: day, isSelected: day.date == selected, selectedDate: $selectedDate,
                           minimumDayWidth: minimumDayWidth)
@@ -73,9 +58,8 @@ struct ThisWeekWidget: View {
             }
         }
         .background {
-            RoundedRectangle(cornerRadius: 16)
+            RoundedRectangle(cornerRadius: DashboardCardStyle.tileRadius)
                 .fill(.sageTint)
-                .padding(.horizontal, 2)
                 .matchedGeometryEffect(id: selected, in: selection, isSource: false)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: selected)
         }
@@ -84,7 +68,6 @@ struct ThisWeekWidget: View {
 }
 
 private struct DayButton: View {
-    @Environment(\.self) private var environment
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppConfiguration.self) private var config
     let day: SpendingCalendarMonth.Day
@@ -97,21 +80,10 @@ private struct DayButton: View {
         Button {
             selectedDate = day.date
         } label: {
-            VStack(spacing: 4) {
-                Text(day.date, format: .dateTime.weekday(.narrow))
-                    .font(.caption2.weight(.medium))
-                    .opacity(isSelected ? 1 : 0.7)
-                Text(number, format: .number)
-                    .font(.body.weight(.semibold))
-                    .monospacedDigit()
-                Circle().frame(width: 4, height: 4).opacity(day.isEmpty ? 0 : 1)
-            }
-            .foregroundStyle(isSelected ? Color.sageTint.legibleForeground(in: environment) : .primary)
-            .contentTransition(.opacity)
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: isSelected)
-            .padding(.vertical, 6)
-            .frame(minWidth: minimumDayWidth, maxWidth: .infinity, minHeight: 44)
-            .contentShape(.rect)
+            DashboardDateTile(day: day, style: .week, isSelected: isSelected)
+                .contentTransition(.opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: isSelected)
+                .frame(minWidth: minimumDayWidth, maxWidth: .infinity)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(day.date, format: .dateTime.weekday(.wide).month(.wide).day().year()))

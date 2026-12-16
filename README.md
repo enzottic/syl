@@ -10,9 +10,9 @@ The comparison uses the same elapsed time last month, or both full months for pa
 
 **Spending Trends** is the last card on **Home** by default. Use the menu in the card header to compare six months or weeks ending today or at the end of the selected month. Stripes mark the period still in progress. Tap a bar to see its total above the chart without changing the rest of Home. Active tag and category filters replace the card title. Tap **×** to clear both, or use the filter menu to change just one.
 
-Expand a **Budget** category to see its progress or open **Details**. Select a day in **This Week** to see recorded expenses and upcoming bills. **Upcoming Expenses** groups the next five recurring bills by due date and highlights today. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
+**Budget** shows the share of your monthly income used. Expand a category to see its progress or open **Details**. **Upcoming Expenses** lists the next five recurring bills in due-date order and highlights bills due today. Select a day in **This Week** to see recorded expenses and upcoming bills. A solid dot marks recorded expenses and a hollow dot marks days with only upcoming bills. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
 
-Tap a date in **Expense Calendar** to see the expense name and amount. For days with multiple expenses, the popover shows the day's total above an itemized list. Upcoming bills are included in the total and labeled separately from recorded expenses.
+In **Expense Calendar**, a solid outline marks today and a dashed outline marks days with upcoming bills. Tap a date to see the expense name and amount in a popover. For days with multiple expenses, the popover shows the day's total above an itemized list. Upcoming bills are included in the total and labeled separately from recorded expenses.
 
 ## Run locally
 

@@ -9,40 +9,44 @@ struct RecentExpensesDashboardWidget: View {
     let selectedMonth: Date
 
     var body: some View {
-        Section {
-            DashboardExpenseList(expenses: recentExpenses)
-        } header: {
-            HStack(alignment: .firstTextBaseline) {
-                DashboardCardHeader(title: DashboardWidget.recentExpenses.title)
-                Button("Show All") {
-                    appRouter.navigate(to: .expenses(selectedMonth))
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("show-all-expenses-button")
-                .font(.subheadline)
+        DashboardPair {
+            DashboardCardHeader(.recentExpenses)
+        } trailing: {
+            Button {
+                appRouter.navigate(to: .expenses(selectedMonth))
+            } label: {
+                Text("Show All")
+                    .font(DashboardCardStyle.action)
+                    .foregroundStyle(.sageTint)
+                    .frame(minHeight: 44)
+                    .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .padding(.vertical, -10)
+            .accessibilityIdentifier("show-all-expenses-button")
         }
+        DashboardExpenseList(expenses: recentExpenses)
     }
 }
 
 struct DashboardExpenseList: View {
     let expenses: [Expense]
-    private static let defaultRowHeight: CGFloat = 48
     @State private var rowHeights: [PersistentIdentifier: CGFloat] = [:]
 
     var body: some View {
         List {
-            ExpenseList(expenses: expenses) { id, height in
-                if (rowHeights[id] ?? Self.defaultRowHeight) != height {
+            ExpenseList(expenses: expenses, rowStyle: .dashboard) { id, height in
+                if (rowHeights[id] ?? DashboardCardStyle.rowHeight) != height {
                     rowHeights[id] = height
                 }
             }
-            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+            .navigationLinkIndicatorVisibility(.hidden)
+            .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
         }
         .listStyle(.plain)
-        .environment(\.defaultMinListRowHeight, 44)
+        .environment(\.defaultMinListRowHeight, DashboardCardStyle.rowHeight)
         .listRowSpacing(0)
         .contentMargins(0, for: .scrollContent)
         .scrollContentBackground(.hidden)
@@ -55,8 +59,7 @@ struct DashboardExpenseList: View {
     // its row content so the card also fits larger text and shrinks on deletion.
     private var listHeight: CGFloat {
         expenses.reduce(0) { height, expense in
-            let contentHeight = rowHeights[expense.persistentModelID] ?? Self.defaultRowHeight
-            return height + max(44, contentHeight + 12)
+            height + max(DashboardCardStyle.rowHeight, rowHeights[expense.persistentModelID] ?? 0)
         }
     }
 }

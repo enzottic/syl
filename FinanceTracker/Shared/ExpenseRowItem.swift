@@ -3,10 +3,15 @@ import SwiftData
 import SageKit
 
 struct ExpenseRowItem: View {
+    enum Style {
+        case standard, dashboard
+    }
+
     @Environment(\.relativeDateReference) private var referenceDate
     @Environment(\.categoryColors) private var categoryColors
     @Environment(AppConfiguration.self) private var config
     let expense: Expense
+    var style: Style = .standard
 
     private var tags: [ExpenseTag] { expense.tags ?? [] }
 
@@ -32,23 +37,32 @@ struct ExpenseRowItem: View {
         // after saving has detached the model and cleared its attributes.
         if expense.modelContext != nil && !expense.isDeleted {
             row
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(accessibilityDescription)
         }
     }
 
+    @ViewBuilder
     private var row: some View {
-        ExpenseRowView(
-            name: expense.name,
-            amount: expense.amount.currencyString(code: config.ledgerCurrencyCode),
-            date: expense.date.relative(to: referenceDate),
-            categoryName: expense.category.rawValue,
-            categoryColor: expense.category.color(in: categoryColors),
-            glyph: tags.first?.glyph,
-            tagColor: config.expenseColorSource == .tag ? tags.first?.color : nil,
-            extraTagCount: max(tags.count - 1, 0),
-            isRecurring: expense.recurringExpenseId != nil
-        )
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityDescription)
+        switch style {
+        case .dashboard:
+            DashboardExpenseRow(
+                name: expense.name, amount: expense.amount, category: expense.category,
+                tags: tags, timing: .recorded(expense.date, recurring: expense.recurringExpenseId != nil)
+            )
+        case .standard:
+            ExpenseRowView(
+                name: expense.name,
+                amount: expense.amount.currencyString(code: config.ledgerCurrencyCode),
+                date: expense.date.relative(to: referenceDate),
+                categoryName: expense.category.rawValue,
+                categoryColor: expense.category.color(in: categoryColors),
+                glyph: tags.first?.glyph,
+                tagColor: config.expenseColorSource == .tag ? tags.first?.color : nil,
+                extraTagCount: max(tags.count - 1, 0),
+                isRecurring: expense.recurringExpenseId != nil
+            )
+        }
     }
 }
 

@@ -22,7 +22,9 @@ struct SpendingComparisonView: View {
             VStack(spacing: 12) {
                 card {
                     let current = Calendar.current.isDate(month, equalTo: .now, toGranularity: .month)
-                    DashboardCardHeader(title: current ? "Spending so far" : "Total spent")
+                    Text(current ? "Spending so far" : "Total spent")
+                        .font(.subheadline.weight(.semibold))
+                        .accessibilityAddTraits(.isHeader)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 20) { legend(comparison) }
                         VStack(alignment: .leading, spacing: 6) { legend(comparison) }
