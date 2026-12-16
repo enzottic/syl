@@ -35,8 +35,9 @@ struct UpcomingRecurringWidget: View {
                         Divider().padding(.leading, dateWidth + 12)
                     }
                     HStack(alignment: .top, spacing: 12) {
-                        DueDateLabel(date: day.key, isToday: day.key == today)
+                        DashboardDateTile(date: day.key, style: day.key == today ? .today : .regular)
                             .frame(width: dateWidth)
+                            .accessibilityHidden(true)
                         VStack(spacing: 0) {
                             ForEach(day.value) { item in
                                 expenseRow(item)
@@ -55,24 +56,11 @@ struct UpcomingRecurringWidget: View {
         let tag = rule.tags?.first ?? rule.tag
         let tagColor = config.expenseColorSource == .tag ? tag?.color : nil
         let amount = rule.amount.currencyString(code: config.ledgerCurrencyCode)
-        let name = Text(rule.name).fontWeight(.semibold)
-        let value = Text(amount).fontWeight(.medium).monospacedDigit()
         return HStack(spacing: 8) {
             TagGlyphView(tag?.glyph ?? .symbol("calendar"))
                 .foregroundStyle(tagColor ?? rule.category.color(in: categoryColors))
                 .frame(width: glyphWidth)
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    name
-                    Spacer(minLength: 8)
-                    value
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    name
-                    value
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            ExpenseDetailRow(name: rule.name, amount: amount)
         }
         .font(.body)
         .padding(.vertical, 4)
@@ -80,29 +68,6 @@ struct UpcomingRecurringWidget: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([rule.name, tag?.name, amount, item.date.formatted(date: .complete, time: .omitted)]
             .compactMap { $0 }.joined(separator: ", "))
-    }
-}
-
-private struct DueDateLabel: View {
-    @Environment(\.self) private var environment
-    let date: Date
-    let isToday: Bool
-
-    var body: some View {
-        VStack(spacing: 1) {
-            (isToday ? Text("Today") : Text(date, format: .dateTime.month(.abbreviated)))
-                .font(.caption2.weight(.medium))
-                .opacity(isToday ? 1 : 0.68)
-            Text(date, format: .dateTime.day())
-                .font(.body.weight(.semibold))
-                .monospacedDigit()
-        }
-        .foregroundStyle(isToday ? Color.sageTint.legibleForeground(in: environment) : .primary)
-        .padding(.vertical, 5)
-        .padding(.horizontal, 3)
-        .frame(maxWidth: .infinity, minHeight: 48)
-        .background(isToday ? Color.sageTint : .clear, in: .rect(cornerRadius: 14))
-        .accessibilityHidden(true)
     }
 }
 

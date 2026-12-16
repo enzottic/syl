@@ -32,9 +32,9 @@ struct ExpenseCalendarWidget: View {
         VStack(spacing: 8) {
             HStack(spacing: 4) {
                 ForEach(0..<7) { weekday in
-                    Text(calendar.shortWeekdaySymbols[weekday].uppercased())
+                    Text(calendar.veryShortWeekdaySymbols[weekday])
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .opacity(0.7)
                         .lineLimit(1)
                         .minimumScaleFactor(0.7)
                         .frame(maxWidth: .infinity)
@@ -64,6 +64,8 @@ struct ExpenseCalendarWidget: View {
 
     private func dayCell(_ day: SpendingCalendarMonth.Day) -> some View {
         let isToday = calendar.isDateInToday(day.date)
+        let isSelected = selectedDate == day.date
+        let highlighted = isToday || isSelected
         let isFuture = day.date > calendar.startOfDay(for: .now)
         let dayNumber = calendar.component(.day, from: day.date)
 
@@ -87,11 +89,11 @@ struct ExpenseCalendarWidget: View {
             .frame(maxWidth: .infinity, minHeight: 48)
             .background {
                 RoundedRectangle(cornerRadius: 8)
-                    .fill(isToday ? Color.sage.opacity(0.12) : isFuture ? Color.clear : Color(.tertiarySystemGroupedBackground))
+                    .fill(highlighted ? Color.sage.opacity(0.12) : isFuture ? Color.clear : Color(.tertiarySystemGroupedBackground))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isToday ? Color.sageTint : Color(.separator),
+                    .strokeBorder(highlighted ? Color.sageTint : Color(.separator),
                                   style: StrokeStyle(lineWidth: isToday ? 1.5 : 1,
                                                      dash: day.upcomingExpenses.isEmpty ? [] : [3, 2]))
             }
@@ -99,6 +101,7 @@ struct ExpenseCalendarWidget: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
         .accessibilityValue(dayAccessibilityValue(day, isFuture: isFuture, isToday: isToday))
         .accessibilityHint("Show expenses for this day")
@@ -107,9 +110,14 @@ struct ExpenseCalendarWidget: View {
             get: { selectedDate == day.date },
             set: { if !$0 { selectedDate = nil } }
         )) {
-            dayDetails(day, isFuture: isFuture)
+            DailySpendingDetails(day: day)
+                .padding(.vertical, 16)
+                .padding(.horizontal, 18)
+                .frame(idealWidth: 280, maxWidth: 320)
+                .fixedSize(horizontal: false, vertical: true)
                 .presentationCompactAdaptation(.popover)
-                .presentationBackground(.regularMaterial)
+                .presentationBackground(.cardBackground)
+                .presentationCornerRadius(DashboardCardStyle.cornerRadius)
         }
     }
 
@@ -121,15 +129,6 @@ struct ExpenseCalendarWidget: View {
                 : "\(recorded.currencyString(code: config.ledgerCurrencyCode)) recorded, \(day.upcomingAmount.currencyString(code: config.ledgerCurrencyCode)) upcoming"
         }
         return "\(day.amount.currencyString(code: config.ledgerCurrencyCode)) spent\(isToday ? ", Today" : "")"
-    }
-
-    private func dayDetails(_ day: SpendingCalendarMonth.Day, isFuture: Bool) -> some View {
-        DailySpendingDetails(date: day.date, total: day.amount, expenses: day.expenses,
-                             upcomingExpenses: day.upcomingExpenses, isFuture: isFuture,
-                             accessibilityPrefix: "expense-calendar-day")
-        .padding(16)
-        .frame(idealWidth: 280, maxWidth: 320)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func calendarAmount(_ amount: Double) -> String {

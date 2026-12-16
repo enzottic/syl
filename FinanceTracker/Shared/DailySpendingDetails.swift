@@ -2,76 +2,83 @@ import SwiftUI
 import SageKit
 
 struct DailySpendingDetails: View {
-    enum Style {
-        case topExpenses
-        case allExpenses
-    }
-
     @Environment(AppConfiguration.self) private var config
+    let day: SpendingCalendarMonth.Day
 
-    let date: Date
-    let total: Double
-    let expenses: [Expense]
-    var upcomingExpenses: [SpendingCalendarMonth.UpcomingExpense] = []
-    var category: ExpenseCategory? = nil
-    var isFuture = false
-    var style: Style = .allExpenses
-    let accessibilityPrefix: String
+    private var expenseCount: Int { day.expenses.count + day.upcomingExpenses.count }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(date.formatted(.dateTime.month(.wide).day()))
-                    .font(.subheadline.weight(.semibold))
-                if let category {
-                    Text(category.rawValue)
-                        .font(.caption)
-                        .foregroundStyle(.primary)
-                }
-                Text("\(total.currencyString(code: config.ledgerCurrencyCode)) \(isFuture ? "expected this day" : "spent this day")")
-                    .font(.headline)
-                    .monospacedDigit()
-                    .accessibilityIdentifier("\(accessibilityPrefix)-total")
-            }
-            if style == .allExpenses {
-                ViewThatFits(in: .vertical) {
-                    expenseList
-                    ScrollView { expenseList }
-                }
-                .frame(maxHeight: 260)
-            } else {
-                expenseList
-            }
+        ViewThatFits(in: .vertical) {
+            details
+            ScrollView { details }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxHeight: 340)
+        .fontDesign(.rounded)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("\(accessibilityPrefix)-details")
+        .accessibilityIdentifier("expense-calendar-day-details")
     }
 
-    private var expenseList: some View {
+    private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if expenses.isEmpty && upcomingExpenses.isEmpty {
-                Text(isFuture ? "No upcoming expenses for this day." : "No expenses recorded for this day.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            if !expenses.isEmpty {
-                Text(style == .topExpenses ? "Top Expenses" : "Recorded Expenses")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                ForEach(Array(expenses.prefix(style == .topExpenses ? 3 : expenses.count))) { expense in
-                    ExpenseDetailRow(name: expense.name, amount: expense.amount, category: expense.category,
-                                     nameLineLimit: style == .topExpenses ? 2 : nil)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    summary
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(DaylightBackground.secondaryLabel)
+                    if !day.isEmpty {
+                        Text(day.amount.currencyString(code: config.ledgerCurrencyCode))
+                            .font(.title.bold())
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                            .accessibilityIdentifier("expense-calendar-day-total")
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                DashboardDateTile(date: day.date, style: .selected)
+                    .fixedSize()
+                    .accessibilitySortPriority(1)
             }
-            if !upcomingExpenses.isEmpty {
-                Text("Upcoming Expenses").font(.caption).foregroundStyle(.secondary)
-                ForEach(upcomingExpenses) { expense in
-                    ExpenseDetailRow(name: expense.name, amount: expense.amount, category: expense.category)
-                }
+            if expenseCount > 1 {
+                Divider()
+                expenseList.font(.subheadline)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder
+    private var summary: some View {
+        if day.isEmpty {
+            Text("No expenses")
+        } else if expenseCount == 1, let expense = day.expenses.first {
+            Text(expense.name).accessibilityValue(expense.category.rawValue)
+        } else if expenseCount == 1, let expense = day.upcomingExpenses.first {
+            Text("Upcoming: \(expense.name)").accessibilityValue(expense.category.rawValue)
+        } else if day.expenses.isEmpty {
+            Text("Upcoming")
+        } else {
+            Text("\(expenseCount) expenses")
+        }
+    }
+
+    @ViewBuilder
+    private var expenseList: some View {
+        let mixed = !day.expenses.isEmpty && !day.upcomingExpenses.isEmpty
+        let code = config.ledgerCurrencyCode
+        if mixed {
+            Text("Recorded Expenses").font(.caption).foregroundStyle(DaylightBackground.secondaryLabel)
+        }
+        ForEach(day.expenses) { expense in
+            ExpenseDetailRow(name: expense.name, amount: expense.amount.currencyString(code: code))
+                .accessibilityValue(expense.category.rawValue)
+        }
+        if mixed {
+            Text("Upcoming Expenses").font(.caption).foregroundStyle(DaylightBackground.secondaryLabel)
+        }
+        ForEach(day.upcomingExpenses) { expense in
+            ExpenseDetailRow(name: expense.name, amount: expense.amount.currencyString(code: code))
+                .accessibilityValue(expense.category.rawValue)
+        }
     }
 }

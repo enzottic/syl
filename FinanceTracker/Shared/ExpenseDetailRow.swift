@@ -1,33 +1,24 @@
 import SwiftUI
-import SageKit
 
 struct ExpenseDetailRow: View {
-    @Environment(AppConfiguration.self) private var config
-    @Environment(\.categoryColors) private var categoryColors
-
     let name: String
-    let amount: Double
-    let category: ExpenseCategory
-    var nameLineLimit: Int? = nil
+    let amount: String
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "circle.fill")
-                    .font(.system(size: 8))
-                    .foregroundStyle(category.color(in: categoryColors))
-                    .baselineOffset(2)
-                    .accessibilityHidden(true)
-                Text(name)
-                    .lineLimit(nameLineLimit)
-                    .fixedSize(horizontal: false, vertical: true)
+        let title = Text(name).fontWeight(.semibold)
+        let value = Text(amount).fontWeight(.medium).monospacedDigit()
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                title
+                Spacer(minLength: 8)
+                value
             }
-            Spacer(minLength: 0)
-            Text(amount.currencyString(code: config.ledgerCurrencyCode))
-                .monospacedDigit().fixedSize()
+            VStack(alignment: .leading, spacing: 3) {
+                title
+                value
+            }
         }
-        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(category.rawValue)
     }
 }

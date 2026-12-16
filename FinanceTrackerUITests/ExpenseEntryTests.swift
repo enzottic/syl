@@ -384,6 +384,48 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Savings"].firstMatch.waitForExistence(timeout: 5))
     }
 
+    private func openCalendarDay(_ number: Int) -> XCUIElement {
+        continueAfterFailure = false
+        app.launch()
+        let previous = app.buttons["Previous Month"].firstMatch
+        XCTAssertTrue(previous.waitForExistence(timeout: 15))
+        previous.tap()
+        let day = app.buttons["expense-calendar-day-\(number)"].firstMatch
+        for _ in 0..<4 where !day.isHittable { app.swipeUp(velocity: .slow) }
+        let date = day.label
+        day.tap()
+        let details = app.descendants(matching: .any)["expense-calendar-day-details"].firstMatch
+        XCTAssertTrue(details.waitForExistence(timeout: 5))
+        XCTAssertTrue(details.descendants(matching: .any)[date].firstMatch.exists)
+        return details
+    }
+
+    func testCalendarShowsASingleExpenseAboveItsAmountWithoutRepeatingIt() {
+        let details = openCalendarDay(8)
+        let name = details.staticTexts["Internet"].firstMatch
+        let total = details.staticTexts["expense-calendar-day-total"].firstMatch
+        XCTAssertLessThanOrEqual(name.frame.maxY, total.frame.minY)
+        XCTAssertEqual(total.label.filter(\.isNumber), "5500")
+        XCTAssertEqual(details.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", total.label)).count, 1)
+    }
+
+    func testCalendarItemizesMultipleExpensesBelowTheTotal() {
+        let details = openCalendarDay(7)
+        XCTAssertTrue(details.staticTexts["2 expenses"].exists)
+        let total = details.staticTexts["expense-calendar-day-total"].firstMatch
+        XCTAssertEqual(total.label.filter(\.isNumber), "10780")
+        for name in ["Phone Bill", "Gas Station"] {
+            let row = details.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+            XCTAssertGreaterThan(row.frame.minY, total.frame.maxY)
+        }
+    }
+
+    func testCalendarOmitsTheTotalOnAnEmptyDay() {
+        let details = openCalendarDay(9)
+        XCTAssertTrue(details.staticTexts["No expenses"].exists)
+        XCTAssertFalse(details.staticTexts["expense-calendar-day-total"].exists)
+    }
+
     func testWeekSelectsTodayAndResetsWhenReturningFromAnotherMonth() {
         continueAfterFailure = false
         app.launch()

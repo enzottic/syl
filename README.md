@@ -12,6 +12,8 @@ The comparison uses the same elapsed time last month, or both full months for pa
 
 Expand a **Budget** category to see its progress or open **Details**. Select a day in **This Week** to see recorded expenses and upcoming bills. **Upcoming Expenses** groups the next five recurring bills by due date and highlights today. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
 
+Tap a date in **Expense Calendar** to see the expense name and amount. For days with multiple expenses, the popover shows the day's total above an itemized list. Upcoming bills are included in the total and labeled separately from recorded expenses.
+
 ## Run locally
 
 Open `FinanceTracker.xcodeproj` in Xcode 27 with the iOS 27 and watchOS 26.5 SDKs. Select an iOS simulator and the **FinanceTracker-Dev** scheme. Run with **Cmd-R** or run the unit test plan with **Cmd-U**.
