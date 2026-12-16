@@ -61,10 +61,17 @@ extension GetUpcomingRecurringExpensesIntent: ToolIntent { }
 public struct UpcomingExpenseEntity: TransientAppEntity {
     public static var typeDisplayRepresentation: TypeDisplayRepresentation = "Upcoming Expense"
 
-    @Property(title: "Name") public var name: String
-    @Property(title: "Amount") public var amount: Double
-    @Property(title: "Category") public var category: ExpenseCategory
-    @Property(title: "Due Date") public var date: Date
+    @Property(title: "Name", description: "The recurring bill, subscription, or other scheduled expense.")
+    public var name: String
+
+    @Property(title: "Amount", description: "The amount due for this occurrence in the ledger's currency.")
+    public var amount: Double
+
+    @Property(title: "Category", description: "The budget category for this payment: Needs, Wants, or Savings.")
+    public var category: ExpenseCategory
+
+    @Property(title: "Due Date", description: "When this occurrence is due, not when the recurring schedule started.")
+    public var date: Date
 
     public var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(

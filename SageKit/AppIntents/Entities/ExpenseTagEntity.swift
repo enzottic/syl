@@ -11,8 +11,13 @@ public struct ExpenseTagEntity: IndexedEntity {
     public static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
 
     public let id: UUID
-    @Property(title: "Name") var name: String
-    @Property(title: "Emoji") var emoji: String
+
+    @Property(title: "Name", description: "The person's label for a group of expenses, such as Coffee or Travel.")
+    var name: String
+
+    @Property(title: "Emoji", description: "The emoji shown beside the tag name when the tag has no symbol.")
+    var emoji: String
+
     let symbolName: String?
 
     public var displayRepresentation: DisplayRepresentation {

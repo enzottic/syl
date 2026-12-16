@@ -12,15 +12,28 @@ public struct ExpenseEntity: IndexedEntity {
     /// Enforced by the system from iOS 27.3.
     public static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
 
-    // Property descriptions need the whole entity to be iOS 27.3+, so they wait on the deployment target.
     public let id: UUID
-    @Property(title: "Name") var name: String
-    @Property(title: "Amount") var amount: Double
-    @Property(title: "Category") var category: ExpenseCategory
-    @Property(title: "Date") var date: Date
-    @Property(title: "Tags") var tags: [ExpenseTagEntity]
-    @Property(title: "Note") var note: String
-    @Property(title: "Recurring") var isRecurring: Bool
+
+    @Property(title: "Name", description: "What the expense was for, such as a store, service, or item.")
+    var name: String
+
+    @Property(title: "Amount", description: "The amount in the ledger's currency. A negative amount is a refund.")
+    var amount: Double
+
+    @Property(title: "Category", description: "The budget category this entry counts toward: Needs, Wants, or Savings.")
+    var category: ExpenseCategory
+
+    @Property(title: "Date", description: "When the purchase or refund took place, not when it was entered in Syl.")
+    var date: Date
+
+    @Property(title: "Tags", description: "The person's labels for this expense. An expense can have more than one tag.")
+    var tags: [ExpenseTagEntity]
+
+    @Property(title: "Note", description: "Extra details the person recorded about the expense, if any.")
+    var note: String
+
+    @Property(title: "Recurring", description: "Whether this entry belongs to a recurring expense schedule.")
+    var isRecurring: Bool
 
     public var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(

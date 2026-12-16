@@ -30,6 +30,12 @@ Refunds are negative expenses. Recurring amounts must be positive. Changing the 
 
 ## Shortcuts
 
+For the [Siri AI Developer Preview](https://developer.apple.com/documentation/appintents/siri-ai-developer-preview), build with Xcode 27.3 or later and run a development-signed build on a supported iPhone or iPad running 27.3 or later. Internal TestFlight builds also qualify. `xcrun sirimetadataanalyzer /path/to/Sage.app --format preview` shows the tools in a build, not which ones Siri selected on the device.
+
+To check discovery without writing to the ledger, open Syl and ask Siri “What bills are due in the next seven days in Syl?” For a purchase, try giving the name and amount directly before asking Siri to look up a receipt. Siri needs to find the receipt outside Syl; Syl's search covers only expenses already recorded.
+
+**Edit Expense Details** groups category, date, and note into one input for Siri on iOS 27.3 and later. **Update Expense** keeps the individual fields for saved Shortcuts. Both change only the fields you supply; an empty note clears the existing note.
+
 **Get Syl Ledger Context** returns the currency, categories, budgets, tags, and recent expenses as JSON. **Add Multiple Expenses** accepts an array such as:
 
 ```json

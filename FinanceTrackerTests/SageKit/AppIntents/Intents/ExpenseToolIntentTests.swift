@@ -170,6 +170,69 @@ struct AddExpenseToolTests {
 
 @Suite("Update expense tool", .serialized)
 struct UpdateExpenseToolTests {
+    #if canImport(AppIntents, _version: 301.2)
+    @available(iOS 27.3, *)
+    @Test @MainActor
+    func appliesGroupedDetailsAndDirectChangesTogether() async throws {
+        let container = try SageModelContainer.make(for: .test)
+        let store = ExpenseStore(modelContainer: container)
+        let tag = ExpenseTag(name: "Work", uiColor: .gray, emoji: "💼")
+        store.context.insert(tag)
+        let expense = Expense(name: "Flight", amount: 300, category: .wants, note: "Round trip")
+        store.addExpense(expense)
+        try store.save()
+
+        let changes = ExpenseDetailChanges()
+        changes.category = .needs
+        changes.date = Date(timeIntervalSince1970: 1_700_000_000)
+        var intent = EditExpenseIntent()
+        intent.expenseStore = store
+        intent.currencyCodeProvider = { "USD" }
+        intent.expense = expense.entity
+        intent.name = "Flight to LA"
+        intent.amount = IntentCurrencyAmount(amount: 325, currencyCode: "USD")
+        intent.tags = [tag.entity]
+        intent.details = changes
+
+        _ = try await intent.perform()
+
+        let saved = try #require(try persisted(expense.id, in: container))
+        #expect(saved.name == "Flight to LA")
+        #expect(saved.amount == 325)
+        #expect(saved.tags?.map(\.id) == [tag.id])
+        #expect(saved.category == .needs)
+        #expect(saved.date == changes.date)
+        #expect(saved.note == "Round trip")
+    }
+
+    @available(iOS 27.3, *)
+    @Test @MainActor
+    func distinguishesAnEmptyEditFromClearingANote() async throws {
+        let container = try SageModelContainer.make(for: .test)
+        let store = ExpenseStore(modelContainer: container)
+        let expense = Expense(name: "Lunch", amount: 12, category: .wants, note: "With Sam")
+        store.addExpense(expense)
+        try store.save()
+        var intent = EditExpenseIntent()
+        intent.expenseStore = store
+        intent.currencyCodeProvider = { "USD" }
+        intent.expense = expense.entity
+        intent.details = ExpenseDetailChanges()
+
+        await #expect(throws: UpdateExpenseIntent.UpdateError.nothingToChange) { try await intent.perform() }
+
+        let changes = ExpenseDetailChanges()
+        changes.note = ""
+        intent.details = changes
+        _ = try await intent.perform()
+
+        let saved = try #require(try persisted(expense.id, in: container))
+        #expect(saved.note.isEmpty)
+        #expect(saved.category == .wants)
+        #expect(saved.date == expense.date)
+    }
+    #endif
+
     @Test @MainActor
     func changesOnlyTheGivenValues() async throws {
         let container = try SageModelContainer.make(for: .test)

@@ -7,19 +7,19 @@ import WidgetKit
 public struct AddExpenseAppIntent: AppIntent {
     public static var title: LocalizedStringResource = "Add New Expense"
     public static var description = IntentDescription(
-        "Records a new expense in Syl. If no category is given, Syl uses the category of earlier expenses with the same name or tag, and asks when it can't tell."
+        "Adds one expense or refund to Syl using a name and amount from the request, a receipt, or a booking confirmation. Syl infers a missing category from past expenses or asks for it."
     )
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(
         title: "Name",
-        description: "What the money was spent on, such as a store, service, or item, like \"Groceries\" or \"Netflix\"."
+        description: "A short description of the purchase, such as \"Flight to LA\", \"Groceries\", or \"Netflix\"."
     )
     var name: String
 
     @Parameter(
         title: "Amount",
-        description: "How much was spent. Syl records the number in the ledger's currency and never converts it. A negative amount is a refund.",
+        description: "The total paid, including taxes and fees, in Syl's ledger currency. Syl doesn't convert currencies. Use a negative amount for a refund.",
         requestValueDialog: "What's the amount?"
     )
     var amount: IntentCurrencyAmount
