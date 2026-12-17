@@ -41,7 +41,7 @@ extension View {
         navigationDestination(for: AppRoute.self) { route in
             switch route {
             case .expenseDetail(let expense):
-                EditExpenseView(expense: expense, tab: tab)
+                EditExpenseView(expense: expense, presentation: .pushed(tab))
             case .categoryDetail(let category, let month):
                 CategoryDetailView(category: category, month: month)
             case .comparison(let month):

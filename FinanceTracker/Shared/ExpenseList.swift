@@ -60,7 +60,7 @@ struct ExpenseList: View {
 
     private func rows(_ items: [Expense]) -> some View {
         ForEach(items) { expense in
-            NavigationLink(value: AppRoute.expenseDetail(expense)) {
+            editLink(for: expense) {
                 let row = ExpenseRowItem(expense: expense, style: rowStyle)
                 if let onRowHeightChange {
                     row.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
@@ -83,6 +83,28 @@ struct ExpenseList: View {
                 Button("Duplicate", systemImage: "plus.square.on.square") { appRouter.addExpense(copying: expense) }
                 Button("Delete", systemImage: "trash", role: .destructive) { confirmDeletion(of: expense) }
             }
+        }
+    }
+
+    @ViewBuilder
+    private func editLink<Label: View>(for expense: Expense, @ViewBuilder label: () -> Label) -> some View {
+        if appRouter.isPad {
+            Button {
+                appRouter.editSheet = expense
+            } label: {
+                HStack {
+                    label()
+                    if rowStyle == .standard {
+                        Image(systemName: "chevron.forward")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .contentShape(.rect)
+            }
+        } else {
+            NavigationLink(value: AppRoute.expenseDetail(expense), label: label)
         }
     }
 

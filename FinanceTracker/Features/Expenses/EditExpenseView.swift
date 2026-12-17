@@ -3,51 +3,80 @@ import SwiftData
 import SageKit
 
 struct EditExpenseView: View {
+    enum Presentation: Equatable {
+        case pushed(SageTab)
+        case sheet
+    }
+
     @Environment(AppConfiguration.self) private var config
-    @Environment(\.dismiss) var dismiss
-    @Environment(\.modelContext) var modelContext
+    @Environment(\.self) private var environment
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
     @Environment(AppRouter.self) private var appRouter
-    
+
     let expense: Expense
-    let tab: SageTab
-    
+    let presentation: Presentation
+
     @State private var draft: ExpenseEntryDraft
     @State private var saveErrorMessage: String?
     @State private var showingRecurringRuleConfirmation = false
     @State private var showDiscardConfirmation = false
     @State private var destinationAfterDiscard: AppRouter.Destination?
 
-    init(expense: Expense, tab: SageTab) {
+    init(expense: Expense, presentation: Presentation) {
         self.expense = expense
-        self.tab = tab
+        self.presentation = presentation
         _draft = State(initialValue: ExpenseEntryDraft(expense: expense))
     }
-    
+
     var body: some View {
         ScrollView {
-            ExpenseInfoForm(draft: $draft)
-                .padding(.top, 20)
-                .padding(.bottom, 40)
+            ExpenseInfoForm(draft: $draft, style: .daylight)
+                .frame(maxWidth: 520)
+                .padding(.top, presentation == .sheet ? 4 : 16)
+                .padding(.bottom, 20)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
+        .background {
+            Color.sageBackground
+                .overlay(alignment: .top) {
+                    DaylightBackground()
+                        .frame(height: presentation == .sheet ? 280 : 320)
+                }
+                .ignoresSafeArea()
+            if presentation == .sheet {
+                SheetDismissAttemptHandler { requestDismissal() }
+            }
+        }
+        .interactiveDismissDisabled(presentation == .sheet && draft.hasChanges)
         .navigationTitle("Edit Expense")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         // Hiding the system back button also disables swipe-back.
         .navigationBarBackButtonHidden(draft.hasChanges)
         .toolbar {
-            if draft.hasChanges {
+            if presentation == .sheet {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { requestDismissal() }
+                        .keyboardShortcut(.cancelAction)
+                        .accessibilityIdentifier("cancel-edit-expense-button")
+                }
+            } else if draft.hasChanges {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button("Back") {
-                        destinationAfterDiscard = nil
-                        showDiscardConfirmation = true
-                    }
-                    .accessibilityIdentifier("back-expense-button")
+                    Button("Back", systemImage: "chevron.backward") { requestDismissal() }
+                        .labelStyle(.iconOnly)
+                        .accessibilityIdentifier("back-expense-button")
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { saveItem() }
-                    .accessibilityIdentifier("save-expense-changes-button")
-                    .tint(.sageTint)
+                Button { saveItem() } label: {
+                    Text("Save")
+                        .foregroundStyle(Color.sageTint.legibleForeground(in: environment))
+                }
+                .accessibilityIdentifier("save-expense-changes-button")
+                .buttonStyle(.borderedProminent)
+                .tint(.sageTint)
             }
         }
         .alert("Update Recurring Rule?", isPresented: $showingRecurringRuleConfirmation) {
@@ -66,11 +95,7 @@ struct EditExpenseView: View {
         .errorAlert("Could not save expense", message: $saveErrorMessage)
         .confirmationDialog("Discard changes?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) {
-                if let destinationAfterDiscard {
-                    appRouter.finishNavigation(to: destinationAfterDiscard)
-                } else {
-                    dismiss()
-                }
+                close(to: destinationAfterDiscard)
             }
             .accessibilityIdentifier("discard-expense-changes-button")
             Button("Keep Editing", role: .cancel) {}
@@ -79,16 +104,28 @@ struct EditExpenseView: View {
             Text("Your unsaved expense changes will be lost.")
         }
         .onChange(of: appRouter.pendingNavigation, initial: true) { _, destination in
-            guard let destination, destination.tab == tab else { return }
+            guard let destination else { return }
+            if case .pushed(let tab) = presentation, destination.tab != tab { return }
             appRouter.pendingNavigation = nil
-            if draft.hasChanges {
-                destinationAfterDiscard = destination
-                showDiscardConfirmation = true
-            } else {
-                appRouter.finishNavigation(to: destination)
-            }
+            requestDismissal(to: destination)
         }
-        .gradientBackground()
+    }
+
+    private func requestDismissal(to destination: AppRouter.Destination? = nil) {
+        if draft.hasChanges {
+            destinationAfterDiscard = destination
+            showDiscardConfirmation = true
+        } else {
+            close(to: destination)
+        }
+    }
+
+    private func close(to destination: AppRouter.Destination?) {
+        if let destination {
+            appRouter.finishNavigation(to: destination)
+        } else {
+            dismiss()
+        }
     }
 
     private func saveItem(updateRecurringRule: Bool? = nil) {
@@ -162,7 +199,7 @@ struct EditExpenseView: View {
     }()
 
     NavigationStack {
-        EditExpenseView(expense: fixture.expense, tab: .expenses)
+        EditExpenseView(expense: fixture.expense, presentation: .pushed(.expenses))
     }
     .environmentInjection(container: fixture.container)
 }

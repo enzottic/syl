@@ -19,7 +19,7 @@ struct UpcomingRecurringWidget: View {
 
     var body: some View {
         let bills = upcoming.prefix(5)
-        DashboardCardHeader(.upcomingRecurring, detail: Text("\(bills.count) bills"))
+        DashboardCardHeader(.upcomingRecurring)
         VStack(spacing: 0) {
             ForEach(bills) { item in
                 DashboardBillRow(rule: item.rule, date: item.date)

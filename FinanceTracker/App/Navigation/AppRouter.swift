@@ -4,12 +4,14 @@ import SageKit
 @Observable
 @MainActor
 final class AppRouter {
+    let isPad = UIDevice.current.userInterfaceIdiom == .pad
     var selectedTab: SageTab = .home
 
     var homePath: [AppRoute] = []
     var expensesPath: [AppRoute] = []
     var expensesMonth: Date = .now
     var expensesSearch = ""
+    var editSheet: Expense?
     var entry: ExpenseEntryRequest?
     var toast: SageToast?
 
@@ -30,30 +32,42 @@ final class AppRouter {
     var pendingNavigation: Destination?
 
     func addExpense(copying expense: Expense? = nil) {
-        guard entry == nil else { return }
+        guard entry == nil, editSheet == nil else { return }
         entry = ExpenseEntryRequest(expense: expense)
     }
 
     func navigate(to destination: Destination) {
-        selectedTab = destination.tab
-        let path = selectedTab == .home ? homePath : expensesPath
-        // Let the destination tab's editor decide whether its draft can be replaced.
-        if case .expenseDetail(let editing) = path.last {
-            if case .expenses(_, let requested?) = destination, requested == editing { return }
-            pendingNavigation = destination
+        let path = destination.tab == .home ? homePath : expensesPath
+        let editing: Expense
+        if let editSheet {
+            // Leave the originating tab in place until the sheet accepts the navigation.
+            editing = editSheet
+        } else if case .expenseDetail(let expense) = path.last {
+            selectedTab = destination.tab
+            editing = expense
         } else {
             finishNavigation(to: destination)
+            return
         }
+        if case .expenses(_, let requested?) = destination, requested == editing { return }
+        pendingNavigation = destination
     }
 
     func finishNavigation(to destination: Destination) {
+        selectedTab = destination.tab
         switch destination {
         case .home:
+            editSheet = nil
             homePath.removeAll()
         case .expenses(let month, let expense):
             expensesMonth = month
             expensesSearch = ""
-            expensesPath = expense.map { [.expenseDetail($0)] } ?? []
+            if isPad {
+                expensesPath.removeAll()
+                editSheet = expense
+            } else {
+                expensesPath = expense.map { [.expenseDetail($0)] } ?? []
+            }
         }
     }
 

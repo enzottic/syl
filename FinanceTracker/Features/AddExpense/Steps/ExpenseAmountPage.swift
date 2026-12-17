@@ -16,7 +16,7 @@ struct ExpenseAmountPage: View {
                 amount: $amount,
                 focus: $focusedField,
                 focusValue: true,
-                usesInlineKeypad: true
+                layout: .keypad
             )
         }
         .background {

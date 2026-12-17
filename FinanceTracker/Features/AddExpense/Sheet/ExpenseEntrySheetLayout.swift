@@ -184,23 +184,8 @@ private struct SheetPresentation<Page: View, Footer: View>: UIViewControllerRepr
             appeared = false
         }
 
-        private var enclosingSheet: UISheetPresentationController? {
-            var ancestor = parent
-            while let controller = ancestor {
-                if let sheet = controller.sheetPresentationController
-                    ?? controller.presentationController as? UISheetPresentationController
-                    ?? controller.popoverPresentationController?.adaptiveSheetPresentationController,
-                   let root = sheet.presentedViewController.viewIfLoaded, view.isDescendant(of: root) {
-                    return sheet
-                }
-                ancestor = controller.parent
-            }
-            return nil
-        }
-
         private func updateSheet() {
-            guard pageHeight.constant > 0, footerHeight.constant > 0, let sheet = enclosingSheet else { return }
-            dismissal.install(on: sheet)
+            guard pageHeight.constant > 0, footerHeight.constant > 0, let sheet = dismissal.install(from: self) else { return }
             let target = ceil(pageHeight.constant + footerHeight.constant + view.safeAreaInsets.top)
             let install = installedSheet !== sheet || sheet.detents.first?.identifier != identifier
             guard install || target != installedHeight || expanded != installedExpanded else { return }

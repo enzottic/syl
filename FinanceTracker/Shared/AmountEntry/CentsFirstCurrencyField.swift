@@ -2,14 +2,17 @@ import SwiftUI
 import SageKit
 
 struct CentsFirstCurrencyField<Field: Hashable>: View {
+    enum Layout { case form, header, keypad }
+
     @Environment(AppConfiguration.self) private var config
+    @Environment(\.colorScheme) private var colorScheme
     @Binding var amount: Double?
     var focus: FocusState<Field?>.Binding
     var focusValue: Field
     var accessibilityIdentifier: String = "expense-amount-field"
-    var usesInlineKeypad = false
+    let layout: Layout
 
-    @ScaledMetric(relativeTo: .largeTitle) private var amountFontSize = 48
+    @ScaledMetric private var amountFontSize: CGFloat
     @State private var digits = ""
     @State private var isRefund = false
     @State private var selection: TextSelection?
@@ -20,13 +23,14 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
         focus: FocusState<Field?>.Binding,
         focusValue: Field,
         accessibilityIdentifier: String = "expense-amount-field",
-        usesInlineKeypad: Bool = false
+        layout: Layout = .form
     ) {
         self._amount = amount
         self.focus = focus
         self.focusValue = focusValue
         self.accessibilityIdentifier = accessibilityIdentifier
-        self.usesInlineKeypad = usesInlineKeypad
+        self.layout = layout
+        _amountFontSize = ScaledMetric(wrappedValue: layout == .header ? 52 : 48, relativeTo: .largeTitle)
         // Recreating the page must preserve the refund sign before the first keystroke.
         self._isRefund = State(initialValue: (amount.wrappedValue ?? 0) < 0)
     }
@@ -67,55 +71,81 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
         })
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(usesInlineKeypad ? "Transaction type" : "Amount")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
-                Menu {
-                    Picker("Transaction type", selection: $isRefund) {
-                        Text("Expense")
-                            .tag(false)
-                            .accessibilityIdentifier("expense-amount-type-expense")
-                        Text("Refund")
-                            .tag(true)
-                            .accessibilityIdentifier("expense-amount-type-refund")
-                    }
-                    if amount != nil || !digits.isEmpty {
-                        Button("Clear Amount", systemImage: "delete.left") {
-                            digits = ""
-                            amount = nil
-                            rejectedNonDigitInput = false
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 4) {
-                        Text(isRefund ? "Refund" : "Expense")
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.down")
-                            .font(.caption2.weight(.semibold))
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(isRefund ? .primary : .secondary)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+    private var transactionMenu: some View {
+        Menu {
+            Picker("Transaction type", selection: $isRefund) {
+                Text("Expense")
+                    .tag(false)
+                    .accessibilityIdentifier("expense-amount-type-expense")
+                Text("Refund")
+                    .tag(true)
+                    .accessibilityIdentifier("expense-amount-type-refund")
+            }
+            if amount != nil || !digits.isEmpty {
+                Button("Clear Amount", systemImage: "delete.left") {
+                    digits = ""
+                    amount = nil
+                    rejectedNonDigitInput = false
                 }
-                .accessibilityIdentifier("expense-amount-type")
-                .accessibilityLabel("Transaction type")
-                .accessibilityValue(isRefund ? "Refund" : "Expense")
-                .accessibilityInputLabels(["Transaction type", "Expense", "Refund"])
+            }
+        } label: {
+            HStack(spacing: 4) {
+                if layout == .header {
+                    Image(systemName: isRefund ? "arrow.down.left" : "arrow.up.right")
+                }
+                Text(isRefund ? "Refund" : "Expense")
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.down")
+                    .font(.caption2.weight(.semibold))
+            }
+            .font(layout == .header ? .subheadline.weight(.semibold) : .subheadline)
+            .foregroundStyle(layout == .header ? DashboardCardStyle.label : isRefund ? .primary : .secondary)
+            .padding(.horizontal, layout == .header ? 14 : 0)
+            .padding(.vertical, layout == .header ? 8 : 0)
+            .glassEffect(layout == .header ? .regular.interactive() : .identity, in: .capsule)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(.rect)
+        }
+        .accessibilityIdentifier("expense-amount-type")
+        .accessibilityLabel("Transaction type")
+        .accessibilityValue(isRefund ? "Refund" : "Expense")
+        .accessibilityInputLabels(["Transaction type", "Expense", "Refund"])
+    }
+
+    private var amountFont: Font {
+        .system(size: amountFontSize, weight: layout == .header ? .bold : .semibold, design: .rounded)
+    }
+
+    private var formattedAmount: some View {
+        let color: Color = layout == .header && colorScheme == .light ? .onSage : .primary
+        return Text(displayValue)
+            .font(amountFont)
+            .monospacedDigit()
+            .foregroundStyle(amount == nil && digits.isEmpty ? .secondary : color)
+            .lineLimit(1)
+            .minimumScaleFactor(0.3)
+    }
+
+    var body: some View {
+        VStack(alignment: layout == .header ? .center : .leading, spacing: layout == .header ? 2 : 8) {
+            if layout == .header {
+                Text("Amount")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(DaylightBackground.secondaryLabel)
+                    .accessibilityHidden(true)
+            } else {
+                HStack {
+                    Text(layout == .keypad ? "Transaction type" : "Amount")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    transactionMenu
+                }
             }
 
-            if usesInlineKeypad {
-                Text(displayValue)
-                    .font(.system(size: amountFontSize, weight: .semibold, design: .rounded))
-                    .monospacedDigit()
-                    .foregroundStyle(amount == nil && digits.isEmpty ? .secondary : .primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.3)
+            if layout == .keypad {
+                formattedAmount
                     .frame(maxWidth: .infinity, minHeight: 60)
                     .padding(.vertical, 12)
                     .accessibilityIdentifier(accessibilityIdentifier)
@@ -126,27 +156,21 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
             } else {
                 // Keep the native field focusable and accessible under the formatted amount.
                 TextField("", text: input, selection: $selection)
-                    .font(.system(size: amountFontSize, weight: .semibold, design: .rounded))
+                    .font(amountFont)
                     .foregroundStyle(.clear)
                     .tint(.clear)
                     .keyboardType(.numberPad)
                     .autocorrectionDisabled()
                     .focused(focus, equals: focusValue)
                     .frame(minHeight: 60)
-                    .overlay(alignment: .leading) {
+                    .overlay(alignment: layout == .header ? .center : .leading) {
                         HStack(spacing: 8) {
-                            Text(displayValue)
-                                .font(.system(size: amountFontSize, weight: .semibold, design: .rounded))
-                                .monospacedDigit()
-                                .foregroundStyle(amount == nil && digits.isEmpty ? .secondary : .primary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.3)
+                            formattedAmount
                             if isFocused {
                                 RoundedRectangle(cornerRadius: 1)
                                     .fill(.sageAccent)
                                     .frame(width: 2, height: 32)
                             }
-                            Spacer(minLength: 0)
                         }
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -155,6 +179,9 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
                     .accessibilityLabel("Amount")
                     .accessibilityValue(displayValue)
                     .accessibilityHint(fractionDigits == 0 ? "Enter the amount using number keys" : "Enter digits; the decimal separator is added automatically")
+                if layout == .header {
+                    transactionMenu
+                }
             }
 
             if rejectedNonDigitInput || hasInvalidAmount {

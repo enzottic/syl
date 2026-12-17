@@ -7,7 +7,8 @@ final class ExpenseEntryTests: XCTestCase {
     private func startEntry(name: String) {
         continueAfterFailure = false
         app.launch()
-        let add = app.buttons["add-expense-button"].firstMatch
+        // The prominent iPhone tab exposes its label but not always its SwiftUI identifier.
+        let add = app.buttons["Add Expense"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 15))
         add.tap()
         let field = app.textFields["expense-name-field"]
@@ -229,6 +230,14 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("Wants"))
         XCTAssertTrue(row.label.contains("Groceries"))
+        row.tap()
+        let amount = app.textFields["expense-amount-field"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        amount.tap()
+        amount.typeText("1")
+        app.buttons["save-expense-changes-button"].tap()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.label.dropFirst(name.count).filter(\.isNumber).hasPrefix("24501"))
         row.swipeLeft()
         app.buttons["delete-expense-action"].firstMatch.tap()
         app.alerts["Delete Expense?"].buttons["Delete"].firstMatch.tap()
@@ -270,7 +279,7 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(app.textFields["expense-name-field"].waitForNonExistence(timeout: 5))
     }
 
-    func testShowAllProtectsAnEditOnAnotherTab() {
+    private func openFirstExpense() -> XCUIElement {
         continueAfterFailure = false
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["main-tab-view"].waitForExistence(timeout: 15))
@@ -279,7 +288,77 @@ final class ExpenseEntryTests: XCTestCase {
             .matching(NSPredicate(format: "identifier BEGINSWITH 'expense-row-'")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
+        XCTAssertTrue(app.textFields["expense-name-field"].waitForExistence(timeout: 5))
+        return row
+    }
 
+    func testEditExpenseShowsAmountDetailsCategoriesAndTagsInOrder() {
+        _ = openFirstExpense()
+        let amount = app.textFields["expense-amount-field"]
+        let type = app.buttons["expense-amount-type"].firstMatch
+        let name = app.textFields["expense-name-field"]
+        let date = app.buttons["expense-date-button"]
+        let note = app.descendants(matching: .any)["expense-note-field"].firstMatch
+        let wants = app.buttons["expense-category-wants"]
+        let add = app.buttons["add-expense-tag-button"]
+        let tag = app.buttons["Tag: Bills & Utilities"].firstMatch
+        let fields = [amount, type, name, date, note, wants, add, tag]
+        for (upper, lower) in zip(fields, fields.dropFirst()) {
+            XCTAssertLessThan(upper.frame.midY, lower.frame.midY)
+        }
+        XCTAssertEqual(wants.frame.midY, app.buttons["expense-category-needs"].frame.midY, accuracy: 1)
+        XCTAssertEqual(wants.frame.midY, app.buttons["expense-category-savings"].frame.midY, accuracy: 1)
+        date.tap()
+        XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["save-expense-changes-button"].isHittable)
+        date.tap()
+        type.tap()
+        app.buttons["Refund"].firstMatch.tap()
+        XCTAssertEqual(type.value as? String, "Refund")
+    }
+
+    func testIPadExpenseSheetKeepsDraftOnRotationAndGuardsDismissal() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad sheet")
+        XCUIDevice.shared.orientation = .portrait
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let row = openFirstExpense()
+        let bar = app.navigationBars["Edit Expense"].firstMatch
+        let width = bar.frame.width
+        let portraitHeight = app.frame.height
+        XCTAssertLessThan(width, app.frame.width)
+        let wants = app.buttons["expense-category-wants"]
+        let change = wants.isSelected ? app.buttons["expense-category-needs"] : wants
+        change.tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(app.wait(for: \.frame.width, toEqual: portraitHeight, timeout: 5))
+        XCTAssertEqual(bar.frame.width, width, accuracy: 1)
+        XCTAssertTrue(change.isSelected)
+
+        let backdrop = app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        let discard = app.buttons["discard-expense-changes-button"].firstMatch
+        dragDown(from: bar, to: wants)
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        keepEditing()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(change.isSelected)
+        backdrop.tap()
+        XCTAssertTrue(discard.waitForExistence(timeout: 5))
+        keepEditing()
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(change.isSelected)
+        app.buttons["cancel-edit-expense-button"].tap()
+        discard.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertFalse(change.isSelected)
+        backdrop.tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5))
+    }
+
+    func testShowAllProtectsAnEditOnAnotherTab() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "The iPad editor covers the tab bar")
+        let row = openFirstExpense()
         let note = app.descendants(matching: .any)["expense-note-field"].firstMatch
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
@@ -461,8 +540,8 @@ final class ExpenseEntryTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
     }
 
-    private func dragDown(from title: XCUIElement) {
-        title.press(forDuration: 0.05, thenDragTo: app.buttons["expense-next-button"],
+    private func dragDown(from title: XCUIElement, to target: XCUIElement? = nil) {
+        title.press(forDuration: 0.05, thenDragTo: target ?? app.buttons["expense-next-button"],
                     withVelocity: .fast, thenHoldForDuration: 0)
     }
 }

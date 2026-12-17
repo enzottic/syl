@@ -12,10 +12,6 @@ struct RootTabView: View {
     private let notifications = NotificationDelegate.shared
     private let expenseOpenRequest = ExpenseOpenRequest.shared
 
-    private var isPad: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad
-    }
-
     private var tabSelection: Binding<SageTab> {
         Binding(get: { appRouter.selectedTab }, set: { tab in
             if tab == .addExpense {
@@ -28,6 +24,7 @@ struct RootTabView: View {
 
     var body: some View {
         @Bindable var appRouter = appRouter
+        let isPad = appRouter.isPad
 
         TabView(selection: tabSelection) {
             Tab("Home", systemImage: "house", value: SageTab.home) {
@@ -49,8 +46,16 @@ struct RootTabView: View {
             }
 
             if !isPad {
-                Tab("Add Expense", systemImage: "plus", value: SageTab.addExpense, role: .prominent) {
+                Tab(value: SageTab.addExpense, role: .prominent) {
                     EmptyView()
+                } label: {
+                    Label {
+                        Text("Add Expense")
+                    } icon: {
+                        Image(systemName: "plus")
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(.sageTint)
+                    }
                 }
                 .accessibilityIdentifier("add-expense-button")
             }
@@ -60,6 +65,14 @@ struct RootTabView: View {
         .accessibilityIdentifier("main-tab-view")
         .sheet(item: $appRouter.entry, onDismiss: openPendingRequests) { request in
             AddExpenseSheet(expense: request.expense, receiptData: request.receiptData)
+        }
+        .sheet(item: $appRouter.editSheet, onDismiss: openPendingRequests) { expense in
+            NavigationStack {
+                EditExpenseView(expense: expense, presentation: .sheet)
+            }
+            .frame(idealWidth: 460, idealHeight: 730)
+            .presentationSizing(.fitted)
+            .presentationDragIndicator(.visible)
         }
         .overlay(alignment: .top) {
             ZStack {
@@ -128,6 +141,7 @@ struct RootTabView: View {
     private func openPendingRequests() {
         guard appRouter.entry == nil, whatsNewRelease == nil else { return }
         if !pendingEntries.isEmpty {
+            guard appRouter.editSheet == nil else { return }
             appRouter.entry = pendingEntries.removeFirst()
             return
         }

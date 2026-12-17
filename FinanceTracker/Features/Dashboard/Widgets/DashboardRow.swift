@@ -3,7 +3,6 @@ import SwiftData
 import SwiftUI
 
 struct DashboardRow<Content: View>: View {
-    @Environment(\.self) private var environment
     let glyph: TagGlyph
     let color: Color
     var extraTagCount = 0
@@ -11,7 +10,7 @@ struct DashboardRow<Content: View>: View {
 
     var body: some View {
         HStack(spacing: DashboardCardStyle.spacing) {
-            icon
+            DashboardRowIcon(glyph: glyph, color: color, extraTagCount: extraTagCount)
             content
         }
         .foregroundStyle(DashboardCardStyle.label)
@@ -19,14 +18,23 @@ struct DashboardRow<Content: View>: View {
         .padding(.vertical, 6)
         .frame(minHeight: DashboardCardStyle.rowHeight)
     }
+}
 
-    private var icon: some View {
+struct DashboardRowIcon: View {
+    @Environment(\.self) private var environment
+    let glyph: TagGlyph
+    let color: Color
+    var extraTagCount = 0
+    var prominent = false
+
+    var body: some View {
         let dark = environment.colorScheme == .dark
-        return TagGlyphView(glyph)
-            .font(DashboardCardStyle.symbol)
+        let size: CGFloat = prominent ? 44 : DashboardCardStyle.tileSize
+        TagGlyphView(glyph)
+            .font(prominent ? .system(size: 21, weight: .medium) : DashboardCardStyle.symbol)
             .foregroundStyle(color.mix(with: dark ? .white : .black, by: dark ? 0.35 : 0.23))
-            .frame(width: DashboardCardStyle.tileSize, height: DashboardCardStyle.tileSize)
-            .background(color.opacity(0.15), in: .rect(cornerRadius: DashboardCardStyle.tileRadius))
+            .frame(width: size, height: size)
+            .background(color.opacity(0.15), in: .rect(cornerRadius: prominent ? 14 : DashboardCardStyle.tileRadius))
             .overlay(alignment: .bottomTrailing) {
                 if extraTagCount > 0 {
                     Text("+\(extraTagCount)")

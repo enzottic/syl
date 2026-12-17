@@ -4,6 +4,8 @@ Syl is a private expense tracker for iPhone and iPad. Record purchases and refun
 
 On iPhone, tap **+** at the right end of the tab bar to add an expense without losing your place. On iPad, use **+** in the Home or Expenses toolbar.
 
+Tap an expense to edit it. On iPad, the editor opens in a sheet over the current list. Tap the amount to change it, or use the menu below it to switch between **Expense** and **Refund**. Tap **Save** to keep your changes.
+
 On **Home**, tap the monthly total to switch between spent and remaining. Syl remembers your choice. Tap the comparison below it to open **Spending Breakdown**. **By tag** shows the three biggest changes first. Tap **Show all** for the rest, including unchanged tags. **By category** always shows Needs, Wants, and Savings. Tap a row to compare both months' amounts.
 
 The comparison uses the same elapsed time last month, or both full months for past dates. Expenses with multiple tags count in each tag, but only once in the total.
