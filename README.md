@@ -2,7 +2,7 @@
 
 Syl is a private expense tracker for iPhone and iPad. Record purchases and refunds, schedule recurring expenses, and see how much of each monthly budget is left. Apple Watch, widgets, Siri, and Shortcuts use the same ledger.
 
-On iPhone, tap **+** at the right end of the tab bar to add an expense without losing your place. On iPad, use **+** in the Home or Expenses toolbar.
+On iPhone, tap **+** at the right end of the tab bar to add an expense without losing your place. On iPad, switch views with the tabs at the top and tap **+** in the Home or Expenses toolbar.
 
 Tap an expense to edit it. On iPad, the editor opens in a sheet over the current list. Tap the amount to change it, or use the menu below it to switch between **Expense** and **Refund**. Tap **Save** to keep your changes.
 
@@ -12,7 +12,9 @@ The comparison uses the same elapsed time last month, or both full months for pa
 
 **Spending Trends** is the last card on **Home** by default. Use the menu in the card header to compare six months or weeks ending today or at the end of the selected month. Stripes mark the period still in progress. Tap a bar to see its total above the chart without changing the rest of Home. Active tag and category filters replace the card title. Tap **×** to clear both, or use the filter menu to change just one.
 
-**Budget** shows the share of your monthly income used. Expand a category to see its progress or open **Details**. **Upcoming Expenses** lists the next five recurring bills in due-date order and highlights bills due today. Select a day in **This Week** to see recorded expenses and upcoming bills. A solid dot marks recorded expenses and a hollow dot marks days with only upcoming bills. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
+On wide screens, cards fill the shorter of two columns that scroll together. Cards of similar height line up. **Recent Expenses** shows the latest five entries and adds more when whole rows fit beside the neighboring card. Tap **Show All** for the full list. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
+
+**Budget** shows the share of your monthly income used. Expand a category to see its progress or open **Details**. **Upcoming Expenses** lists the next five recurring bills in due-date order and highlights bills due today. Select a day in **This Week** to see recorded expenses and upcoming bills. A solid dot marks recorded expenses and a hollow dot marks days with only upcoming bills.
 
 In **Expense Calendar**, a solid outline marks today and a dashed outline marks days with upcoming bills. Tap a date to see the expense name and amount in a popover. For days with multiple expenses, the popover shows the day's total above an itemized list. Upcoming bills are included in the total and labeled separately from recorded expenses.
 

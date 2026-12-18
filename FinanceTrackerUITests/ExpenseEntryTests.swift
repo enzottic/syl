@@ -317,6 +317,26 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertEqual(type.value as? String, "Refund")
     }
 
+    func testIPadTabsStayAboveTheDashboardOnRotation() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad tab bar")
+        continueAfterFailure = false
+        app.launch()
+        let overview = app.buttons["dashboard-monthly-overview"].firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 15))
+        let home = app.tabButton("Home")
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            XCTAssertTrue(home.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            XCTAssertLessThan(home.frame.maxY, overview.frame.minY)
+            XCTAssertFalse(app.buttons["Show Sidebar"].exists)
+            for name in ["Expenses", "Settings", "Search"] {
+                let tab = app.tabButton(name)
+                XCTAssertTrue(tab.isHittable, "Missing tab \(name)")
+                XCTAssertEqual(tab.frame.midY, home.frame.midY, accuracy: 1)
+            }
+        }
+    }
+
     func testIPadExpenseSheetKeepsDraftOnRotationAndGuardsDismissal() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad sheet")
         XCUIDevice.shared.orientation = .portrait
@@ -385,6 +405,7 @@ final class ExpenseEntryTests: XCTestCase {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Wide layout")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeLeft
+        app.launchArguments += ["-dashboardWidgetOrder", "()"]
         app.launch()
         let cards = app.descendants(matching: .any)
         let overview = app.buttons["dashboard-monthly-overview"].firstMatch
@@ -395,15 +416,91 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(week.waitForExistence(timeout: 5))
         XCTAssertLessThan(overview.frame.maxY, categories.frame.minY)
         XCTAssertLessThan(categories.frame.maxX, week.frame.minX)
-        XCTAssertEqual(categories.frame.height, week.frame.height, accuracy: 1)
+        XCTAssertEqual(categories.frame.width, week.frame.width, accuracy: 1)
+        XCTAssertEqual(categories.frame.minY, week.frame.minY, accuracy: 1)
+        if app.staticTexts["this-week-empty"].exists {
+            XCTAssertEqual(categories.frame.maxY, week.frame.maxY, accuracy: 1)
+        }
         let showAll = app.buttons["show-all-expenses-button"].firstMatch
         XCTAssertTrue(showAll.exists)
         app.buttons["Previous Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForNonExistence(timeout: 5))
         XCTAssertTrue(week.waitForNonExistence(timeout: 5))
+
+        let calendar = cards["dashboard-widget-expenseCalendar"].firstMatch
+        let tags = cards["dashboard-widget-mostSpentTags"].firstMatch
+        let trends = cards["dashboard-widget-spendingTrends"].firstMatch
+        XCTAssertEqual(categories.frame.minY, calendar.frame.minY, accuracy: 1)
+        XCTAssertLessThan(categories.frame.height, calendar.frame.height)
+        XCTAssertEqual(tags.frame.minX, categories.frame.minX, accuracy: 1)
+        XCTAssertEqual(tags.frame.minY - categories.frame.maxY, 12, accuracy: 1)
+        XCTAssertEqual(trends.frame.minX, calendar.frame.minX, accuracy: 1)
+        XCTAssertEqual(trends.frame.minY - calendar.frame.maxY, 12, accuracy: 1)
+
+        let tagsY = tags.frame.minY
+        let trendsY = trends.frame.minY
+        app.buttons["dashboard-category-Savings"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["dashboard-category-details-Savings"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(tags.frame.minY, tagsY)
+        XCTAssertEqual(tags.frame.minY - categories.frame.maxY, 12, accuracy: 1)
+        XCTAssertEqual(trends.frame.minY, trendsY, accuracy: 1)
+
         app.buttons["Next Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForExistence(timeout: 5))
         XCTAssertTrue(week.waitForExistence(timeout: 5))
+    }
+
+    func testWideDashboardPlacesNextCardInShorterColumn() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Wide layout")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launchArguments += ["-dashboardWidgetOrder", "(expenseCalendar,categories,spendingTrends)"]
+        app.launch()
+        let cards = app.descendants(matching: .any)
+        let calendar = cards["dashboard-widget-expenseCalendar"].firstMatch
+        let budget = cards["dashboard-widget-categories"].firstMatch
+        let trends = cards["dashboard-widget-spendingTrends"].firstMatch
+        XCTAssertTrue(trends.waitForExistence(timeout: 15))
+        XCTAssertLessThan(budget.frame.maxY, calendar.frame.maxY)
+        XCTAssertEqual(trends.frame.minX, budget.frame.minX, accuracy: 1)
+        XCTAssertEqual(trends.frame.minY - budget.frame.maxY, 12, accuracy: 1)
+    }
+
+    func testRecentExpensesFitsWholeRowsBesideCalendar() throws {
+        continueAfterFailure = false
+        let isPad = UIDevice.current.userInterfaceIdiom == .pad
+        XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
+        app.launchArguments += ["-dashboardWidgetOrder", "(expenseCalendar,recentExpenses)"]
+        app.launch()
+        let cards = app.descendants(matching: .any)
+        let calendar = cards["dashboard-widget-expenseCalendar"].firstMatch
+        let recent = cards["dashboard-widget-recentExpenses"].firstMatch
+        XCTAssertTrue(recent.waitForExistence(timeout: 15))
+        let rows = recent.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'expense-row-'")).allElementsBoundByIndex
+        let last = try XCTUnwrap(rows.last)
+        let bottomInset = recent.frame.maxY - last.frame.maxY
+        if isPad && abs(calendar.frame.maxY - recent.frame.maxY) <= 1 {
+            // An aligned pair can have up to half a row of extra space.
+            XCTAssertGreaterThanOrEqual(bottomInset, 15)
+            XCTAssertLessThanOrEqual(bottomInset, 16 + last.frame.height / 2 + 1)
+        } else {
+            XCTAssertEqual(bottomInset, 16, accuracy: 1)
+        }
+
+        if Calendar.current.component(.day, from: .now) == 1 {
+            XCTAssertEqual(rows.count, 2)
+        } else if isPad {
+            XCTAssertEqual(calendar.frame.minY, recent.frame.minY, accuracy: 1)
+            XCTAssertGreaterThanOrEqual(rows.count, 5)
+            XCTAssertLessThan(calendar.frame.maxY - last.frame.maxY - 16, last.frame.height)
+            if rows.count > 5 {
+                XCTAssertLessThanOrEqual(recent.frame.maxY, calendar.frame.maxY + 1)
+            }
+        } else {
+            XCTAssertGreaterThan(recent.frame.minY, calendar.frame.maxY)
+            XCTAssertEqual(rows.count, 5)
+        }
     }
 
     func testRecentExpenseSwipeActsOnTheSelectedRow() {

@@ -2,6 +2,7 @@ import SwiftUI
 import SageKit
 
 enum DashboardCardStyle {
+    static let columnSpace = "dashboard-columns"
     static let cornerRadius: CGFloat = 24
     static let inset: CGFloat = 16
     static let spacing: CGFloat = 12

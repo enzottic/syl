@@ -35,8 +35,6 @@ struct RootTabView: View {
                 ExpensesView()
             }
 
-            // Keep Settings as a real tab on every idiom: a sidebar-only entry point
-            // disappears in compact iPad widths (Slide Over, narrow Split View).
             Tab("Settings", systemImage: "gear", value: SageTab.settings) {
                 SettingsView()
             }
@@ -60,7 +58,7 @@ struct RootTabView: View {
                 .accessibilityIdentifier("add-expense-button")
             }
         }
-        .modifier(PlatformTabViewStyle(isPad: isPad))
+        .tabViewStyle(.tabBarOnly)
         .tabViewSearchActivation(.searchTabSelection)
         .accessibilityIdentifier("main-tab-view")
         .sheet(item: $appRouter.entry, onDismiss: openPendingRequests) { request in
@@ -162,20 +160,6 @@ struct RootTabView: View {
         }
     }
 }
-
-private struct PlatformTabViewStyle: ViewModifier {
-    let isPad: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if isPad {
-            content.tabViewStyle(.sidebarAdaptable)
-        } else {
-            content
-        }
-    }
-}
-
 
 #Preview {
     RootTabView()

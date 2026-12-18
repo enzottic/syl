@@ -62,17 +62,15 @@ final class AppStoreScreenshots: XCTestCase {
 }
 
 extension XCUIApplication {
-    /// Tabs are tab bar buttons on iPhone and sidebar rows on a landscape iPad.
+    // iPadOS exposes the top tabs as buttons outside the tab bar hierarchy.
+    func tabButton(_ name: String) -> XCUIElement {
+        let tabs = UIDevice.current.userInterfaceIdiom == .pad ? buttons : tabBars.buttons
+        return tabs[name].firstMatch
+    }
+
     func selectTab(_ name: String) {
-        let candidates = [tabBars.buttons[name], buttons[name].firstMatch, cells.staticTexts[name].firstMatch]
-        let deadline = Date.now.addingTimeInterval(5)
-        while Date.now < deadline {
-            if let tab = candidates.first(where: \.isHittable) {
-                tab.tap()
-                return
-            }
-            RunLoop.current.run(until: .now.addingTimeInterval(0.25))
-        }
-        XCTFail("Missing tab \(name)")
+        let tab = tabButton(name)
+        XCTAssertTrue(tab.wait(for: \.isHittable, toEqual: true, timeout: 5), "Missing tab \(name)")
+        tab.tap()
     }
 }

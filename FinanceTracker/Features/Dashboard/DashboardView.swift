@@ -63,7 +63,6 @@ private struct MonthlyDashboard: View {
         let expenses = calendar.recordedExpenses
         let totals = SpendingTotals(expenses)
         let tags = TagSpending.ranked(in: expenses, limit: 3)
-        let recentExpenses = isCurrent ? Array(expenses.prefix(5)) : []
         let upcoming = isCurrent ? recurringRules.compactMap { UpcomingRecurringWidget.UpcomingRule($0) }
             .sorted { $0.date < $1.date } : []
         let comparison = SpendingComparison(month: month.start, expenses: comparisonWindow, currencyCode: config.ledgerCurrencyCode)
@@ -73,12 +72,12 @@ private struct MonthlyDashboard: View {
             case .thisWeek: !calendar.week.isEmpty
             case .mostSpentTags: !tags.isEmpty
             case .upcomingRecurring: !upcoming.isEmpty
-            case .recentExpenses: !recentExpenses.isEmpty
+            case .recentExpenses: isCurrent && !expenses.isEmpty
             default: true
             }
         }
 
-        DashboardScrollView(widgets: widgets) { widget in
+        DashboardScrollView(widgets: widgets) { widget, neighborBottom in
             switch widget {
             case .categories:
                 CategoryUtilizationWidget(month: month.start, totals: totals)
@@ -100,7 +99,8 @@ private struct MonthlyDashboard: View {
             case .upcomingRecurring:
                 UpcomingRecurringWidget(upcoming: upcoming)
             case .recentExpenses:
-                RecentExpensesDashboardWidget(recentExpenses: recentExpenses, selectedMonth: month.start)
+                RecentExpensesDashboardWidget(recentExpenses: expenses, selectedMonth: month.start,
+                                              neighborBottom: neighborBottom)
             case .spendingTrends:
                 SpendingTrendsWidget(month: month)
             }
@@ -114,21 +114,27 @@ private struct MonthlyDashboard: View {
 
 private struct DashboardScrollView<Content: View, Header: View, Comparison: View>: View {
     @State private var isAtTop = true
+    @State private var frames: [DashboardWidget: CGRect] = [:]
     let widgets: [DashboardWidget]
-    @ViewBuilder var content: (DashboardWidget) -> Content
+    @ViewBuilder var content: (DashboardWidget, CGFloat?) -> Content
     @ViewBuilder var header: Header
     @ViewBuilder var comparison: Comparison
+
+    // Only fit extra rows against a card already beside the list. Cards below
+    // it move as the list grows and must not feed back into its height.
+    private var neighborBottom: CGFloat? {
+        guard let recent = frames[.recentExpenses] else { return nil }
+        return widgets.compactMap { frames[$0] }
+            .filter { $0.minX != recent.minX && $0.minY <= recent.minY }
+            .map(\.maxY).max()
+    }
 
     var body: some View {
         GeometryReader { geometry in
             let spacing = DashboardCardStyle.spacing
             let pairedWidth = (geometry.size.width - 2 * 20 - spacing) / 2
             let wide = pairedWidth >= 340
-            let columns = wide ? 2 : 1
             let cardWidth = wide ? pairedWidth : max(0, geometry.size.width - 2 * DashboardCardStyle.inset)
-            let rows = stride(from: 0, to: widgets.count, by: columns).map { start in
-                widgets[start...].prefix(columns)
-            }
 
             ScrollView {
                 VStack(spacing: 0) {
@@ -142,23 +148,23 @@ private struct DashboardScrollView<Content: View, Header: View, Comparison: View
                     .padding(.bottom, spacing)
                     .background { DaylightBackground() }
 
-                    Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
-                        ForEach(rows, id: \.startIndex) { row in
-                            GridRow {
-                                ForEach(row) { widget in
-                                    VStack(alignment: .leading, spacing: spacing) {
-                                        content(widget)
-                                    }
-                                    .padding(DashboardCardStyle.inset)
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                                    .background(.cardBackground, in: .rect(cornerRadius: DashboardCardStyle.cornerRadius))
-                                    .frame(width: cardWidth)
-                                    .accessibilityElement(children: .contain)
-                                    .accessibilityIdentifier("dashboard-widget-\(widget.rawValue)")
-                                }
+                    DashboardLayout(wide: wide, cardWidth: cardWidth) {
+                        ForEach(widgets) { widget in
+                            VStack(alignment: .leading, spacing: spacing) {
+                                content(widget, wide && widget == .recentExpenses ? neighborBottom : nil)
                             }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .onGeometryChange(for: CGRect.self) { proxy in
+                                proxy.frame(in: .named(DashboardCardStyle.columnSpace))
+                            } action: { frames[widget] = $0 }
+                            .padding(DashboardCardStyle.inset)
+                            .background(.cardBackground, in: .rect(cornerRadius: DashboardCardStyle.cornerRadius))
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("dashboard-widget-\(widget.rawValue)")
                         }
                     }
+                    .coordinateSpace(name: DashboardCardStyle.columnSpace)
                     .fontDesign(.rounded)
                     .foregroundStyle(DashboardCardStyle.label)
                     .tint(.sageTint)
@@ -173,6 +179,46 @@ private struct DashboardScrollView<Content: View, Header: View, Comparison: View
                 isAtTop = atTop
             }
         }
+    }
+}
+
+/// Place cards in reading order, using the first available column. Align
+/// near-equal pairs rather than introducing a stagger smaller than half a row.
+private struct DashboardLayout: Layout {
+    let wide: Bool
+    let cardWidth: CGFloat
+    private let spacing = DashboardCardStyle.spacing
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let height = frames(for: subviews).map(\.maxY).max() ?? 0
+        return CGSize(width: wide ? 2 * cardWidth + spacing : cardWidth, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, frame) in zip(subviews, frames(for: subviews)) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                       proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(for subviews: Subviews) -> [CGRect] {
+        var frames: [CGRect] = []
+        var bottoms = [CGFloat.zero, CGFloat.zero]
+        for view in subviews {
+            let column = wide && bottoms[1] < bottoms[0] ? 1 : 0
+            let height = view.sizeThatFits(.init(width: cardWidth, height: nil)).height
+            var frame = CGRect(x: CGFloat(column) * (cardWidth + spacing), y: bottoms[column],
+                               width: cardWidth, height: height)
+            if let last = frames.last, last.minY == frame.minY,
+               abs(last.height - height) <= DashboardCardStyle.rowHeight / 2 {
+                frame.size.height = max(last.height, height)
+                frames[frames.count - 1].size.height = frame.height
+                bottoms[1 - column] = frame.maxY + spacing
+            }
+            frames.append(frame)
+            bottoms[column] = frame.maxY + spacing
+        }
+        return frames
     }
 }
 
