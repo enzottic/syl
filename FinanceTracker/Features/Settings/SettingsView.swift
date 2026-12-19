@@ -33,7 +33,8 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        @Bindable var router = router
+        NavigationStack(path: $router.settingsPath) {
             SageList {
                 if SageModelContainer.isRunningWithoutCloudSync {
                     Section {

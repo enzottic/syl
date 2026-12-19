@@ -263,6 +263,67 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(save.isHittable)
     }
 
+    func testRecurringSettingsShowsTheScheduleUntilItsLastOccurrence() {
+        app.launchArguments += ["-dashboardWidgetOrder", "(upcomingRecurring)"]
+        let name = "Yoga \(UUID().uuidString.prefix(6))"
+        startEntry(name: name)
+        for digit in ["1", "8", "0", "0"] { app.buttons[digit].firstMatch.tap() }
+        next()
+        app.buttons["expense-category-wants"].tap()
+        next()
+        app.switches["expense-recurring-toggle"].switches.firstMatch.tap()
+        XCTAssertTrue(app.buttons["expense-frequency-picker"].firstMatch.waitForExistence(timeout: 5))
+        next()
+        let save = app.buttons["save-expense-button"]
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+
+        let upcoming = app.descendants(matching: .any)["dashboard-widget-upcomingRecurring"].firstMatch
+        let seeAll = upcoming.buttons["see-all-recurring-expenses-button"].firstMatch
+        XCTAssertTrue(seeAll.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(seeAll.label, "See All")
+        seeAll.tap()
+        XCTAssertTrue(app.navigationBars["Recurring Expenses"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.tabButton("Settings").isSelected)
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Wants"))
+        XCTAssertTrue(row.label.contains("Monthly"))
+
+        row.tap()
+        let end = app.switches["End Date"].firstMatch
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        if !end.isHittable { app.swipeUp() }
+        end.switches.firstMatch.tap()
+        let picker = app.datePickers.buttons.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        if !picker.isHittable { app.swipeUp() }
+        picker.tap()
+        let previous = app.buttons["DatePicker.PreviousMonth"].firstMatch
+        previous.tap()
+        XCTAssertTrue(previous.wait(for: \.isEnabled, toEqual: false, timeout: 5))
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Today,'")).firstMatch
+        XCTAssertTrue(today.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        today.tap()
+        let dismiss = app.buttons["PopoverDismissRegion"].firstMatch
+        if dismiss.exists {
+            dismiss.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)).tap()
+        }
+        let saveSchedule = app.buttons["Save"].firstMatch
+        XCTAssertTrue(saveSchedule.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        saveSchedule.tap()
+        XCTAssertTrue(end.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+
+        app.selectTab("Expenses")
+        let expense = app.descendants(matching: .any)["expense-row-\(name)"].firstMatch
+        XCTAssertTrue(expense.waitForExistence(timeout: 5))
+        expense.swipeLeft()
+        app.buttons["delete-expense-action"].firstMatch.tap()
+        app.buttons["confirm-delete-expense-and-rule-button"].firstMatch.tap()
+        XCTAssertTrue(expense.waitForNonExistence(timeout: 5))
+    }
+
     func testSwipeToDismissKeepsDraftUntilDiscarded() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPad uses a floating form")
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]

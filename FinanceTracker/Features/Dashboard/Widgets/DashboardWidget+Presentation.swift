@@ -94,6 +94,23 @@ struct DashboardCardHeader: View {
     }
 }
 
+struct DashboardHeaderButton: View {
+    let title: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(DashboardCardStyle.action)
+                .foregroundStyle(.sageTint)
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -10)
+    }
+}
+
 struct DashboardDateTile: View {
     enum Style {
         case week

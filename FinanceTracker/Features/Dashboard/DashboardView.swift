@@ -63,8 +63,7 @@ private struct MonthlyDashboard: View {
         let expenses = calendar.recordedExpenses
         let totals = SpendingTotals(expenses)
         let tags = TagSpending.ranked(in: expenses, limit: 3)
-        let upcoming = isCurrent ? recurringRules.compactMap { UpcomingRecurringWidget.UpcomingRule($0) }
-            .sorted { $0.date < $1.date } : []
+        let upcoming = isCurrent ? UpcomingRecurringRule.sorted(recurringRules, asOf: referenceDate) : []
         let comparison = SpendingComparison(month: month.start, expenses: comparisonWindow, currencyCode: config.ledgerCurrencyCode)
 
         let widgets = config.dashboardWidgetOrder.filter { widget in

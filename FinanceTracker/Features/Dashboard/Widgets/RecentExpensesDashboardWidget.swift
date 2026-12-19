@@ -19,17 +19,9 @@ struct RecentExpensesDashboardWidget: View {
         DashboardPair {
             DashboardCardHeader(.recentExpenses)
         } trailing: {
-            Button {
+            DashboardHeaderButton(title: "Show All") {
                 appRouter.navigate(to: .expenses(selectedMonth))
-            } label: {
-                Text("Show All")
-                    .font(DashboardCardStyle.action)
-                    .foregroundStyle(.sageTint)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
             }
-            .buttonStyle(.plain)
-            .padding(.vertical, -10)
             .accessibilityIdentifier("show-all-expenses-button")
         }
         DashboardExpenseList(expenses: recentExpenses, minimumRows: 5, availableHeight: availableHeight)

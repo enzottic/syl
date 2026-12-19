@@ -9,6 +9,7 @@ final class AppRouter {
 
     var homePath: [AppRoute] = []
     var expensesPath: [AppRoute] = []
+    var settingsPath: [SettingsPage] = []
     var expensesMonth: Date = .now
     var expensesSearch = ""
     var editSheet: Expense?
@@ -20,11 +21,13 @@ final class AppRouter {
     enum Destination: Equatable {
         case home
         case expenses(Date, opening: Expense? = nil)
+        case settings(SettingsPage)
 
         var tab: SageTab {
             switch self {
             case .home: .home
             case .expenses: .expenses
+            case .settings: .settings
             }
         }
     }
@@ -37,12 +40,16 @@ final class AppRouter {
     }
 
     func navigate(to destination: Destination) {
-        let path = destination.tab == .home ? homePath : expensesPath
+        let lastRoute: AppRoute? = switch destination {
+        case .home: homePath.last
+        case .expenses: expensesPath.last
+        case .settings: nil
+        }
         let editing: Expense
         if let editSheet {
             // Leave the originating tab in place until the sheet accepts the navigation.
             editing = editSheet
-        } else if case .expenseDetail(let expense) = path.last {
+        } else if case .expenseDetail(let expense) = lastRoute {
             selectedTab = destination.tab
             editing = expense
         } else {
@@ -68,6 +75,9 @@ final class AppRouter {
             } else {
                 expensesPath = expense.map { [.expenseDetail($0)] } ?? []
             }
+        case .settings(let page):
+            editSheet = nil
+            settingsPath = [page]
         }
     }
 

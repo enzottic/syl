@@ -6,6 +6,8 @@ On iPhone, tap **+** at the right end of the tab bar to add an expense without l
 
 Tap an expense to edit it. On iPad, the editor opens in a sheet over the current list. Tap the amount to change it, or use the menu below it to switch between **Expense** and **Refund**. Tap **Save** to keep your changes.
 
+**Settings > Recurring Expenses** lists active schedules in order of their next expense. Tap a row to edit the schedule. When a schedule ends, it leaves this list without removing past expenses.
+
 On **Home**, tap the monthly total to switch between spent and remaining. Syl remembers your choice. Tap the comparison below it to open **Spending Breakdown**. **By tag** shows the three biggest changes first. Tap **Show all** for the rest, including unchanged tags. **By category** always shows Needs, Wants, and Savings. Tap a row to compare both months' amounts.
 
 The comparison uses the same elapsed time last month, or both full months for past dates. Expenses with multiple tags count in each tag, but only once in the total.
@@ -14,7 +16,7 @@ The comparison uses the same elapsed time last month, or both full months for pa
 
 On wide screens, cards fill the shorter of two columns that scroll together. Cards of similar height line up. **Recent Expenses** shows the latest five entries and adds more when whole rows fit beside the neighboring card. Tap **Show All** for the full list. The overview stays at the top; reorder the cards below it in **Settings > Appearance > Reorder Widgets**.
 
-**Budget** shows the share of your monthly income used. Expand a category to see its progress or open **Details**. **Upcoming Expenses** lists the next five recurring bills in due-date order and highlights bills due today. Select a day in **This Week** to see recorded expenses and upcoming bills. A solid dot marks recorded expenses and a hollow dot marks days with only upcoming bills.
+**Budget** shows the share of your monthly income used. Expand a category to see its progress or open **Details**. **Upcoming Expenses** lists the next five recurring bills in due-date order and highlights bills due today. Tap **See All** to manage all active schedules in **Settings > Recurring Expenses**. Select a day in **This Week** to see recorded expenses and upcoming bills. A solid dot marks recorded expenses and a hollow dot marks days with only upcoming bills.
 
 In **Expense Calendar**, a solid outline marks today and a dashed outline marks days with upcoming bills. Tap a date to see the expense name and amount in a popover. For days with multiple expenses, the popover shows the day's total above an itemized list. Upcoming bills are included in the total and labeled separately from recorded expenses.
 

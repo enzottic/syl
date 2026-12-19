@@ -40,7 +40,7 @@ struct ThisWeekWidget: View {
                             .accessibilityIdentifier("this-week-empty")
                     }
                     ForEach(selected.upcomingExpenses) { expense in
-                        DashboardBillRow(rule: expense.rule, date: expense.date, showsDueDate: false)
+                        DashboardBillRow(rule: expense.rule, date: expense.date, style: .upcoming)
                     }
                 }
             }

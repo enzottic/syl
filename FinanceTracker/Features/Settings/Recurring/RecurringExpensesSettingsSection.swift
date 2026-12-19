@@ -5,41 +5,47 @@ import SageKit
 struct RecurringExpensesSettingsSection: View {
     @Environment(AppRouter.self) var router
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.relativeDateReference) private var referenceDate
 
     @Query private var rules: [RecurringExpenseRule]
-
-    private var sortedRules: [RecurringExpenseRule] {
-        rules.sorted { ($0.nextOccurrence() ?? .distantFuture) < ($1.nextOccurrence() ?? .distantFuture) }
-    }
 
     @State private var ruleToEdit: RecurringExpenseRule? = nil
     @State private var ruleToDelete: RecurringExpenseRule? = nil
 
     var body: some View {
+        let upcoming = UpcomingRecurringRule.sorted(rules, asOf: referenceDate)
         SageList {
-            if rules.isEmpty {
+            if upcoming.isEmpty {
                 ContentUnavailableView(
-                    "No Recurring Expense Rules",
+                    "No Active Recurring Expenses",
                     systemImage: "arrow.trianglehead.clockwise",
-                    description: Text("When you create a recurring expense, you can manage them here.")
+                    description: Text("Turn on Recurring when adding an expense to manage its schedule here.")
                 )
             } else {
-                Section {
-                    ForEach(sortedRules) { rule in
-                        RecurringRuleRow(rule: rule, nextOccurrence: rule.nextOccurrence())
-                            .contentShape(Rectangle())
-                            .onTapGesture { ruleToEdit = rule }
-                            .swipeActions {
-                                Button("Delete") { ruleToDelete = rule }
-                                    .tint(.red)
-                            }
-                            .contextMenu {
-                                Button("Edit") { ruleToEdit = rule }
-                                Button("Delete", role: .destructive) { ruleToDelete = rule }
-                            }
+                ForEach(upcoming) { item in
+                    let rule = item.rule
+                    Button {
+                        ruleToEdit = rule
+                    } label: {
+                        HStack(spacing: 6) {
+                            DashboardBillRow(rule: rule, date: item.date, style: .schedule)
+                            Image(systemName: "chevron.forward")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(.rect)
                     }
-                } header: {
-                    Text("Recurring Expenses")
+                    .buttonStyle(.plain)
+                    .listRowInsets(.vertical, 6)
+                    .swipeActions {
+                        Button("Delete") { ruleToDelete = rule }
+                            .tint(.red)
+                    }
+                    .contextMenu {
+                        Button("Edit") { ruleToEdit = rule }
+                        Button("Delete", role: .destructive) { ruleToDelete = rule }
+                    }
                 }
             }
         }
@@ -67,67 +73,6 @@ struct RecurringExpensesSettingsSection: View {
         } message: { rule in
             Text("'\(rule.name)' will stop generating future expenses. Past expenses will not be deleted.")
         }
-    }
-}
-
-private struct RecurringRuleRow: View {
-    @Environment(AppConfiguration.self) private var config
-    @Environment(\.categoryColors) private var categoryColors
-    let rule: RecurringExpenseRule
-    let nextOccurrence: Date?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(rule.category.color(in: categoryColors))
-                .frame(width: 4, height: 40)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(rule.name)
-                    .font(.headline)
-                    .lineLimit(1)
-                HStack(spacing: 4) {
-                    Text(rule.frequency.rawValue)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let next = nextOccurrence {
-                        Text("·")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text(daysLabel(for: next))
-                            .font(.caption)
-                            .foregroundStyle(isImminent(next) ? .primary : .secondary)
-                            .fontWeight(isImminent(next) ? .semibold : .regular)
-                    }
-                    if let endDate = rule.endDate {
-                        Text("· ends \(endDate.formatted(date: .abbreviated, time: .omitted))")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            Spacer()
-
-            Text(rule.amount.currencyString(code: config.ledgerCurrencyCode))
-                .font(.subheadline)
-                .fontWeight(.semibold)
-
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-        }
-    }
-
-    private func daysLabel(for date: Date) -> String {
-        let days = UpcomingExpenseDays.count(until: date)
-        if days == 0 { return "today" }
-        if days == 1 { return "in 1 day" }
-        return "in \(days) days"
-    }
-
-    private func isImminent(_ date: Date) -> Bool {
-        UpcomingExpenseDays.count(until: date) <= 3
     }
 }
 

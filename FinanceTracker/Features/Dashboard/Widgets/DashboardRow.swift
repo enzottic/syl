@@ -56,6 +56,7 @@ struct DashboardValueRow: View {
     let glyph: TagGlyph
     let color: Color
     var detail: Text?
+    var amountDetail: Text?
     var extraTagCount = 0
 
     var body: some View {
@@ -69,8 +70,14 @@ struct DashboardValueRow: View {
                     }
                 }
             } trailing: {
-                Text(amount.currencyString(code: config.ledgerCurrencyCode))
-                    .font(DashboardCardStyle.amount)
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(amount.currencyString(code: config.ledgerCurrencyCode))
+                        .font(DashboardCardStyle.amount)
+                    if let amountDetail {
+                        amountDetail.font(DashboardCardStyle.detail)
+                            .foregroundStyle(DashboardCardStyle.secondary)
+                    }
+                }
             }
         }
         .accessibilityElement(children: .combine)
@@ -80,7 +87,7 @@ struct DashboardValueRow: View {
 struct DashboardExpenseRow: View {
     enum Timing {
         case recorded(Date, recurring: Bool)
-        case due(Date)
+        case due(Date, ends: Bool)
         case upcoming
     }
 
@@ -93,6 +100,7 @@ struct DashboardExpenseRow: View {
     let category: ExpenseCategory
     let tags: [ExpenseTag]
     let timing: Timing
+    var amountDetail: Text?
 
     var body: some View {
         let activeTags = tags.filter { !$0.isDeleted }
@@ -103,6 +111,7 @@ struct DashboardExpenseRow: View {
             glyph: tag?.glyph ?? .symbol(category.symbolName),
             color: tagColor ?? category.color(in: colors),
             detail: Text("\(category.rawValue) · \(dateLabel)"),
+            amountDetail: amountDetail,
             extraTagCount: max(0, activeTags.count - 1)
         )
     }
@@ -112,10 +121,11 @@ struct DashboardExpenseRow: View {
         case .recorded(let date, let recurring):
             let label = relativeDate(date)
             return recurring ? Text("\(label) \(Image(systemName: "arrow.trianglehead.2.clockwise"))") : label
-        case .due(let date):
+        case .due(let date, let ends):
             if calendar.isDate(date, inSameDayAs: referenceDate) {
-                return Text("Today").foregroundStyle(.sageTint).bold()
+                return (ends ? Text("Ends today") : Text("Today")).foregroundStyle(.sageTint).bold()
             }
+            if ends { return Text("Ends \(date, format: .dateTime.month(.abbreviated).day())") }
             return relativeDate(date)
         case .upcoming:
             return Text("Upcoming")
