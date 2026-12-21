@@ -8,7 +8,6 @@ struct TagPicker: View {
     let tags: [ExpenseTag]
     @Binding var selectedTags: [ExpenseTag]
     var aiSuggestedTagID: UUID?
-    var style: ExpenseFormStyle = .standard
     var onInteraction: () -> Void = {}
 
     @State private var newTagSheetIsPresented = false
@@ -23,20 +22,16 @@ struct TagPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if style == .daylight {
-                HStack {
-                    Text("Tags")
-                        .font(.headline)
-                        .foregroundStyle(DashboardCardStyle.label)
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    addButton
-                }
+            HStack {
+                Text("Tags")
+                    .font(.headline)
+                    .foregroundStyle(DashboardCardStyle.label)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                addButton
             }
             choices
         }
-        .padding(.horizontal, style == .daylight ? 0 : 10)
-        .padding(.vertical, style == .daylight ? 0 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .sheet(isPresented: $newTagSheetIsPresented) {
             TagEditorSheet { newTag in
@@ -61,8 +56,7 @@ struct TagPicker: View {
                     TagCapsule(
                         tag: option,
                         aiSuggested: selected && aiSuggestedTagID == option.id,
-                        isSelected: selected,
-                        style: style
+                        isSelected: selected
                     )
                 }
                 .buttonStyle(.plain)
@@ -70,8 +64,6 @@ struct TagPicker: View {
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityValue(selected ? "Selected" : "Not selected")
             }
-
-            if style == .standard { addButton }
         }
     }
 
@@ -84,12 +76,12 @@ struct TagPicker: View {
                 Image(systemName: "plus")
                 Text("Add")
             }
-            .font(style == .daylight ? .subheadline.weight(.semibold) : .subheadline)
-            .foregroundStyle(style == .daylight ? Color.sageTint : .black)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.sageTint)
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(style == .daylight ? Color.sageTint.opacity(0.1) : .sageAccent, in: .capsule)
-            .frame(minHeight: style == .daylight ? 44 : nil)
+            .background(Color.sageTint.opacity(0.1), in: .capsule)
+            .frame(minHeight: 44)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

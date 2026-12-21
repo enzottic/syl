@@ -14,15 +14,10 @@ struct ExpenseDetailsPage: View {
                 .font(.headline)
                 .padding(.horizontal, 10)
 
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Tags (optional)")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 10)
-                TagPicker(tags: allTags, selectedTags: $tags, aiSuggestedTagID: aiSuggestedTagID) {
-                    isNoteFocused.wrappedValue = false
-                }
+            TagPicker(tags: allTags, selectedTags: $tags, aiSuggestedTagID: aiSuggestedTagID) {
+                isNoteFocused.wrappedValue = false
             }
+            .padding(.horizontal, 10)
 
             VStack(alignment: .leading, spacing: 8) {
                 Label("Note (optional)", systemImage: "text.alignleft")

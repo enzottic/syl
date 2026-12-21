@@ -2,10 +2,6 @@ import SwiftUI
 import SwiftData
 import SageKit
 
-enum ExpenseFormStyle {
-    case standard, daylight
-}
-
 struct ExpenseInfoForm: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.modelContext) private var modelContext
@@ -13,7 +9,6 @@ struct ExpenseInfoForm: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \ExpenseTag.name) private var expenseTags: [ExpenseTag]
     @Binding var draft: ExpenseEntryDraft
-    var style: ExpenseFormStyle = .standard
     @FocusState private var focusedField: Field?
     @State private var suggestionName: String?
     @State private var aiSuggestedTagID: UUID?
@@ -22,25 +17,14 @@ struct ExpenseInfoForm: View {
     private enum Field: Hashable { case name, amount, note }
 
     var body: some View {
-        VStack(spacing: style == .daylight ? 16 : 20) {
-            if style == .daylight {
-                CentsFirstCurrencyField(amount: $draft.amount, focus: $focusedField, focusValue: .amount, layout: .header)
-                    .padding(.horizontal)
-                detailsCard
-            } else {
-                entryCard
-            }
+        VStack(spacing: 16) {
+            CentsFirstCurrencyField(amount: $draft.amount, focus: $focusedField, focusValue: .amount, layout: .header)
+                .padding(.horizontal)
+            detailsCard
             sectionHeader(title: "Category") {
                 inlineCategoryPicker
             }
-            if style == .daylight {
-                tagPicker.padding(.horizontal)
-            } else {
-                detailsCard
-                sectionHeader(title: "Tags") {
-                    tagPicker.padding(.horizontal, 8)
-                }
-            }
+            tagPicker.padding(.horizontal)
         }
         .onChange(of: draft.tags) { _, newValue in
             if !newValue.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
@@ -74,34 +58,15 @@ struct ExpenseInfoForm: View {
     private var tagPicker: some View {
         TagPicker(
             tags: expenseTags, selectedTags: $draft.tags,
-            aiSuggestedTagID: aiSuggestedTagID, style: style, onInteraction: dismissKeyboard
+            aiSuggestedTagID: aiSuggestedTagID, onInteraction: dismissKeyboard
         )
-    }
-
-    private var entryCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Name")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                nameField.frame(minHeight: 44)
-            }
-            .padding(20)
-            Divider().padding(.horizontal, 20)
-            CentsFirstCurrencyField(amount: $draft.amount, focus: $focusedField, focusValue: .amount)
-                .padding(.horizontal, 20)
-                .padding(.top, 4)
-                .padding(.bottom, 20)
-        }
-        .background(.cardBackground, in: RoundedRectangle(cornerRadius: 16))
-        .padding(.horizontal)
     }
 
     private var nameField: some View {
         TextField("What was it for?", text: $draft.name)
             .accessibilityIdentifier("expense-name-field")
             .accessibilityLabel("Expense name")
-            .font(style == .daylight ? .title3.bold() : .title2.weight(.semibold))
+            .font(.title3.bold())
             .submitLabel(.next)
             .focused($focusedField, equals: .name)
             .onSubmit { focusedField = .amount }
@@ -135,10 +100,8 @@ struct ExpenseInfoForm: View {
 
     private var detailsCard: some View {
         VStack(spacing: 0) {
-            if style == .daylight {
-                nameRow
-                Divider()
-            }
+            nameRow
+            Divider()
             Button {
                 dismissKeyboard()
                 withAnimation(reduceMotion ? nil : .spring(duration: 0.3)) { showDatePicker.toggle() }
@@ -147,7 +110,7 @@ struct ExpenseInfoForm: View {
                     rowIcon("calendar")
                     Text("Date")
                         .font(.subheadline)
-                        .foregroundStyle(style == .daylight ? DashboardCardStyle.secondary : .secondary)
+                        .foregroundStyle(DashboardCardStyle.secondary)
                     Spacer()
                     Text(Calendar.current.isDateInToday(draft.date) ? "Today" : draft.date.formatted(date: .abbreviated, time: .omitted))
                         .font(.subheadline)
@@ -186,7 +149,7 @@ struct ExpenseInfoForm: View {
                     .accessibilityHidden(true)
                 Text("Note")
                     .font(.subheadline)
-                    .foregroundStyle(style == .daylight ? DashboardCardStyle.secondary : .secondary)
+                    .foregroundStyle(DashboardCardStyle.secondary)
                     .accessibilityHidden(true)
                 Spacer()
                 TextField("Optional", text: $draft.note, axis: .vertical)
@@ -203,14 +166,14 @@ struct ExpenseInfoForm: View {
             .onTapGesture { focusedField = .note }
         }
         .background(.cardBackground)
-        .clipShape(.rect(cornerRadius: style == .daylight ? DashboardCardStyle.cornerRadius : 16))
+        .clipShape(.rect(cornerRadius: DashboardCardStyle.cornerRadius))
         .padding(.horizontal)
     }
 
     private func rowIcon(_ systemName: String) -> some View {
         Image(systemName: systemName)
-            .font(.system(size: style == .daylight ? 17 : 15))
-            .foregroundStyle(style == .daylight ? Color.sageTint : .secondary)
+            .font(.system(size: 17))
+            .foregroundStyle(Color.sageTint)
             .frame(width: 24, alignment: .center)
     }
 
@@ -240,21 +203,7 @@ struct ExpenseInfoForm: View {
                 dismissKeyboard()
                 draft.category = category
             } label: {
-                if style == .daylight {
-                    categoryTile(category, color: color, selected: selected)
-                } else {
-                    HStack(spacing: 8) {
-                        Circle().fill(color).frame(width: 10, height: 10)
-                        Text(category.rawValue).font(.subheadline).foregroundStyle(.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(selected ? color.opacity(0.18) : .cardBackground, in: .rect(cornerRadius: 12))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 12)
-                            .strokeBorder(selected ? color.opacity(0.6) : .clear, lineWidth: 1.5)
-                    }
-                }
+                categoryTile(category, color: color, selected: selected)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("expense-category-\(category.rawValue.lowercased())")
@@ -289,9 +238,9 @@ struct ExpenseInfoForm: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
-                .font(style == .daylight ? .headline : .caption)
+                .font(.headline)
                 .fontWeight(.semibold)
-                .foregroundStyle(style == .daylight ? DashboardCardStyle.label : .secondary)
+                .foregroundStyle(DashboardCardStyle.label)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal)
             content()
@@ -317,7 +266,7 @@ struct ExpenseSelectionMark: View {
     @Previewable @State var draft = ExpenseEntryDraft(expense: .example)
 
     ScrollView {
-        ExpenseInfoForm(draft: $draft, style: .daylight)
+        ExpenseInfoForm(draft: $draft)
             .padding(.vertical, 20)
     }
     .environmentInjection()

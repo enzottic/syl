@@ -35,10 +35,6 @@ struct EditRecurringRuleSheet: View {
                         .padding(.horizontal)
 
                     VStack(spacing: 12) {
-                        Text("Date sets the schedule’s start and repeating day. Changing it or the frequency updates future occurrences only. End date changes only limit when generation stops; extending it allows catch-up on the current schedule.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-
                         HStack {
                             Text("Frequency")
                                 .font(.subheadline)
@@ -87,12 +83,6 @@ struct EditRecurringRuleSheet: View {
             .confirmationDialog("Update Future Schedule?", isPresented: $showScheduleConfirmation, titleVisibility: .visible) {
                 Button("Update Future Schedule") { saveChanges(scheduleConfirmed: true) }
                 Button("Cancel", role: .cancel) {}
-            } message: {
-                if draft.recurrenceFrequency == .monthly {
-                    Text("Existing expenses stay unchanged. Monthly expenses resume after this month or the latest recorded month, whichever is later. A later start date is kept. No past expenses will be added.")
-                } else {
-                    Text("Existing expenses stay unchanged. The schedule repeats from the selected start date, beginning after today or the latest recorded expense, whichever is later. No past expenses will be added.")
-                }
             }
             .confirmationDialog("Discard changes?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
                 Button("Discard Changes", role: .destructive) { dismiss() }

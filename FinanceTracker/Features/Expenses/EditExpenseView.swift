@@ -31,7 +31,7 @@ struct EditExpenseView: View {
 
     var body: some View {
         ScrollView {
-            ExpenseInfoForm(draft: $draft, style: .daylight)
+            ExpenseInfoForm(draft: $draft)
                 .frame(maxWidth: 520)
                 .padding(.top, presentation == .sheet ? 4 : 16)
                 .padding(.bottom, 20)

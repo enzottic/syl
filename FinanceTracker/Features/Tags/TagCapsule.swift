@@ -8,7 +8,6 @@ struct TagCapsule: View {
     let tag: ExpenseTag
     var aiSuggested: Bool = false
     var isSelected: Bool = true
-    var style: ExpenseFormStyle = .standard
 
     private static let borderWidth: CGFloat = 2.5
     private static let rainbow: [Color] = [.red, .orange, .yellow, .green, .blue, .purple, .red]
@@ -23,39 +22,21 @@ struct TagCapsule: View {
         }
     }
 
-    @ViewBuilder
     private var label: some View {
-        if style == .daylight {
-            HStack(spacing: 5) {
-                TagGlyphView(tag: tag)
-                    .foregroundStyle(tag.color)
-                    .accessibilityHidden(true)
-                Text(tag.name)
-                if isSelected { ExpenseSelectionMark(color: tag.color) }
-            }
-            .font(.subheadline.weight(isSelected ? .semibold : .medium))
-            .foregroundStyle(DashboardCardStyle.label)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .frame(minHeight: 39)
-            .background(isSelected ? Color.cardBackground.mix(with: tag.color, by: 0.14) : .cardBackground, in: .capsule)
-            .overlay {
-                Capsule().strokeBorder(isSelected ? tag.color : .secondary.opacity(0.2), lineWidth: isSelected ? 1.5 : 1)
-            }
-        } else {
-            Text(glyph: tag.glyph, name: tag.name)
-                .foregroundStyle(.primary)
-                .font(.subheadline)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(isSelected ? AnyShapeStyle(tag.color.quaternary) : AnyShapeStyle(.cardBackground)))
-                .overlay {
-                    if isSelected {
-                        Capsule().strokeBorder(tag.color, lineWidth: Self.borderWidth)
-                    } else {
-                        Capsule().strokeBorder(Color.secondary.opacity(0.3), lineWidth: Self.borderWidth)
-                    }
-                }
+        HStack(spacing: 5) {
+            TagGlyphView(tag: tag)
+                .foregroundStyle(tag.color)
+                .accessibilityHidden(true)
+            Text(tag.name)
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(DashboardCardStyle.label)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .frame(minHeight: 39)
+        .background(isSelected ? Color.cardBackground.mix(with: tag.color, by: 0.14) : .cardBackground, in: .capsule)
+        .overlay {
+            Capsule().strokeBorder(isSelected ? tag.color : .secondary.opacity(0.2), lineWidth: isSelected ? 1.5 : 1)
         }
     }
 
