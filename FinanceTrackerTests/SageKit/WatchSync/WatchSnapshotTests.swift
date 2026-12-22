@@ -9,9 +9,11 @@ struct WatchSnapshotTests {
         let original = WatchSnapshot.preview
         let data = try JSONEncoder().encode(original)
         var json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        json.removeValue(forKey: "recentDailySpending")
+        for key in ["recentDailySpending", "week", "upcoming"] { json.removeValue(forKey: key) }
         let restored = try JSONDecoder().decode(WatchSnapshot.self, from: JSONSerialization.data(withJSONObject: json))
         #expect(restored.recentDailySpending == nil)
+        #expect(restored.week == nil)
+        #expect(restored.upcoming(at: original.generatedAt).isEmpty)
         #expect(restored.recentDays.count == 7)
         #expect(restored.recentDays.last?.date == original.generatedAt)
         let points = original.spendingPoints

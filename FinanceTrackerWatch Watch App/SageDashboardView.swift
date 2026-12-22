@@ -1,31 +1,44 @@
 import SwiftUI
 
 struct SageDashboardView: View {
+    private enum Page: String {
+        case budget, week, upcoming, trends
+    }
+
     @Environment(SnapshotManager.self) private var snapshotManager
-    @State private var selection = "overview"
+    @State private var selection = Page.budget
+    @State private var focusedCategory: String?
 
     var body: some View {
         if let snapshot = snapshotManager.snapshot {
-            TabView(selection: $selection) {
-                SylOverviewTab(snapshot: snapshot)
-                    .containerBackground(Color.accentColor.gradient, for: .tabView)
-                    .tag("overview")
-                ForEach(snapshot.categories) { category in
-                    CategoryTabView(category: category, snapshot: snapshot)
-                        .containerBackground(category.color.color.gradient, for: .tabView)
-                        .tag(category.id)
+            TimelineView(.everyMinute) { context in
+                let now = snapshotManager.previewDate ?? context.date
+                NavigationStack {
+                    TabView(selection: $selection) {
+                        BudgetDialPage(snapshot: snapshot, now: now, focusedCategory: $focusedCategory)
+                            .tag(Page.budget)
+                        WeekPage(snapshot: snapshot, now: now)
+                            .tag(Page.week)
+                        UpcomingPage(snapshot: snapshot, now: now)
+                            .tag(Page.upcoming)
+                        WatchSpendingChart(snapshot: snapshot, now: now)
+                            .tag(Page.trends)
+                    }
+                    .tabViewStyle(.verticalPage)
                 }
-                WatchSpendingChart(snapshot: snapshot)
-                    .tag("trends")
             }
-            .tabViewStyle(.verticalPage)
-            .onOpenURL { _ in selection = "overview" }
+            .onOpenURL { _ in
+                selection = .budget
+                focusedCategory = nil
+            }
             #if DEBUG
             .onAppear {
                 #if targetEnvironment(simulator)
-                if let index = ProcessInfo.processInfo.arguments.firstIndex(of: "-watch-page"),
-                   ProcessInfo.processInfo.arguments.indices.contains(index + 1) {
-                    selection = ProcessInfo.processInfo.arguments[index + 1]
+                let arguments = ProcessInfo.processInfo.arguments
+                if let index = arguments.firstIndex(of: "-watch-page"), arguments.indices.contains(index + 1) {
+                    let name = arguments[index + 1]
+                    selection = Page(rawValue: name) ?? .budget
+                    focusedCategory = snapshot.categories.first { $0.id == name }?.id
                 }
                 #endif
             }
@@ -37,100 +50,20 @@ struct SageDashboardView: View {
     }
 }
 
-struct SylOverviewTab: View {
-    let snapshot: WatchSnapshot
-
-    var body: some View {
-        WatchBudgetPage(snapshot: snapshot, amount: snapshot.totalSpent,
-                        budget: snapshot.monthlyBudget, categories: snapshot.categories) {
-            Text(snapshot.monthStart.formatted(Date.FormatStyle(calendar: snapshot.reportingCalendar,
-                                                                timeZone: snapshot.reportingCalendar.timeZone).month(.wide)))
-        }
-    }
-}
-
-struct CategoryTabView: View {
-    let category: WatchCategorySnapshot
-    let snapshot: WatchSnapshot
-
-    var body: some View {
-        WatchBudgetPage(snapshot: snapshot, amount: category.totalSpent, budget: category.monthlyBudget,
-                        categories: [category], isSavings: category.categoryName == "Savings") {
-            HStack(spacing: 7) {
-                Circle().fill(category.color.color).frame(width: 9, height: 9)
-                Text(category.categoryName)
+extension View {
+    /// Shares the clock's row, leaving the rest of the screen to the page.
+    func watchPageTitle(_ title: String) -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Text(title)
+                    .font(WatchStyle.title)
+                    .foregroundStyle(WatchStyle.label)
+                    .lineLimit(1)
+                    .fixedSize()
+                    .accessibilityAddTraits(.isHeader)
             }
         }
     }
-}
-
-private struct WatchBudgetPage<Header: View>: View {
-    let snapshot: WatchSnapshot
-    let amount: Double
-    let budget: Double
-    let categories: [WatchCategorySnapshot]
-    var isSavings = false
-    @ViewBuilder let header: Header
-    @ScaledMetric(relativeTo: .largeTitle) private var amountSize = 34.0
-
-    private var currency: FloatingPointFormatStyle<Double>.Currency { .currency(code: snapshot.currencyCode) }
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 3600)) { context in
-            let pace = isSavings ? nil : snapshot.monthProgress(at: context.date)
-            VStack(alignment: .leading, spacing: 0) {
-                header.font(.watchPageTitle)
-                Spacer(minLength: 4)
-                Text(isSavings ? "Saved" : "Spent")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Text(amount, format: currency)
-                    .font(.system(size: amountSize, weight: .semibold, design: .rounded))
-                    .monospacedDigit().minimumScaleFactor(0.5)
-                    .privacySensitive()
-                if budget > 0 {
-                    Text(isSavings ? "of \(budget.formatted(currency.precision(.fractionLength(0)))) target"
-                                   : "of \(budget.formatted(currency.precision(.fractionLength(0))))")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .privacySensitive()
-                    WatchBudgetBar(total: amount, budget: budget, categories: categories, pace: pace)
-                        .padding(.top, 10)
-                        .privacySensitive()
-                }
-                HStack(alignment: .firstTextBaseline) {
-                    WatchBudgetRemaining(spent: amount, budget: budget,
-                                         currencyCode: snapshot.currencyCode, isSavings: isSavings)
-                        .font(.callout.weight(.semibold))
-                    Spacer(minLength: 4)
-                    progressNote(pace: pace).font(.footnote)
-                }
-                .padding(.top, 8)
-                .privacySensitive()
-                Spacer(minLength: 4)
-            }
-            .lineLimit(1).minimumScaleFactor(0.65)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        }
-        .scenePadding(.horizontal)
-        .padding(.leading, 4)
-        .padding(.trailing, 10)
-    }
-
-    @ViewBuilder
-    private func progressNote(pace: Double?) -> some View {
-        if budget > 0 {
-            let used = amount / budget
-            if let pace, used <= 1, used > pace + 0.02 {
-                Text("Ahead of pace").foregroundStyle(.orange)
-            } else {
-                Text(max(used, 0), format: .percent.precision(.fractionLength(0)))
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-extension Font {
-    static let watchPageTitle = Font.custom("MomoTrustDisplay-Regular", size: 22, relativeTo: .title3)
 }
 
 #Preview("Empty") {
@@ -138,7 +71,5 @@ extension Font {
 }
 
 #Preview("Full") {
-    let manager = SnapshotManager()
-    manager.updateSnapshot(to: .preview)
-    return SageDashboardView().environment(manager)
+    SageDashboardView().environment(SnapshotManager.preview)
 }

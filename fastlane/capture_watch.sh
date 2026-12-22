@@ -10,8 +10,8 @@ DERIVED_DATA="${2:-$(mktemp -d)}"
 DEVICE_NAME="Apple Watch Ultra 4 (49mm)"
 BUNDLE_ID="me.enzottic.FinanceTracker-debug.watchkitapp"
 PROJECT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-# Page tags from SageDashboardView, paired with the output names that order them in App Store Connect.
-PAGES=("overview:01-Overview" "Needs:02-Needs" "Wants:03-Wants" "Savings:04-Savings" "trends:05-Trends")
+# Pages or budget categories from SageDashboardView, paired with the output names that order them in App Store Connect.
+PAGES=("budget:01-Budget" "Wants:02-Wants" "week:03-Week" "upcoming:04-Upcoming" "trends:05-Trends")
 
 DEVICE_ID=$(xcrun simctl list devices available -j | python3 -I -c '
 import json, sys

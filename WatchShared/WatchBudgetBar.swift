@@ -4,8 +4,6 @@ struct WatchBudgetBar: View {
     let total: Double
     let budget: Double
     let categories: [WatchCategorySnapshot]
-    /// Fraction of the month elapsed; draws a marker showing where spending would be on an even pace.
-    var pace: Double? = nil
 
     var body: some View {
         GeometryReader { geometry in
@@ -21,40 +19,9 @@ struct WatchBudgetBar: View {
                     }
                 }
                 .clipShape(Capsule())
-                if let pace {
-                    Capsule()
-                        .fill(.primary)
-                        .frame(width: 2, height: geometry.size.height + 6)
-                        .offset(x: geometry.size.width * min(max(pace, 0), 1) - 1)
-                }
             }
         }
         .frame(height: 10)
         .accessibilityHidden(true)
-    }
-}
-
-struct WatchBudgetRemaining: View {
-    let spent: Double
-    let budget: Double
-    let currencyCode: String
-    var isSavings = false
-
-    private var status: BudgetStatus {
-        BudgetStatus(spent: spent, budget: budget, goal: isSavings ? .target : .limit)
-    }
-
-    var body: some View {
-        Text(status.compactSummary(currencyCode: currencyCode))
-            .foregroundStyle(color)
-    }
-
-    private var color: Color {
-        switch status {
-        case .underBudget: .green
-        case .overBudget: .red
-        case .targetReached: .green
-        case .noBudget, .noTarget, .belowTarget: .primary
-        }
     }
 }

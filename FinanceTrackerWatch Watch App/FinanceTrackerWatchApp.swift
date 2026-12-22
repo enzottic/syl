@@ -1,4 +1,3 @@
-import CoreText
 import SwiftUI
 
 @main
@@ -7,13 +6,10 @@ struct FinanceTrackerWatch_Watch_AppApp: App {
     private let connectivity = WatchSnapshotReceiver.shared
 
     init() {
-        if let fontURL = Bundle.main.url(forResource: "MomoTrustDisplay-Regular", withExtension: "ttf") {
-            CTFontManagerRegisterFontsForURL(fontURL as CFURL, .process, nil)
-        }
         #if DEBUG
         #if targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-watch-preview") {
-            SnapshotManager.shared.updateSnapshot(to: .preview)
+            SnapshotManager.shared.showPreview()
         }
         #endif
         #endif

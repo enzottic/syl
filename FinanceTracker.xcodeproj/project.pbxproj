@@ -196,6 +196,7 @@
 				Core/Analytics/SpendingCalendarMonth.swift,
 				Core/Analytics/SpendingComparison.swift,
 				Core/Analytics/SpendingTrends.swift,
+				Core/Analytics/UpcomingRecurringRule.swift,
 				Core/DataManagement/DataDeletion.swift,
 				Core/DataManagement/ExpenseBackupCodec.swift,
 				Core/DataManagement/ExpenseCSVCodec.swift,
