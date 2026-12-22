@@ -104,21 +104,6 @@ struct ExpenseCalendarWidget: View {
     }
 }
 
-extension Double {
-    /// Short enough for a calendar tile, such as "$1.7K".
-    func tileAmount(code: String) -> String {
-        let rounded = rounded(.up)
-        if abs(rounded) >= 1_000 {
-            return rounded.formatted(
-                .currency(code: code)
-                    .notation(.compactName)
-                    .precision(.fractionLength(0...1))
-            )
-        }
-        return rounded.formatted(.currency(code: code).precision(.fractionLength(0)))
-    }
-}
-
 #Preview {
     List {
         ExpenseCalendarWidget(month: SpendingCalendarMonth(month: .now, expenses: [.example]))

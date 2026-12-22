@@ -58,6 +58,39 @@ struct DashboardPair<Leading: View, Trailing: View>: View {
     }
 }
 
+struct DashboardRowIcon: View {
+    @Environment(\.self) private var environment
+    let glyph: TagGlyph
+    let color: Color
+    var extraTagCount = 0
+    var prominent = false
+    var compact = false
+
+    var body: some View {
+        let dark = environment.colorScheme == .dark
+        let size: CGFloat = prominent ? 44 : compact ? 28 : DashboardCardStyle.tileSize
+        let radius: CGFloat = prominent ? 14 : compact ? 9 : DashboardCardStyle.tileRadius
+        let symbol = prominent ? Font.system(size: 21, weight: .medium)
+            : compact ? .system(size: 14, weight: .medium) : DashboardCardStyle.symbol
+        TagGlyphView(glyph)
+            .font(symbol)
+            .foregroundStyle(color.mix(with: dark ? .white : .black, by: dark ? 0.35 : 0.23))
+            .frame(width: size, height: size)
+            .background(color.opacity(0.15), in: .rect(cornerRadius: radius))
+            .overlay(alignment: .bottomTrailing) {
+                if extraTagCount > 0 {
+                    Text("+\(extraTagCount)")
+                        .font(DashboardCardStyle.axis)
+                        .foregroundStyle(color.legibleForeground(in: environment))
+                        .padding(.horizontal, 4)
+                        .background(color, in: .capsule)
+                        .offset(x: 4, y: 4)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 struct DashboardCardHeader: View {
     let widget: DashboardWidget
     var detail: Text?
@@ -116,49 +149,56 @@ struct DashboardDateTile: View {
     }
 
     @Environment(\.self) private var environment
-    let day: SpendingCalendarMonth.Day
+    let date: Date
+    let hasRecorded: Bool
+    let hasUpcoming: Bool
     let style: Style
     let isSelected: Bool
+    var minHeight: CGFloat = 58
+    var verticalPadding: CGFloat = 6
+    var fillsHeight = false
+
+    private var isEmpty: Bool { !hasRecorded && !hasUpcoming }
 
     var body: some View {
-        let today = environment.calendar.isDate(day.date, inSameDayAs: environment.relativeDateReference)
+        let today = environment.calendar.isDate(date, inSameDayAs: environment.relativeDateReference)
         let foreground = Color.sageTint.legibleForeground(in: environment)
         let primary = isSelected ? foreground : DashboardCardStyle.label
         let secondary = isSelected ? foreground : DashboardCardStyle.secondary
         let tile = RoundedRectangle(cornerRadius: DashboardCardStyle.tileRadius)
-        let number = Text(day.date, format: .dateTime.day()).font(DashboardCardStyle.amount)
+        let number = Text(date, format: .dateTime.day()).font(DashboardCardStyle.amount)
         VStack(spacing: 2) {
             switch style {
             case .week:
-                Text(day.date, format: .dateTime.weekday(.narrow))
+                Text(date, format: .dateTime.weekday(.narrow))
                     .font(DashboardCardStyle.axis)
                     .foregroundStyle(secondary)
                 number
                 let dot = isSelected ? foreground : Color.sageTint
                 Circle()
-                    .fill(day.expenses.isEmpty ? .clear : dot)
+                    .fill(hasRecorded ? dot : .clear)
                     .overlay { Circle().strokeBorder(dot, lineWidth: 1.25) }
                     .frame(width: 5, height: 5)
                     .padding(.top, 2)
-                    .opacity(day.isEmpty ? 0 : 1)
+                    .opacity(isEmpty ? 0 : 1)
             case .month(let amount):
-                number.foregroundStyle(day.isEmpty ? secondary : primary)
+                number.foregroundStyle(isEmpty ? secondary : primary)
                 Text(amount)
                     .font(DashboardCardStyle.axis)
                     .foregroundStyle(secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .opacity(day.isEmpty ? 0 : 1)
+                    .opacity(isEmpty ? 0 : 1)
             case .detail:
-                Text(day.date, format: .dateTime.month(.abbreviated))
+                Text(date, format: .dateTime.month(.abbreviated))
                     .font(DashboardCardStyle.axis)
                 number
             }
         }
         .foregroundStyle(primary)
         .padding(.horizontal, 2)
-        .padding(.vertical, 6)
-        .frame(maxWidth: .infinity, minHeight: 58)
+        .padding(.vertical, verticalPadding)
+        .frame(maxWidth: .infinity, minHeight: minHeight, maxHeight: fillsHeight ? .infinity : nil)
         .background {
             switch style {
             case .week:
@@ -167,10 +207,10 @@ struct DashboardDateTile: View {
             case .month:
                 if isSelected {
                     tile.fill(.sageTint)
-                } else if !day.upcomingExpenses.isEmpty {
+                } else if hasUpcoming {
                     tile.strokeBorder(.sageTint, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
                 } else {
-                    if !day.isEmpty { tile.fill(.sageTint.opacity(0.08)) }
+                    if !isEmpty { tile.fill(.sageTint.opacity(0.08)) }
                     if today { tile.strokeBorder(.sageTint, lineWidth: 1.5) }
                 }
             case .detail:
@@ -179,7 +219,29 @@ struct DashboardDateTile: View {
         }
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(day.date.formatted(date: .complete, time: .omitted))
+        .accessibilityLabel(date.formatted(date: .complete, time: .omitted))
+    }
+}
+
+extension DashboardDateTile {
+    init(day: SpendingCalendarMonth.Day, style: Style, isSelected: Bool) {
+        self.init(date: day.date, hasRecorded: !day.expenses.isEmpty, hasUpcoming: !day.upcomingExpenses.isEmpty,
+                  style: style, isSelected: isSelected)
+    }
+}
+
+extension Double {
+    /// Short enough for a calendar tile, such as "$1.7K".
+    func tileAmount(code: String) -> String {
+        let rounded = rounded(.up)
+        if abs(rounded) >= 1_000 {
+            return rounded.formatted(
+                .currency(code: code)
+                    .notation(.compactName)
+                    .precision(.fractionLength(0...1))
+            )
+        }
+        return rounded.formatted(.currency(code: code).precision(.fractionLength(0)))
     }
 }
 

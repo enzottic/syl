@@ -16,14 +16,19 @@ struct MonthlySummaryEntry: WidgetCurrencyEntry {
     static let preview = MonthlySummaryEntry(
         date: .now,
         month: .init(spent: .init(categories: [.needs: 2016.91, .wants: 1045.32, .savings: 500]),
-                     budget: MonthlyBudget(income: 7000), recentExpenses: RecentExpensesEntry.preview.expenses),
+                     budget: MonthlyBudget(income: 7000)),
+        currencyCode: "USD"
+    )
+
+    static let overBudgetPreview = MonthlySummaryEntry(
+        date: .now,
+        month: .init(spent: .init(categories: [.needs: 3360, .wants: 2400, .savings: 1500]), budget: MonthlyBudget(income: 7000)),
         currencyCode: "USD"
     )
 
     static let noIncomePreview = MonthlySummaryEntry(
         date: .now,
-        month: .init(spent: .init(categories: [.needs: 181.42, .wants: 62.15]), budget: MonthlyBudget(),
-                     recentExpenses: Array(RecentExpensesEntry.preview.expenses.prefix(2))),
+        month: .init(spent: .init(categories: [.needs: 181.42, .wants: 62.15]), budget: MonthlyBudget()),
         currencyCode: "USD"
     )
 }

@@ -20,35 +20,6 @@ struct DashboardRow<Content: View>: View {
     }
 }
 
-struct DashboardRowIcon: View {
-    @Environment(\.self) private var environment
-    let glyph: TagGlyph
-    let color: Color
-    var extraTagCount = 0
-    var prominent = false
-
-    var body: some View {
-        let dark = environment.colorScheme == .dark
-        let size: CGFloat = prominent ? 44 : DashboardCardStyle.tileSize
-        TagGlyphView(glyph)
-            .font(prominent ? .system(size: 21, weight: .medium) : DashboardCardStyle.symbol)
-            .foregroundStyle(color.mix(with: dark ? .white : .black, by: dark ? 0.35 : 0.23))
-            .frame(width: size, height: size)
-            .background(color.opacity(0.15), in: .rect(cornerRadius: prominent ? 14 : DashboardCardStyle.tileRadius))
-            .overlay(alignment: .bottomTrailing) {
-                if extraTagCount > 0 {
-                    Text("+\(extraTagCount)")
-                        .font(DashboardCardStyle.axis)
-                        .foregroundStyle(color.legibleForeground(in: environment))
-                        .padding(.horizontal, 4)
-                        .background(color, in: .capsule)
-                        .offset(x: 4, y: 4)
-                }
-            }
-            .accessibilityHidden(true)
-    }
-}
-
 struct DashboardValueRow: View {
     @Environment(AppConfiguration.self) private var config
     let name: String
@@ -119,27 +90,16 @@ struct DashboardExpenseRow: View {
     private var dateLabel: Text {
         switch timing {
         case .recorded(let date, let recurring):
-            let label = relativeDate(date)
+            let label = date.dayLabel(relativeTo: referenceDate, calendar: calendar)
             return recurring ? Text("\(label) \(Image(systemName: "arrow.trianglehead.2.clockwise"))") : label
         case .due(let date, let ends):
             if calendar.isDate(date, inSameDayAs: referenceDate) {
                 return (ends ? Text("Ends today") : Text("Today")).foregroundStyle(.sageTint).bold()
             }
             if ends { return Text("Ends \(date, format: .dateTime.month(.abbreviated).day())") }
-            return relativeDate(date)
+            return date.dayLabel(relativeTo: referenceDate, calendar: calendar)
         case .upcoming:
             return Text("Upcoming")
-        }
-    }
-
-    private func relativeDate(_ date: Date) -> Text {
-        let today = calendar.startOfDay(for: referenceDate)
-        let day = calendar.startOfDay(for: date)
-        switch calendar.dateComponents([.day], from: today, to: day).day {
-        case -1: return Text("Yesterday")
-        case 0: return Text("Today")
-        case 1: return Text("Tomorrow")
-        default: return Text(date, format: .dateTime.weekday(.abbreviated).month(.abbreviated).day())
         }
     }
 }

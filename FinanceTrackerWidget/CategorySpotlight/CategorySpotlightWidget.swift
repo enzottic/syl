@@ -3,91 +3,43 @@ import WidgetKit
 import SageKit
 
 struct CategorySpotlightEntryView: View {
-    @Environment(\.categoryColors) private var categoryColors
+    @Environment(\.categoryColors) private var colors
     let entry: CategorySpotlightEntry
 
-    private var status: BudgetStatus { entry.status }
-    private var isSavings: Bool { entry.category.budgetGoal == .target }
-    private var color: Color { entry.category.color(in: categoryColors) }
-    private var currencyCode: String {
-        entry.currencyCode ?? LedgerCurrency.currentCode ?? "USD"
-    }
-    private var wholeCurrency: FloatingPointFormatStyle<Double>.Currency {
-        .currency(code: currencyCode).precision(.fractionLength(0))
-    }
-
     var body: some View {
+        let status = entry.status
+        let isSavings = entry.category.budgetGoal == .target
+        let color = entry.category.color(in: colors)
+        let amountColor = status.isOverBudget ? DashboardCardStyle.warning : DashboardCardStyle.label
         VStack(alignment: .leading, spacing: 0) {
-            Text(entry.category.rawValue)
-                .font(.headline)
-            
-            Spacer(minLength: 6)
-            
-            VStack(alignment: .leading, spacing: 1) {
-                Text(isSavings ? "Saved" : "Spent")
-                    .font(.caption2).foregroundStyle(.secondary)
-                Text(entry.currencyString(entry.spent))
-                    .font(.title2.bold())
-                    .monospacedDigit()
-                    .minimumScaleFactor(0.6)
+            HStack(spacing: 9) {
+                DashboardRowIcon(glyph: .symbol(entry.category.symbolName), color: color)
                     .widgetAccentable()
-                if entry.budget > 0 {
-                    Text(isSavings ? "of \(entry.budget.formatted(wholeCurrency)) target"
-                                   : "of \(entry.budget.formatted(wholeCurrency))")
-                        .font(.caption2).foregroundStyle(.secondary)
-                }
+                Text(entry.category.rawValue).font(DashboardCardStyle.title)
             }
-            Spacer(minLength: 6)
-            if entry.budget > 0 {
-                CategorySpotlightBar(fraction: entry.utilization, pace: isSavings ? nil : entry.monthProgress, color: color)
-                    .padding(.bottom, 8)
+            Spacer(minLength: 0)
+            Text(entry.spent.currencyStringRounded(code: entry.code))
+                .font(DashboardCardStyle.total)
+                .foregroundStyle(amountColor)
+            if status.hasBudget {
+                let budget = entry.budget.currencyStringRounded(code: entry.code)
+                Text(isSavings ? "of \(budget) target" : "of \(budget)")
+                    .font(.caption.weight(.medium).monospacedDigit())
+                    .foregroundStyle(DashboardCardStyle.secondary)
+                Spacer(minLength: 0)
+                WidgetBar(fraction: entry.utilization, tint: status.isOverBudget ? DashboardCardStyle.warning : color)
             }
-            remainingText
-                .font(.caption.weight(.semibold))
+            Spacer(minLength: 0)
+            Text(status.compactSummary(currencyCode: entry.code))
+                .font(DashboardCardStyle.action.monospacedDigit())
+                .foregroundStyle(amountColor)
         }
         .lineLimit(1)
-        .minimumScaleFactor(0.65)
+        .minimumScaleFactor(0.6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.category.rawValue)
-        .accessibilityValue("\(entry.currencyString(entry.spent)) spent, budget \(entry.currencyString(entry.budget)), \(entry.description(of: status))")
-        .widgetAccentable(true)
-    }
-
-    private var remainingText: some View {
-        let style: Color = switch status {
-        case .underBudget, .targetReached: .green
-        case .overBudget: .red
-        case .noBudget, .noTarget, .belowTarget: .primary
-        }
-        return Text(status.compactSummary(currencyCode: currencyCode))
-            .foregroundStyle(style)
-    }
-}
-
-private struct CategorySpotlightBar: View {
-    let fraction: Double
-    let pace: Double?
-    let color: Color
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(.secondary.opacity(0.22))
-                Capsule()
-                    .fill(color)
-                    .frame(width: geometry.size.width * min(max(fraction, 0), 1))
-                    .widgetAccentable()
-                if let pace {
-                    Capsule()
-                        .fill(.primary)
-                        .frame(width: 2, height: geometry.size.height + 6)
-                        .offset(x: geometry.size.width * min(max(pace, 0), 1) - 1)
-                }
-            }
-        }
-        .frame(height: 8)
-        .accessibilityHidden(true)
+        .accessibilityValue("\(entry.currencyString(entry.spent)) \(isSavings ? "saved" : "spent"), budget \(entry.currencyString(entry.budget)), \(entry.description(of: status))")
     }
 }
 

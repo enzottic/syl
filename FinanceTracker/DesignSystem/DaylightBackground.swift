@@ -3,6 +3,7 @@ import SageKit
 
 struct DaylightBackground: View {
     enum BottomEdge {
+        case full
         case faded
         case curved(visibleFraction: CGFloat)
     }
@@ -17,6 +18,8 @@ struct DaylightBackground: View {
     var body: some View {
         Group {
             switch bottomEdge {
+            case .full:
+                sky
             case .faded:
                 sky.overlay(alignment: .bottom) {
                     LinearGradient(colors: [.sageBackground.opacity(0), .sageBackground],

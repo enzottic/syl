@@ -279,6 +279,22 @@
 			);
 			target = C6B09FCF2E92CF5200899162 /* FinanceTrackerWidgetExtension */;
 		};
+		C6B09FE62E92CF5400899163 /* Exceptions for "FinanceTracker" folder in "FinanceTrackerWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				App/Navigation/LayoutIdiom.swift,
+				Core/Analytics/SpendingCalendarMonth.swift,
+				Core/Analytics/SpendingTrends.swift,
+				Core/Analytics/UpcomingRecurringRule.swift,
+				Core/Preferences/DashboardWidget.swift,
+				DesignSystem/ArcProgressGauge.swift,
+				DesignSystem/DaylightBackground.swift,
+				DesignSystem/RelativeDateReference.swift,
+				DesignSystem/TrendBar.swift,
+				"Features/Dashboard/Widgets/DashboardWidget+Presentation.swift",
+			);
+			target = C6B09FCF2E92CF5200899162 /* FinanceTrackerWidgetExtension */;
+		};
 		C6B1D610000000000000000D /* Exceptions for "FinanceTrackerTests" folder in "SylMacTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -386,6 +402,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				C61F44AA2F00D5360033F8B6 /* Exceptions for "FinanceTracker" folder in "FinanceTracker" target */,
+				C6B09FE62E92CF5400899163 /* Exceptions for "FinanceTracker" folder in "FinanceTrackerWidgetExtension" target */,
 				C60908063000000100000001 /* Exceptions for "FinanceTracker" folder in "FinanceTrackerTests" target */,
 				C6B1D620000000000000000F /* Exceptions for "FinanceTracker" folder in "SylMac" target */,
 				C61009063000000100000001 /* Exceptions for "FinanceTracker" folder in "FinanceTrackerWatch Watch App" target */,

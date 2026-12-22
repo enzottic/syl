@@ -3,36 +3,21 @@ import WidgetKit
 import SageKit
 
 struct RecentExpensesEntryView: View {
+    @Environment(\.widgetFamily) private var family
     let entry: RecentExpensesEntry
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Recent")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Text("Today \(entry.currencyString(entry.todayTotal))")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-
+        let large = family == .systemLarge
+        VStack(spacing: 4) {
+            WidgetHeader(widget: .recentExpenses, detail: Text("Today \(entry.todayTotal.currencyString(code: entry.code))"),
+                         large: large)
             if entry.expenses.isEmpty {
-                Spacer()
-                Text("No expenses yet. Add one in Syl.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
+                WidgetMessage(text: "No expenses yet. Add one in Syl.")
             } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(entry.expenses.prefix(3)) { expense in
-                        RecentExpenseRow(expense: expense, entry: entry)
-                            .frame(maxHeight: .infinity)
-                    }
-                }
+                WidgetExpenseRows(expenses: Array(entry.expenses.prefix(large ? 5 : 3)), code: entry.code, compact: !large)
+                    .frame(maxHeight: .infinity, alignment: .top)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -46,12 +31,18 @@ struct RecentExpensesWidget: Widget {
             }
         }
         .configurationDisplayName("Recent Expenses")
-        .description(Text("View your most recent expenses"))
-        .supportedFamilies([.systemMedium])
+        .description("View your most recent expenses.")
+        .supportedFamilies([.systemMedium, .systemLarge])
     }
 }
 
 #Preview(as: .systemMedium) {
+    RecentExpensesWidget()
+} timeline: {
+    RecentExpensesEntry.preview
+}
+
+#Preview("Large", as: .systemLarge) {
     RecentExpensesWidget()
 } timeline: {
     RecentExpensesEntry.preview

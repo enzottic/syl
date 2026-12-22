@@ -18,12 +18,7 @@ struct RecentExpensesEntry: WidgetCurrencyEntry {
         }
         do {
             let colorSource = ExpenseColorSource.load()
-            let expenses = try store.fetchRecentExpenses(limit: 3).map { expense in
-                let tag = expense.tags?.first { !$0.isDeleted }
-                return ExpenseSnapshot(id: expense.id, name: expense.name, amount: expense.amount,
-                                       category: expense.category, date: expense.date,
-                                       glyph: tag?.glyph, tagColor: colorSource == .tag ? tag?.color : nil)
-            }
+            let expenses = try store.fetchRecentExpenses(limit: 5).map { ExpenseSnapshot($0, colorSource: colorSource) }
             let total = try store.fetchExpenses(from: today.start, to: today.end).total
             return Self(date: date, expenses: expenses, todayTotal: total)
         } catch {
@@ -38,5 +33,9 @@ struct RecentExpensesEntry: WidgetCurrencyEntry {
                         glyph: .symbol("play.rectangle.fill"), tagColor: .teal),
         ExpenseSnapshot(id: UUID(), name: "Savings Transfer", amount: 200.0, category: .savings,
                         date: .now.addingTimeInterval(-86_400)),
+        ExpenseSnapshot(id: UUID(), name: "Dinner Out", amount: 64.20, category: .wants,
+                        date: .now.addingTimeInterval(-2 * 86_400), glyph: .symbol("fork.knife"), tagColor: .red),
+        ExpenseSnapshot(id: UUID(), name: "Gas", amount: 42.18, category: .needs,
+                        date: .now.addingTimeInterval(-3 * 86_400), glyph: .symbol("fuelpump"), tagColor: .indigo),
     ], todayTotal: 103.42, currencyCode: "USD")
 }

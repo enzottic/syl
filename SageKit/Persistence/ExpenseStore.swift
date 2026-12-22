@@ -187,6 +187,17 @@ public final class ExpenseStore {
         return try context.fetch(ExpenseFetchDescriptors.range(start: startDate, end: endDate))
     }
 
+    public func fetchRecurringRules() throws -> [RecurringExpenseRule] {
+        try requireAvailable()
+        return try context.fetch(FetchDescriptor<RecurringExpenseRule>())
+    }
+
+    /// Includes generated expenses whose date was later moved out of the interval.
+    public func fetchRecurringExpenses(scheduledIn interval: DateInterval) throws -> [Expense] {
+        try requireAvailable()
+        return try context.fetch(ExpenseFetchDescriptors.recurringScheduled(in: interval))
+    }
+
     public func earliestExpenseDate() throws -> Date? {
         try requireAvailable()
         return try context.fetch(StatsExpenseFetchDescriptors.earliest(category: nil, tagID: nil)).first?.date

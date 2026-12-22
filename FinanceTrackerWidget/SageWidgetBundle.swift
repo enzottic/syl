@@ -10,10 +10,16 @@ struct SageWidgetBundle: WidgetBundle {
     }
 
     var body: some Widget {
-        DailyChartWidget()
-        RecentExpensesWidget()
+        AddExpenseWidget()
+        MonthlyOverviewWidget()
+        BudgetWidget()
         CategorySpotlightWidget()
-        MonthlySummaryWidget()
+        ThisWeekWidget()
+        UpcomingExpensesWidget()
+        RecentExpensesWidget()
+        SpendingTrendsWidget()
+        ExpenseCalendarWidget()
+        TopTagsWidget()
     }
 }
 

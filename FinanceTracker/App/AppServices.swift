@@ -4,10 +4,6 @@ import SwiftData
 import SwiftUI
 import UserNotifications
 
-extension EnvironmentValues {
-    @Entry var relativeDateReference = Date.now
-}
-
 /// Everything Syl sets up once per launch, on every platform.
 @MainActor
 struct AppServices {

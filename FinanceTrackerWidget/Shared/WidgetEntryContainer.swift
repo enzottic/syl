@@ -6,6 +6,7 @@ import SageKit
 struct WidgetEntryContainer<Entry: WidgetCurrencyEntry, Content: View>: View {
     @Environment(\.widgetFamily) private var family
     let entry: Entry
+    var showsSky = false
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -20,8 +21,27 @@ struct WidgetEntryContainer<Entry: WidgetCurrencyEntry, Content: View>: View {
             }
         }
         .fontDesign(.rounded)
+        .foregroundStyle(DashboardCardStyle.label)
+        // The families have a fixed height, so accessibility sizes would only truncate.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .environment(\.relativeDateReference, entry.date)
         .environment(\.categoryColors, CategoryColors.load())
-        .containerBackground(.sageBackground, for: .widget)
+        .containerBackground(for: .widget) { background }
+    }
+
+    @ViewBuilder
+    private var background: some View {
+        if !showsSky {
+            Color.cardBackground
+        } else if family == .systemSmall {
+            DaylightBackground(bottomEdge: .full)
+        } else {
+            Color.cardBackground.overlay(alignment: .top) {
+                DaylightBackground(bottomEdge: .full)
+                    .frame(height: 210)
+                    .mask { LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom) }
+            }
+        }
     }
 
     @ViewBuilder
@@ -40,7 +60,7 @@ struct WidgetEntryContainer<Entry: WidgetCurrencyEntry, Content: View>: View {
                     .font(.caption.weight(.semibold))
                 Text("Open Syl to reload your data.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(DashboardCardStyle.secondary)
             }
         }
     }
@@ -59,7 +79,7 @@ struct WidgetEntryContainer<Entry: WidgetCurrencyEntry, Content: View>: View {
                     .font(.caption.weight(.semibold))
                 Text("Open Syl to confirm your currency.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(DashboardCardStyle.secondary)
             }
         }
     }
