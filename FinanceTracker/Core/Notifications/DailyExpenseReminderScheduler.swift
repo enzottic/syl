@@ -54,7 +54,7 @@ final class DailyExpenseReminderScheduler {
         let status = await client.authorizationStatus()
         guard currentRevision == revision else { return }
         authorizationStatus = status
-        let authorized = status == .authorized || status == .provisional || status == .ephemeral
+        let authorized = status.allowsDelivery
         guard inputs.enabled && authorized else {
             client.removePending([Self.identifier])
             client.removeDelivered([Self.identifier])

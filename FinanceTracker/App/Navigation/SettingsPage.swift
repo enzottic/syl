@@ -2,7 +2,7 @@ import SwiftUI
 
 enum SettingsPage: String, Hashable, CaseIterable {
     case appearance = "Appearance"
-    case budget = "Budget and Allocation"
+    case budget = "Budget"
     case recurringExpenses = "Recurring Expenses"
     case notifications = "Notifications"
     case tags = "Tags"

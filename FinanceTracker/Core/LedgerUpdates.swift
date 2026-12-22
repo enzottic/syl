@@ -4,7 +4,7 @@ import OSLog
 import Observation
 import SageKit
 import SwiftData
-import UIKit
+import SwiftUI
 import WidgetKit
 
 /// The app can save through Siri or Shortcuts without ever opening a scene.
@@ -13,6 +13,8 @@ final class LedgerUpdates {
     private static let logger = Logger(subsystem: "me.enzottic.FinanceTracker", category: "WatchSync")
 
     private(set) var referenceDate = Date.now
+    /// Changes after every save, deletion or iCloud import.
+    private(set) var revision = 0
     let billReminders: RecurringReminderScheduler
     let dailyReminder: DailyExpenseReminderScheduler
     private let recurringExpenses: RecurringExpenseCoordinator?
@@ -21,7 +23,7 @@ final class LedgerUpdates {
     private let configuration: AppConfiguration
     private let isOnboarded: () -> Bool
     private let reloadWidgets: @MainActor () -> Void
-    private let send: @MainActor (WatchSnapshot) -> Void
+    private let send: (@MainActor (WatchSnapshot) -> Void)?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var pendingPublish: Task<Void, Never>?
 
@@ -34,7 +36,7 @@ final class LedgerUpdates {
         defaults: UserDefaults = SagePreferences.defaults,
         isOnboarded: @escaping () -> Bool = { UserDefaults.standard.bool(forKey: "hasOpenedAppOnce") },
         reloadWidgets: @escaping @MainActor () -> Void = { WidgetCenter.shared.reloadAllTimelines() },
-        send: @escaping @MainActor (WatchSnapshot) -> Void = { WatchSnapshotSender.shared.sendUpdatedMonthlySnapshot(snapshot: $0) }
+        send: (@MainActor (WatchSnapshot) -> Void)? = nil
     ) {
         self.container = container
         self.configuration = configuration
@@ -69,8 +71,15 @@ final class LedgerUpdates {
             }
         })
 
-        for name in [UIApplication.significantTimeChangeNotification, .NSSystemTimeZoneDidChange,
-                     NSLocale.currentLocaleDidChangeNotification, .NSCalendarDayChanged] {
+        var clockChanges: [Notification.Name] = [
+            .NSSystemTimeZoneDidChange, NSLocale.currentLocaleDidChangeNotification, .NSCalendarDayChanged
+        ]
+        #if os(macOS)
+        clockChanges.append(.NSSystemClockDidChange)
+        #else
+        clockChanges.append(UIApplication.significantTimeChangeNotification)
+        #endif
+        for name in clockChanges {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
                     self?.referenceDate = .now
@@ -98,6 +107,7 @@ final class LedgerUpdates {
     }
 
     private func ledgerChanged() {
+        revision += 1
         spotlight?.scheduleUpdate(after: .seconds(1))
         refreshReminders()
         schedulePublish()
@@ -152,7 +162,7 @@ final class LedgerUpdates {
     }
 
     private func publishWatch() {
-        guard isOnboarded() else { return }
+        guard let send, isOnboarded() else { return }
 
         do {
             guard let snapshot = try WatchSnapshotBuilder.makeSnapshot(container: container, configuration: configuration) else { return }

@@ -1,5 +1,5 @@
 import Foundation
-import UIKit
+import SwiftUI
 
 public extension ExpenseTag {
     // Default tag templates shared by onboarding, previews, and debug seeding.

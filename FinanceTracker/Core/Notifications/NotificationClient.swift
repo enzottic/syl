@@ -49,3 +49,12 @@ final class UNNotificationClient: NotificationClient {
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 }
+
+extension UNAuthorizationStatus {
+    var allowsDelivery: Bool {
+        #if os(iOS)
+        if self == .ephemeral { return true }
+        #endif
+        return self == .authorized || self == .provisional
+    }
+}

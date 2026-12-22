@@ -88,7 +88,7 @@ struct ExpenseList: View {
 
     @ViewBuilder
     private func editLink<Label: View>(for expense: Expense, @ViewBuilder label: () -> Label) -> some View {
-        if appRouter.isPad {
+        if appRouter.isWide {
             Button {
                 appRouter.editSheet = expense
             } label: {

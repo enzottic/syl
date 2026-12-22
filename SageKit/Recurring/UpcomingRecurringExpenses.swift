@@ -14,7 +14,7 @@ extension ExpenseStore {
         within days: Int,
         from now: Date = .now,
         calendar: Calendar = .current,
-        limit: Int = 50
+        limit: Int = .max
     ) throws -> [UpcomingRecurringExpense] {
         try requireAvailable()
         let today = calendar.startOfDay(for: now)

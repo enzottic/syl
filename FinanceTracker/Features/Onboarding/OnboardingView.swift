@@ -20,6 +20,7 @@ struct OnboardingView: View {
     @State private var currentStep: OnboardingStep = .welcome
     @State private var incomeText = ""
     @State private var incomeError: LocalizedStringKey?
+    @State private var rejectedDigitCount = 0
     @State private var incomeFrequency: IncomeFrequency = .monthly
     @State private var selectedCurrencyCode = LedgerCurrency.suggestedCode()
     @State private var didLoadCurrency = false
@@ -88,11 +89,17 @@ struct OnboardingView: View {
                 }
             }
             .background(DaylightBackground.surface.ignoresSafeArea())
+            #if os(iOS)
             .toolbar(.hidden, for: .navigationBar)
+            #else
+            .toolbarBackground(.hidden, for: .windowToolbar)
+            .toolbar(removing: .title)
+            #endif
             .errorAlert("Could not finish setup", message: $completionErrorMessage)
         }
         .fontDesign(.rounded)
         .tint(.sageTint)
+        .sensoryFeedback(.warning, trigger: rejectedDigitCount)
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
             notificationAuthorizationStatus = await UNNotificationClient().authorizationStatus()
@@ -291,7 +298,7 @@ struct OnboardingView: View {
     private var incomeDigits: Binding<String> {
         Binding(get: { incomeText }, set: { digits in
             guard digits.count <= 8 else {
-                UINotificationFeedbackGenerator().notificationOccurred(.warning)
+                rejectedDigitCount += 1
                 return
             }
             guard digits != "0" else {
@@ -322,6 +329,9 @@ struct OnboardingView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
         }
+        #if os(macOS)
+        .digitKeyEntry(incomeDigits)
+        #endif
     }
 
     private var incomeFrequencyPicker: some View {
@@ -330,6 +340,7 @@ struct OnboardingView: View {
                 Text(frequency.rawValue).tag(frequency)
             }
         }
+        .labelsHidden()
         .frame(minHeight: 44)
         .accessibilityIdentifier("onboarding-income-frequency-picker")
     }
@@ -347,6 +358,9 @@ struct OnboardingView: View {
         .pickerStyle(.menu)
         .fontWeight(.semibold)
         .labelsHidden()
+        #if os(macOS)
+        .fixedSize()
+        #endif
         .frame(minHeight: 44)
         .accessibilityIdentifier("onboarding-currency-picker")
         .accessibilityValue(selectedCurrencyCode)
@@ -439,6 +453,7 @@ struct OnboardingView: View {
             Button(selectedTagNames.count == tagTemplates.count ? "Clear" : "Select all") {
                 selectedTagNames = selectedTagNames.count == tagTemplates.count ? [] : Set(tagTemplates.map(\.name))
             }
+            .buttonStyle(.borderless)
             .font(.callout.weight(.semibold))
             .frame(minHeight: 44)
             .accessibilityIdentifier("onboarding-select-all-tags-button")
@@ -462,6 +477,9 @@ struct OnboardingView: View {
             }
             .disabled(requestingNotificationPermission || notificationAuthorizationStatus == .denied)
             .tint(.sage)
+            #if os(macOS)
+            .toggleStyle(CardRowToggleStyle())
+            #endif
 
             if notificationAuthorizationStatus == .denied {
                 NotificationPermissionNotice()

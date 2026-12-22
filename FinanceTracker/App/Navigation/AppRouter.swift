@@ -4,7 +4,7 @@ import SageKit
 @Observable
 @MainActor
 final class AppRouter {
-    let isPad = UIDevice.current.userInterfaceIdiom == .pad
+    let isWide = LayoutIdiom.isWide
     var selectedTab: SageTab = .home
 
     var homePath: [AppRoute] = []
@@ -69,7 +69,7 @@ final class AppRouter {
         case .expenses(let month, let expense):
             expensesMonth = month
             expensesSearch = ""
-            if isPad {
+            if isWide {
                 expensesPath.removeAll()
                 editSheet = expense
             } else {

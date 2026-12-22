@@ -1,7 +1,7 @@
 import Foundation
 import SageKit
 import SwiftData
-import UIKit
+import SwiftUI
 
 nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
     var format: String
@@ -85,8 +85,8 @@ nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
             @MainActor init(color: UIColor, emoji: String, symbolName: String?) throws {
                 self.emoji = emoji
                 self.symbolName = symbolName
-                func components(_ style: UIUserInterfaceStyle) throws -> [Double] {
-                    guard let converted = color.resolvedColor(with: UITraitCollection(userInterfaceStyle: style)).cgColor
+                func components(_ scheme: ColorScheme) throws -> [Double] {
+                    guard let converted = color.resolved(for: scheme).cgColor
                         .converted(to: CGColorSpace(name: CGColorSpace.extendedSRGB)!, intent: .defaultIntent, options: nil),
                           let values = converted.components, values.count == 4 else {
                         throw ExpenseBackupError.invalid("tag color cannot be exported.")
@@ -98,10 +98,18 @@ nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
             }
 
             @MainActor var uiColor: UIColor {
-                let lightColor = UIColor(cgColor: CGColor(colorSpace: CGColorSpace(name: CGColorSpace.extendedSRGB)!, components: light.map { CGFloat($0) })!)
-                let darkColor = UIColor(cgColor: CGColor(colorSpace: CGColorSpace(name: CGColorSpace.extendedSRGB)!, components: dark.map { CGFloat($0) })!)
+                func color(_ components: [Double]) -> UIColor {
+                    let color = CGColor(colorSpace: CGColorSpace(name: CGColorSpace.extendedSRGB)!, components: components.map { CGFloat($0) })!
+                    #if os(macOS)
+                    return NSColor(cgColor: color) ?? .systemGray
+                    #else
+                    return UIColor(cgColor: color)
+                    #endif
+                }
+                let lightColor = color(light)
+                let darkColor = color(dark)
                 if light == dark { return lightColor }
-                return UIColor { traits in traits.userInterfaceStyle == .dark ? darkColor : lightColor }
+                return .adaptive(light: lightColor, dark: darkColor)
             }
         }
     }

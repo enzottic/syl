@@ -35,8 +35,6 @@ struct AllocationSlider: View {
                 .accessibilityValue(Text(percentage / 100, format: .percent.precision(.fractionLength(0))))
                 .accessibilityHint("Adjusts in five percent steps")
         }
-        .onChange(of: percentage) {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
+        .sensoryFeedback(.impact(weight: .light), trigger: percentage)
     }
 }

@@ -1,4 +1,4 @@
-import UIKit
+import SwiftUI
 
 @objc(UIColorValueTransformer)
 public final class UIColorValueTransformer: ValueTransformer {
@@ -7,8 +7,11 @@ public final class UIColorValueTransformer: ValueTransformer {
         guard let color = value as? UIColor else { return nil }
         
         do {
-            let data = try NSKeyedArchiver.archivedData(withRootObject: color, requiringSecureCoding: true)
-            return data
+            #if os(macOS)
+            return try UIColorArchive.data(for: color)
+            #else
+            return try NSKeyedArchiver.archivedData(withRootObject: color, requiringSecureCoding: true)
+            #endif
         } catch {
             assertionFailure("Failed to transform `UIColor` to `Data`")
             return nil
@@ -19,8 +22,11 @@ public final class UIColorValueTransformer: ValueTransformer {
         guard let data = value as? NSData else { return nil }
         
         do {
-            let color = try NSKeyedUnarchiver.unarchivedObject(ofClass: UIColor.self, from: data as Data)
-            return color
+            #if os(macOS)
+            return try UIColorArchive.color(from: data as Data)
+            #else
+            return try NSKeyedUnarchiver.unarchivedObject(ofClass: UIColor.self, from: data as Data)
+            #endif
         } catch {
             assertionFailure("Failed to transform `Data` to `UIColor`")
             return nil

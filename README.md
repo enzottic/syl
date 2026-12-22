@@ -26,6 +26,21 @@ Open `FinanceTracker.xcodeproj` in Xcode 27 with the iOS 27 and watchOS 26.5 SDK
 
 Debug uses a separate local store and preferences, seeds an empty ledger with example data, and disables iCloud sync. To replay setup, choose **Settings > Reset Onboarding** in Debug. The **FinanceTracker** scheme launches Release, which uses the production store and private iCloud sync. Use **FinanceTracker-Screenshots** to run `OnboardingTests` or `ExpenseEntryTests` on iPhone and iPad without running the App Store screenshot captures.
 
+## Mac app
+
+**SylMac** is a native SwiftUI app that shares the FinanceTracker screens and SageKit. It replaces the iPhone's tab bar, expense form and settings list with a sidebar, a Mac form and a Settings window. `SylMac/Compatibility` stands in for the iOS-only modifiers that shared screens use.
+
+**SylMac-Dev** launches Debug with example data and iCloud off. **SylMac** launches Release. `SYL_CLOUDKIT_ENVIRONMENT` in the target's Release settings selects the iCloud database, and each one has its own local store:
+
+- `Development` (default) matches a **FinanceTracker** build installed on a phone from Xcode.
+- `Production` matches TestFlight and the App Store.
+
+### Agents
+
+While the Mac app is open, agents such as Claude Code can read and update the ledger over MCP. The **Agents** tab in Settings turns access on, makes it read-only, and shows recent requests. Access is off until you turn it on. Agents start `syl-mcp`, which finds the running app through `~/.syl-bridge/connection.json` and opens Syl when it isn't running.
+
+Xcode builds `syl-mcp` from `Tools/SylMCPProxy` and embeds it in `Syl.app/Contents/Helpers`, so the app is the only download. Settings shows the command that connects an agent to that copy. Check the connection by running the helper with `--check`, plus `--dev` for a Debug build.
+
 ## Where changes belong
 
 - **SageKit** owns the SwiftData schema and migrations, expense writes, budget calculations, recurring schedules, and App Intents. `ExpenseStore` saves new entries and Shortcuts imports in isolated contexts so they cannot commit an unrelated edit.

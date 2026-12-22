@@ -10,7 +10,7 @@ struct MonthlyOverviewHeader: View {
     @ScaledMetric(relativeTo: .largeTitle) private var amountSize: CGFloat = 48
     @AppStorage("dashboardShowsRemaining") private var showsRemaining = false
 
-    let month: Date
+    @Binding var month: Date
     let totalSpent: Double
 
     private var totalBudget: Double { Double(config.totalMonthlyIncome) }
@@ -19,9 +19,11 @@ struct MonthlyOverviewHeader: View {
     var body: some View {
         VStack(spacing: 8) {
             if horizontalSizeClass == .regular {
-                Text(month, format: .dateTime.month(.wide).year())
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
+                MonthPickerButton(month: $month, allowsFutureMonths: false)
+                    .accessibilityIdentifier("dashboard-month-picker")
+                    #if os(iOS)
+                    .padding(.vertical, -10)
+                    #endif
             }
             gauge
         }
@@ -92,7 +94,7 @@ struct MonthlyOverviewHeader: View {
 }
 
 #Preview {
-    MonthlyOverviewHeader(month: .now, totalSpent: 1200)
+    MonthlyOverviewHeader(month: .constant(.now), totalSpent: 1200)
         .background { DaylightBackground() }
         .environmentInjection()
 }

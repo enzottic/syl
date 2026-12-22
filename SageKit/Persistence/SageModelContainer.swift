@@ -60,13 +60,21 @@ public enum SageModelContainer {
 
     /// Allows a local fallback after the user opts in. Each launch still tries iCloud first.
     public nonisolated static var isCloudSyncPaused: Bool {
-        get { UserDefaults(suiteName: appGroupIdentifier)?.bool(forKey: cloudSyncPausedKey) ?? false }
-        set { UserDefaults(suiteName: appGroupIdentifier)?.set(newValue, forKey: cloudSyncPausedKey) }
+        get { sharedDefaults?.bool(forKey: cloudSyncPausedKey) ?? false }
+        set { sharedDefaults?.set(newValue, forKey: cloudSyncPausedKey) }
     }
 
     /// Another process can clear `isCloudSyncPaused` while this one is still running offline.
     public nonisolated static var isRunningWithoutCloudSync: Bool {
         openedWithoutCloudSync.withLock { $0 }
+    }
+
+    private nonisolated static var sharedDefaults: UserDefaults? {
+        #if os(macOS)
+        .standard
+        #else
+        UserDefaults(suiteName: appGroupIdentifier)
+        #endif
     }
 
     private nonisolated static let openedWithoutCloudSync = Mutex(false)
@@ -96,20 +104,17 @@ public enum SageModelContainer {
         schema: Schema,
         cloudKit: Bool = true
     ) throws -> ModelConfiguration {
-        guard let groupURL = FileManager.default
-            .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
-            throw Error.appGroupUnavailable
-        }
+        let directory = try storeDirectory()
 
         #if DEBUG
         return ModelConfiguration(
             "SageDev",
             schema: schema,
-            url: groupURL.appending(path: "SageDev.sqlite"),
+            url: directory.appending(path: "SageDev.sqlite"),
             cloudKitDatabase: .none
         )
         #else
-        let storeURL = groupURL.appending(path: "Sage.sqlite")
+        let storeURL = directory.appending(path: storeFilename)
         return ModelConfiguration(
             schema: schema,
             url: storeURL,
@@ -117,4 +122,29 @@ public enum SageModelContainer {
         )
         #endif
     }
+
+    private static nonisolated func storeDirectory() throws -> URL {
+        #if os(macOS)
+        let directory = URL.applicationSupportDirectory.appending(path: "Syl", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        return directory
+        #else
+        guard let groupURL = FileManager.default
+            .containerURL(forSecurityApplicationGroupIdentifier: appGroupIdentifier) else {
+            throw Error.appGroupUnavailable
+        }
+        return groupURL
+        #endif
+    }
+
+    #if !DEBUG
+    /// A Mac can switch between iCloud environments, and their records must never mix in one store.
+    private static nonisolated var storeFilename: String {
+        #if os(macOS)
+        CloudKitEnvironment.current == .development ? "Syl-Development.sqlite" : "Syl.sqlite"
+        #else
+        "Sage.sqlite"
+        #endif
+    }
+    #endif
 }

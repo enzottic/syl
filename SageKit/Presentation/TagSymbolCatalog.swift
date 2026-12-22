@@ -16,7 +16,7 @@ public enum TagSymbolCatalog {
     }
 
     public static let sections: [Section] = rawSections
-        .map { Section(id: $0.id, title: $0.title, entries: $0.entries.filter { UIImage(systemName: $0.symbol) != nil }) }
+        .map { Section(id: $0.id, title: $0.title, entries: $0.entries.filter { SystemSymbol.isAvailable($0.symbol) }) }
         .filter { !$0.entries.isEmpty }
 
     public static func sections(matching query: String) -> [Section] {

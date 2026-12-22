@@ -1,7 +1,7 @@
 import Foundation
 import SageKit
 import SwiftData
-import UIKit
+import SwiftUI
 
 nonisolated enum ExpenseImportSource: Equatable, Sendable {
     case backup(ExpenseBackup)

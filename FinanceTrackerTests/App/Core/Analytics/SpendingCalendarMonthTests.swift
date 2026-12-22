@@ -157,6 +157,9 @@ extension SpendingCalendarMonthTests {
         #expect(mixed.days[10].upcomingAmount == 8)
         #expect(mixed.days[10].upcomingExpenses.first?.name == "Second subscription")
         #expect(mixed.days[10].upcomingExpenses.first?.category == .needs)
+        // A day on screen can outlive its rule, so its values can't come from the model.
+        additional.amount = 9
+        #expect(mixed.days[10].amount == 11)
     }
 
     @Test @MainActor

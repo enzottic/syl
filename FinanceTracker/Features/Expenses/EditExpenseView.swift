@@ -38,6 +38,7 @@ struct EditExpenseView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
+        #if os(iOS)
         .background {
             Color.sageBackground
                 .overlay(alignment: .top) {
@@ -49,6 +50,7 @@ struct EditExpenseView: View {
                 SheetDismissAttemptHandler { requestDismissal() }
             }
         }
+        #endif
         .interactiveDismissDisabled(presentation == .sheet && draft.hasChanges)
         .navigationTitle("Edit Expense")
         .navigationBarTitleDisplayMode(.inline)
@@ -70,13 +72,8 @@ struct EditExpenseView: View {
                 }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button { saveItem() } label: {
-                    Text("Save")
-                        .foregroundStyle(Color.sageTint.legibleForeground(in: environment))
-                }
-                .accessibilityIdentifier("save-expense-changes-button")
-                .buttonStyle(.borderedProminent)
-                .tint(.sageTint)
+                saveButton
+                    .accessibilityIdentifier("save-expense-changes-button")
             }
         }
         .alert("Update Recurring Rule?", isPresented: $showingRecurringRuleConfirmation) {
@@ -111,6 +108,19 @@ struct EditExpenseView: View {
         }
     }
 
+    private var saveButton: some View {
+        #if os(macOS)
+        Button("Save") { saveItem() }
+        #else
+        Button { saveItem() } label: {
+            Text("Save")
+                .foregroundStyle(Color.sageTint.legibleForeground(in: environment))
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.sageTint)
+        #endif
+    }
+
     private func requestDismissal(to destination: AppRouter.Destination? = nil) {
         if draft.hasChanges {
             destinationAfterDiscard = destination
@@ -133,6 +143,7 @@ struct EditExpenseView: View {
         let amount: Double
         let recurringRule: RecurringExpenseRule?
         do {
+            guard try modelContext.stillContains(expense) else { throw ExpenseStore.WriteError.expenseNotFound }
             amount = try draft.validate(currencyCode: currencyCode, preserving: expense.amount)
             recurringRule = updateRecurringRule == false ? nil
                 : try RecurringExpenseService(modelContext: modelContext).rule(for: expense)

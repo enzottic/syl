@@ -33,6 +33,7 @@ struct TagGlyphPickerSheet: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
                 .padding(.horizontal)
 
                 switch mode {
@@ -50,6 +51,7 @@ struct TagGlyphPickerSheet: View {
                 }
             }
         }
+        .macSheetSize(width: 440, height: 520)
         .onAppear {
             mode = glyph.symbolValue != nil ? .icon : .emoji
         }

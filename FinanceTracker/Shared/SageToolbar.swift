@@ -17,7 +17,7 @@ struct SageToolbar: ToolbarContent {
             .disabled(isNextDisabled)
         }
 
-        if appRouter.isPad {
+        if appRouter.isWide {
             ToolbarItem(placement: .topBarTrailing) {
                 addButton
             }

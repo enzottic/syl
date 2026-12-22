@@ -24,7 +24,12 @@ public enum SagePreferences {
         if environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1" {
             return UserDefaults(suiteName: "Sage.Isolated.\(UUID().uuidString)")!
         }
+        #if os(macOS)
+        // The Mac app has no extensions to share an app group with.
+        return .standard
+        #else
         return UserDefaults(suiteName: suiteName) ?? .standard
+        #endif
     }()
 
     /// Shared preference keys read across the app, widgets, and intents.

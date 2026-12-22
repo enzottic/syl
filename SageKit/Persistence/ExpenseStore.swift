@@ -233,3 +233,12 @@ public final class ExpenseStore {
         try context.save()
     }
 }
+
+extension ModelContext {
+    /// An agent, a widget, or iCloud can delete an expense that a screen is still showing.
+    /// Saving edits to that expense succeeds without storing anything.
+    public func stillContains(_ expense: Expense) throws -> Bool {
+        let id = expense.persistentModelID
+        return try fetchCount(FetchDescriptor<Expense>(predicate: #Predicate { $0.persistentModelID == id })) > 0
+    }
+}

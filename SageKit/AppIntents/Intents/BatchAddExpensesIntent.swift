@@ -82,6 +82,13 @@ public struct BatchAddExpensesIntent: AppIntent {
         return items
     }
 
+    /// Decimal(string:) alone accepts a valid prefix of "12.50USD" or "1,25".
+    static func parseAmount(_ text: String) -> Decimal? {
+        let number = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard number.wholeMatch(of: #/[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/#) != nil else { return nil }
+        return Decimal(string: number, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
     private struct Row: Decodable {
         let id: String?
         let name: String?
@@ -128,10 +135,7 @@ public struct BatchAddExpensesIntent: AppIntent {
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
             if let text = try? container.decode(String.self) {
-                // Decimal(string:) alone accepts a valid prefix of "12.50USD" or "1,25".
-                let number = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                let valid = number.wholeMatch(of: #/[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/#) != nil
-                value = valid ? Decimal(string: number, locale: Locale(identifier: "en_US_POSIX")) : nil
+                value = BatchAddExpensesIntent.parseAmount(text)
             } else {
                 value = try? container.decode(Decimal.self)
             }

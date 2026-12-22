@@ -1,6 +1,6 @@
 import Foundation
 import SwiftData
-import UIKit
+import SwiftUI
 
 public struct ExpenseBatchItem: Equatable, Sendable {
     public var id: UUID?

@@ -46,6 +46,7 @@ struct EditRecurringRuleSheet: View {
                                 }
                             }
                             .pickerStyle(.menu)
+                            .labelsHidden()
                             .accessibilityIdentifier("recurring-frequency-picker")
                             .tint(.primary)
                         }
@@ -66,16 +67,20 @@ struct EditRecurringRuleSheet: View {
                             .font(.subheadline)
                         }
                     }
+                    #if os(macOS)
+                    .toggleStyle(CardRowToggleStyle())
+                    .padding(.horizontal, 14)
+                    #endif
                     .padding(.horizontal)
                     .padding(.bottom, 8)
                     .animation(reduceMotion ? nil : .default, value: hasEndDate)
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .sheetLeading) {
                     Button("Cancel") { requestDismissal() }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .sheetTrailing) {
                     Button("Save") { saveChanges() }
                 }
             }
@@ -93,6 +98,7 @@ struct EditRecurringRuleSheet: View {
                 Text("Your unsaved recurring expense changes will be lost.")
             }
         }
+        .macSheetSize(width: 480, height: 540)
         .interactiveDismissDisabled(hasChanges)
     }
 

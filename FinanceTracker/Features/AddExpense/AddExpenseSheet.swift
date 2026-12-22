@@ -1,4 +1,3 @@
-import AppIntents
 import OSLog
 import SwiftUI
 import SwiftData
@@ -117,7 +116,7 @@ struct AddExpenseSheet: View {
             do {
                 let parsed = try await ReceiptParser.parse(receipt, tags: allTags)
                 guard !Task.isCancelled else { return }
-                applyReceipt(parsed)
+                draft.apply(parsed, tags: allTags)
             } catch {
                 guard !Task.isCancelled else { return }
                 errorMessage = error.localizedDescription
@@ -188,10 +187,7 @@ struct AddExpenseSheet: View {
     }
 
     private func applySuggestion(_ expense: Expense) {
-        draft.name = expense.name
-        draft.amount = expense.amount
-        draft.category = expense.category
-        draft.tags = expense.tags ?? []
+        draft.apply(expense)
         clearFocus()
     }
 
@@ -257,36 +253,12 @@ struct AddExpenseSheet: View {
         do {
             isSaving = true
             try ExpenseStore(modelContainer: modelContext.container).save(draft, currencyCode: config.ledgerCurrencyCode)
-            if let amount = draft.amount { donateAddExpense(amount: amount) }
+            draft.donateIntent(currencyCode: config.ledgerCurrencyCode)
             dismiss()
             appRouter.showToast(SageToast(message: "Expense saved", kind: .success))
         } catch {
             isSaving = false
-            errorMessage = error is ExpenseEntryDraft.ValidationError || error is ExpenseStore.WriteError
-                ? error.localizedDescription : "Syl could not save this expense. Check available storage and try again."
-        }
-    }
-
-    /// Recurring expenses aren't donated: the Add Expense intent can't describe them.
-    private func donateAddExpense(amount: Double) {
-        guard !draft.isRecurring else { return }
-        let intent = AddExpenseAppIntent(donating: draft, amount: amount, currencyCode: config.ledgerCurrencyCode)
-        Task { _ = try? await IntentDonationManager.shared.donate(intent: intent) }
-    }
-
-    private func applyReceipt(_ parsed: ParsedExpense) {
-        draft.name = parsed.name
-        draft.amount = parsed.price
-        if let rawDate = parsed.date {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-            if let date = formatter.date(from: rawDate) { draft.date = date }
-        }
-        draft.category = ExpenseCategory.allCases.first { $0.rawValue.lowercased() == parsed.category.lowercased() } ?? .needs
-        if let tagName = parsed.tag,
-           let tag = allTags.first(where: { $0.name == tagName && !$0.isHiddenFromExpenseEntry }) {
-            draft.tags = [tag]
+            errorMessage = ExpenseEntryDraft.saveErrorMessage(for: error)
         }
     }
 }

@@ -62,6 +62,59 @@ struct TagEditorSheet: View {
     }
     
     var body: some View {
+        editorLayout
+            .textFieldStyle(.plain)
+            .macSheetSize(width: 420, height: 540)
+            .sheet(isPresented: $showingGlyphPicker) {
+                TagGlyphPickerSheet(glyph: $glyph, tint: color)
+            }
+            .errorAlert("Could not save tag", message: $saveErrorMessage)
+            .confirmationDialog("Discard changes?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
+                Button("Discard Changes", role: .destructive) { dismiss() }
+                    .accessibilityIdentifier("discard-tag-button")
+                Button("Keep Editing", role: .cancel) {}
+                    .accessibilityIdentifier("keep-editing-tag-button")
+            } message: {
+                Text("Your unsaved tag changes will be lost.")
+            }
+            .interactiveDismissDisabled(hasChanges)
+            .onChange(of: glyph) { _, newValue in
+                if case .emoji(let value) = newValue { fallbackEmoji = value }
+            }
+            .onAppear {
+                if let tag = tagToEdit {
+                    name = tag.name
+                    glyph = tag.glyph
+                    fallbackEmoji = tag.emoji
+                    color = Color(tag.uiColor)
+                    hasBudget = tag.budget != nil
+                    budgetText = tag.budget.map { AmountInput.text(for: $0) } ?? ""
+                }
+                initialDraft = currentDraft
+            }
+    }
+
+    #if os(macOS)
+    private var editorLayout: some View {
+        ScrollView {
+            editorContent
+                .padding(.top, 20)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .toggleStyle(CardRowToggleStyle())
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", action: requestDismissal)
+                    .accessibilityIdentifier("cancel-tag-button")
+            }
+            ToolbarItem(placement: .confirmationAction) {
+                Button(isEditing ? "Save Tag" : "Add Tag", action: save)
+                    .disabled(!canSave)
+            }
+        }
+    }
+    #else
+    private var editorLayout: some View {
         VStack(spacing: 24) {
             HStack {
                 Button("Cancel") { requestDismissal() }
@@ -76,38 +129,7 @@ struct TagEditorSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
 
-            Button {
-                guard canSave else { return }
-                let currencyCode = config.ledgerCurrencyCode
-                let resolvedBudget = parsedBudget
-                if hasBudget {
-                    guard let resolvedBudget,
-                          resolvedBudget == tagToEdit?.budget || MonetaryAmount.isValid(resolvedBudget, currencyCode: currencyCode, requiresPositive: true) else {
-                        saveErrorMessage = budgetValidationMessage
-                        return
-                    }
-                }
-                let stored = storedGlyphFields
-                do {
-                    if let tag = tagToEdit {
-                        tag.name = name
-                        tag.uiColor = UIColor(color)
-                        tag.emoji = stored.emoji
-                        tag.symbolName = stored.symbolName
-                        tag.budget = resolvedBudget
-                        try modelContext.save()
-                    } else {
-                        let newExpenseTag = ExpenseTag(name: name, uiColor: UIColor(color), emoji: stored.emoji, symbolName: stored.symbolName, budget: resolvedBudget)
-                        modelContext.insert(newExpenseTag)
-                        try modelContext.save()
-                        onTagAdded?(newExpenseTag)
-                    }
-                    dismiss()
-                } catch {
-                    modelContext.rollback()
-                    saveErrorMessage = "Syl could not save this tag. Check available storage and try again."
-                }
-            } label: {
+            Button(action: save) {
                 Text(isEditing ? "Save Tag" : "Add Tag")
                     .font(.headline)
                     .foregroundStyle(canSave ? Color.black : Color.secondary)
@@ -121,34 +143,8 @@ struct TagEditorSheet: View {
             .padding(.bottom, 8)
         }
         .padding(.top)
-        .sheet(isPresented: $showingGlyphPicker) {
-            TagGlyphPickerSheet(glyph: $glyph, tint: color)
-        }
-        .errorAlert("Could not save tag", message: $saveErrorMessage)
-        .confirmationDialog("Discard changes?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
-            Button("Discard Changes", role: .destructive) { dismiss() }
-                .accessibilityIdentifier("discard-tag-button")
-            Button("Keep Editing", role: .cancel) {}
-                .accessibilityIdentifier("keep-editing-tag-button")
-        } message: {
-            Text("Your unsaved tag changes will be lost.")
-        }
-        .interactiveDismissDisabled(hasChanges)
-        .onChange(of: glyph) { _, newValue in
-            if case .emoji(let value) = newValue { fallbackEmoji = value }
-        }
-        .onAppear {
-            if let tag = tagToEdit {
-                name = tag.name
-                glyph = tag.glyph
-                fallbackEmoji = tag.emoji
-                color = Color(tag.uiColor)
-                hasBudget = tag.budget != nil
-                budgetText = tag.budget.map { AmountInput.text(for: $0) } ?? ""
-            }
-            initialDraft = currentDraft
-        }
     }
+    #endif
 
     private var editorContent: some View {
         VStack(spacing: 24) {
@@ -164,6 +160,7 @@ struct TagEditorSheet: View {
                             .background(Circle().fill(color.quaternary))
                             .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
                     .accessibilityLabel("Choose tag icon")
                     .accessibilityValue(glyph.symbolValue.map { TagSymbolCatalog.accessibilityName(for: $0) } ?? glyph.emojiValue ?? "")
 
@@ -260,6 +257,39 @@ struct TagEditorSheet: View {
         }
         .padding(.bottom)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: hasBudget)
+    }
+
+    private func save() {
+        guard canSave else { return }
+        let currencyCode = config.ledgerCurrencyCode
+        let resolvedBudget = parsedBudget
+        if hasBudget {
+            guard let resolvedBudget,
+                  resolvedBudget == tagToEdit?.budget || MonetaryAmount.isValid(resolvedBudget, currencyCode: currencyCode, requiresPositive: true) else {
+                saveErrorMessage = budgetValidationMessage
+                return
+            }
+        }
+        let stored = storedGlyphFields
+        do {
+            if let tag = tagToEdit {
+                tag.name = name
+                tag.uiColor = UIColor(color)
+                tag.emoji = stored.emoji
+                tag.symbolName = stored.symbolName
+                tag.budget = resolvedBudget
+                try modelContext.save()
+            } else {
+                let newExpenseTag = ExpenseTag(name: name, uiColor: UIColor(color), emoji: stored.emoji, symbolName: stored.symbolName, budget: resolvedBudget)
+                modelContext.insert(newExpenseTag)
+                try modelContext.save()
+                onTagAdded?(newExpenseTag)
+            }
+            dismiss()
+        } catch {
+            modelContext.rollback()
+            saveErrorMessage = "Syl could not save this tag. Check available storage and try again."
+        }
     }
 
     private var currentDraft: TagDraft {

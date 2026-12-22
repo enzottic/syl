@@ -69,7 +69,7 @@ struct BudgetSettingsSection: View {
             }
         }
         .gradientBackground()
-        .navigationTitle("Budget and Allocation")
+        .navigationTitle("Budget")
         .navigationBarTitleDisplayMode(.inline)
         .alert("Change Ledger Currency?", isPresented: $pendingCurrencyCode.isPresent(), presenting: pendingCurrencyCode) { code in
             Button("Change Currency") {

@@ -1,5 +1,4 @@
 import Foundation
-import UIKit
 
 /// Dashboard widgets and their stable preference identifiers.
 enum DashboardWidget: String, CaseIterable, Identifiable {
@@ -9,7 +8,7 @@ enum DashboardWidget: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     static var defaultOrder: [Self] {
-        defaultOrder(isPad: UIDevice.current.userInterfaceIdiom == .pad)
+        defaultOrder(isPad: LayoutIdiom.isWide)
     }
 
     static func defaultOrder(isPad: Bool) -> [Self] {

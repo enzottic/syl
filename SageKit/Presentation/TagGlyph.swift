@@ -19,7 +19,7 @@ public enum TagGlyph: Hashable {
 public extension ExpenseTag {
     /// A synced symbol may require a newer OS, so fall back to the saved emoji.
     var glyph: TagGlyph {
-        if let symbolName, UIImage(systemName: symbolName) != nil {
+        if let symbolName, SystemSymbol.isAvailable(symbolName) {
             return .symbol(symbolName)
         }
         return .emoji(emoji)

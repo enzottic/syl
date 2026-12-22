@@ -7,10 +7,19 @@ nonisolated struct SpendingCalendarMonth {
         let id: String
         let rule: RecurringExpenseRule
         let date: Date
+        // SwiftUI can redraw a day after its rule is deleted, when reading the rule would crash.
+        let name: String
+        let amount: Double
+        let category: ExpenseCategory
 
-        var name: String { rule.name }
-        var amount: Double { rule.amount }
-        var category: ExpenseCategory { rule.category }
+        init(id: String, rule: RecurringExpenseRule, date: Date) {
+            self.id = id
+            self.rule = rule
+            self.date = date
+            name = rule.name
+            amount = rule.amount
+            category = rule.category
+        }
     }
 
     struct Day: Identifiable {

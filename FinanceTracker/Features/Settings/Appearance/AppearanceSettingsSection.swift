@@ -67,9 +67,9 @@ struct AppearanceSettingsSection: View {
     func appearanceFill(_ appearance: AppConfiguration.Appearance) -> UIColor {
         switch appearance {
         case .light:
-            return UIColor(.sageBackground).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light))
+            return UIColor(.sageBackground).resolved(for: .light)
         case .dark:
-            return UIColor(.sageBackground).resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark))
+            return UIColor(.sageBackground).resolved(for: .dark)
         case .system: return .darkGray
         }
     }

@@ -21,6 +21,7 @@ struct RecurringExpensesSettingsSection: View {
                     systemImage: "arrow.trianglehead.clockwise",
                     description: Text("Turn on Recurring when adding an expense to manage its schedule here.")
                 )
+                .frame(maxWidth: .infinity)
             } else {
                 ForEach(upcoming) { item in
                     let rule = item.rule

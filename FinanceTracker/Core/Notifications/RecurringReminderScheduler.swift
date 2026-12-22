@@ -90,7 +90,7 @@ final class RecurringReminderScheduler {
         var owned = requests.filter { RecurringReminderPlan.owns($0.identifier) }
         
         let capacity = min(60, max(0, 64 - (requests.count - owned.count)))
-        let authorized = status == .authorized || status == .provisional || status == .ephemeral
+        let authorized = status.allowsDelivery
 
         if !inputs.enabled || !authorized {
             removePending(owned.map(\.identifier))

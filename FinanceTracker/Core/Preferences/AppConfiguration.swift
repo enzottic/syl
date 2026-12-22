@@ -186,13 +186,15 @@ final class AppConfiguration {
     init(
         defaults: UserDefaults,
         supportsCloudSync: Bool = SageModelContainer.supportsCloudSync,
+        cloudEnvironment: CloudKitEnvironment = .current,
         makeCloudStore: (() -> any CloudPreferenceStore)? = nil,
         notificationCenter: NotificationCenter = .default
     ) {
         self.defaults = defaults
         self.supportsCloudSync = supportsCloudSync
         preferenceSync = PreferenceSyncService(
-            isEnabled: { supportsCloudSync },
+            // The key-value store has no Development copy, so test builds would change the real app's settings.
+            isEnabled: { supportsCloudSync && cloudEnvironment == .production },
             makeStore: makeCloudStore,
             notificationCenter: notificationCenter
         )

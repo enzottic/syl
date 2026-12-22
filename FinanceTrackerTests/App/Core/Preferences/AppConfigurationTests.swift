@@ -95,6 +95,19 @@ struct AppConfigurationTests {
 
     #if DEBUG
     @Test
+    func developmentCloudBuildsNeverTouchSyncedPreferences() throws {
+        let fixture = try Fixture(supportsCloudSync: true)
+        let config = AppConfiguration(
+            defaults: fixture.defaults, supportsCloudSync: true, cloudEnvironment: .development,
+            makeCloudStore: { fixture.acquisitions += 1; return fixture.cloud }, notificationCenter: fixture.notifications
+        )
+        config.ledgerCurrencyCode = "GBP"
+        config.recheckPreferences()
+        #expect(fixture.acquisitions == 0)
+        #expect(fixture.cloud.operations.isEmpty)
+    }
+
+    @Test
     func devDefaultsIgnoreLegacySyncFlagsAndPreserveProductionState() throws {
         let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
         fixture.defaults.set(true, forKey: "isCloudSyncEnabled")

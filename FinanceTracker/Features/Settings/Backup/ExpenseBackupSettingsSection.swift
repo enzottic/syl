@@ -118,6 +118,7 @@ private struct ImportReview: View {
                     ProgressView("Preparing import")
                 }
             }
+            .formStyle(.grouped)
             .navigationTitle("Review Import")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -130,6 +131,7 @@ private struct ImportReview: View {
                 }
             }
         }
+        .macSheetSize(width: 480, height: 480)
         .interactiveDismissDisabled(importTask != nil)
         .task {
             guard plan == nil, errorMessage == nil else { return }

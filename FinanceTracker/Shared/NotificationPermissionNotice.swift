@@ -3,6 +3,14 @@ import SwiftUI
 struct NotificationPermissionNotice: View {
     @Environment(\.openURL) private var openURL
 
+    private static var settingsURL: URL? {
+        #if os(macOS)
+        URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+        #else
+        URL(string: UIApplication.openNotificationSettingsURLString)
+        #endif
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 8) {
@@ -12,7 +20,7 @@ struct NotificationPermissionNotice: View {
                 Text("Notifications are off for Syl. Reminders can’t be delivered until you allow notifications in Settings.")
             }
             Button("Open Settings") {
-                guard let url = URL(string: UIApplication.openNotificationSettingsURLString) else { return }
+                guard let url = Self.settingsURL else { return }
                 openURL(url)
             }
             .frame(maxWidth: .infinity, alignment: .center)

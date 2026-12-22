@@ -68,7 +68,7 @@ struct ExpenseCalendarWidget: View {
         return Button {
             selectedDate = day.date
         } label: {
-            DashboardDateTile(day: day, style: .month(amount: calendarAmount(day.amount)), isSelected: isSelected)
+            DashboardDateTile(day: day, style: .month(amount: day.amount.tileAmount(code: config.ledgerCurrencyCode)), isSelected: isSelected)
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
@@ -102,10 +102,12 @@ struct ExpenseCalendarWidget: View {
         }
         return "\(day.amount.currencyString(code: config.ledgerCurrencyCode)) spent\(isToday ? ", Today" : "")"
     }
+}
 
-    private func calendarAmount(_ amount: Double) -> String {
-        let rounded = amount.rounded(.up)
-        let code = config.ledgerCurrencyCode
+extension Double {
+    /// Short enough for a calendar tile, such as "$1.7K".
+    func tileAmount(code: String) -> String {
+        let rounded = rounded(.up)
         if abs(rounded) >= 1_000 {
             return rounded.formatted(
                 .currency(code: code)

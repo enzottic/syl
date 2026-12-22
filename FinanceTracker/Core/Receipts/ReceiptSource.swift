@@ -1,21 +1,31 @@
+#if os(iOS)
 import Photos
 import PhotosUI
+#endif
 import SwiftUI
+
+#if os(macOS)
+typealias ReceiptImage = NSImage
+#else
+typealias ReceiptImage = UIImage
+#endif
 
 enum ReceiptSource: Equatable {
     case file(Data)
+    #if os(iOS)
     case photo(PhotosPickerItem)
     case asset(PHAsset)
-    case camera(UIImage)
+    case camera(ReceiptImage)
+    #endif
 
-    func image() async throws -> UIImage {
+    func image() async throws -> ReceiptImage {
+        #if os(iOS)
         let data: Data?
         switch self {
         case .camera(let image):
             return image
         case .file(let bytes):
-            guard let image = UIImage(data: bytes) else { throw ReceiptParserError.invalidFile }
-            return image
+            return try Self.fileImage(bytes)
         case .photo(let item):
             data = try await item.loadTransferable(type: Data.self)
         case .asset(let asset):
@@ -29,7 +39,17 @@ enum ReceiptSource: Equatable {
             }
         }
         try Task.checkCancellation()
-        guard let data, let image = UIImage(data: data) else { throw ReceiptParserError.invalidPhoto }
+        guard let data, let image = ReceiptImage(data: data) else { throw ReceiptParserError.invalidPhoto }
+        return image
+        #else
+        switch self {
+        case .file(let bytes): return try Self.fileImage(bytes)
+        }
+        #endif
+    }
+
+    private static func fileImage(_ data: Data) throws -> ReceiptImage {
+        guard let image = ReceiptImage(data: data) else { throw ReceiptParserError.invalidFile }
         return image
     }
 }

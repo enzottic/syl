@@ -9,7 +9,7 @@ struct DashboardWidgetOrderSheet: View {
 
     var body: some View {
         NavigationStack {
-            SageList {
+            List {
                 Section {
                     ForEach(order) { widget in
                         Label {
@@ -58,7 +58,9 @@ struct DashboardWidgetOrderSheet: View {
                 .moveDisabled(true)
             }
             .background(.sageBackground)
+            #if os(iOS)
             .environment(\.editMode, .constant(.active))
+            #endif
             .navigationTitle("Reorder Widgets")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -68,6 +70,7 @@ struct DashboardWidgetOrderSheet: View {
             }
         }
         .tint(.sageTint)
+        .macSheetSize(width: 420, height: 480)
         .presentationSizing(.form)
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)

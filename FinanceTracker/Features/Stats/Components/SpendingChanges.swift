@@ -25,6 +25,7 @@ struct SpendingChanges: View {
             Text("By category").tag(true)
         }
         .pickerStyle(.segmented)
+        .labelsHidden()
         .onChange(of: byCategory) { expandedRow = nil }
 
         VStack(alignment: .leading, spacing: 0) {
@@ -195,6 +196,7 @@ struct SpendingChanges: View {
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(.rect)
         }
+        .buttonStyle(.borderless)
         .accessibilityIdentifier("spending-tags-toggle")
     }
 }

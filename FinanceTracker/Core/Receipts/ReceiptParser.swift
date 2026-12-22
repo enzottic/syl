@@ -1,6 +1,10 @@
 import FoundationModels
 import SageKit
+#if os(macOS)
+import AppKit
+#else
 import UIKit
+#endif
 #if compiler(<6.4)
 import Vision
 #endif
@@ -44,7 +48,7 @@ enum ReceiptParser {
     }
 
     #if compiler(<6.4)
-    private static func recognizeText(in image: UIImage) async throws -> String {
+    private static func recognizeText(in image: ReceiptImage) async throws -> String {
         guard let data = image.pngData() else { throw ReceiptParserError.imageEncodingFailed }
         var request = RecognizeTextRequest()
         request.recognitionLevel = .accurate

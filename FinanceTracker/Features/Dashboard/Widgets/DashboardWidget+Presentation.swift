@@ -33,10 +33,7 @@ enum DashboardCardStyle {
     )
 
     private static func adaptive(light: UIColor, dark: UIColor) -> Color {
-        Color(uiColor: UIColor { traits in
-            if traits.accessibilityContrast == .high { return .label }
-            return traits.userInterfaceStyle == .dark ? dark : light
-        })
+        Color(uiColor: .adaptive(light: light, dark: dark, increasedContrast: .label))
     }
 }
 

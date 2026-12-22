@@ -44,10 +44,12 @@ struct WhatsNewSheet: View {
                     .background(.sage)
                     .clipShape(.rect(cornerRadius: 15))
             }
+            .buttonStyle(.borderless)
             .padding(.horizontal, 32)
             .padding(.bottom, 32)
         }
         .background(Color.sageBackground)
+        .macSheetSize(width: 460, height: 560)
     }
 
     private var header: some View {

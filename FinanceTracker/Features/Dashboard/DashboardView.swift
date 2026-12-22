@@ -13,13 +13,29 @@ struct DashboardView: View {
         NavigationStack(path: $appRouter.homePath) {
             // Wrapper around the whole dashboard.
             // When selectedMonth changes all the SwiftData queries in MonthlyDashboard refresh
-            MonthlyDashboard(month: selectedMonth, referenceDate: referenceDate)
+            MonthlyDashboard(selectedMonth: $selectedMonth, referenceDate: referenceDate)
                 .navigationTitle(horizontalSizeClass == .regular ? "" : selectedMonth.formatted(.dateTime.month(.wide).year()))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbarBackground(.hidden, for: .navigationBar)
                 .background(.sageBackground)
                 .toolbar {
+                    if horizontalSizeClass != .regular {
+                        ToolbarItem(placement: .title) {
+                            MonthPickerButton(month: $selectedMonth, allowsFutureMonths: false)
+                                .accessibilityIdentifier("dashboard-month-picker")
+                        }
+                    }
                     SageToolbar(month: $selectedMonth, isNextDisabled: isCurrent)
+                    #if os(macOS)
+                    // The dashboard scrolls under the toolbar, so keep the add button clear of its scroll bar.
+                    // Padding the button would stretch its background instead.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Color.clear
+                            .frame(width: 1, height: 1)
+                            .accessibilityHidden(true)
+                    }
+                    .sharedBackgroundVisibility(.hidden)
+                    #endif
                 }
                 .detailRouteDestinations(in: .home)
                 .onChange(of: referenceDate) { previous, current in
@@ -40,10 +56,13 @@ private struct MonthlyDashboard: View {
     @Query private var comparisonWindow: [Expense]
     @Query private var recurringRules: [RecurringExpenseRule]
     @Query private var scheduledExpenses: [Expense]
+    @Binding var selectedMonth: Date
     let month: DateInterval
     let referenceDate: Date
 
-    init(month: Date, referenceDate: Date) {
+    init(selectedMonth: Binding<Date>, referenceDate: Date) {
+        _selectedMonth = selectedMonth
+        let month = selectedMonth.wrappedValue
         let calendar = Calendar.current
         let interval = calendar.dateInterval(of: .month, for: month)!
         let previous = calendar.date(byAdding: .month, value: -1, to: interval.start)!
@@ -104,7 +123,7 @@ private struct MonthlyDashboard: View {
                 SpendingTrendsWidget(month: month)
             }
         } header: {
-            MonthlyOverviewHeader(month: month.start, totalSpent: totals.total)
+            MonthlyOverviewHeader(month: $selectedMonth, totalSpent: totals.total)
         } comparison: {
             SpendingComparisonLink(comparison: comparison)
         }

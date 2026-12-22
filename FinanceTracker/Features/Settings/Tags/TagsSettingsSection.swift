@@ -167,21 +167,24 @@ struct TagsSettingsSection: View {
         .tint(.primary)
         .contextMenu {
             visibilityButton(for: tag)
+            Button("Delete", systemImage: "trash", role: .destructive) { requestDeletion(of: tag) }
         }
         .swipeActions {
             // A destructive swipe would hide the row before the user confirms deletion.
-            Button("Delete") {
-                if (tag.taggedExpenses ?? []).isEmpty {
-                    deleteTag(tag)
-                } else {
-                    tagPendingDelete = tag
-                }
-            }
-            .tint(.red)
+            Button("Delete") { requestDeletion(of: tag) }
+                .tint(.red)
             visibilityButton(for: tag)
                 .tint(.indigo)
         }
         .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+    }
+
+    private func requestDeletion(of tag: ExpenseTag) {
+        if (tag.taggedExpenses ?? []).isEmpty {
+            deleteTag(tag)
+        } else {
+            tagPendingDelete = tag
+        }
     }
 
     private func deleteTag(_ tag: ExpenseTag) {
