@@ -6,7 +6,7 @@ struct CategoryUtilizationWidget: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.categoryColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var expandedCategory: ExpenseCategory?
+//    @State private var expandedCategory: ExpenseCategory?
     let month: Date
     let totals: SpendingTotals
 
@@ -18,7 +18,7 @@ struct CategoryUtilizationWidget: View {
             }
         }
         .buttonStyle(.plain)
-        .onChange(of: month) { expandedCategory = nil }
+//        .onChange(of: month) { expandedCategory = nil }
     }
 
     private var budgetSummary: Text {
@@ -34,7 +34,6 @@ struct CategoryUtilizationWidget: View {
         let status = BudgetStatus(spent: spent, budget: budget, goal: category.budgetGoal)
         let utilization = status.hasBudget ? spent / budget : 0
         let code = config.ledgerCurrencyCode
-        let expanded = expandedCategory == category
         let color = category.color(in: colors)
         let tint = status.isOverBudget ? DashboardCardStyle.warning : color
         let value = Text(spent.budgetCurrencyString(code: code))
@@ -49,25 +48,21 @@ struct CategoryUtilizationWidget: View {
 
         return VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(reduceMotion ? nil : .smooth(duration: 0.22)) {
-                    expandedCategory = expanded ? nil : category
-                }
+                appRouter.homePath.append(.categoryDetail(category, month))
             } label: {
                 DashboardRow(glyph: .symbol(category.symbolName), color: color) {
                     VStack(alignment: .leading, spacing: 8) {
                         DashboardPair {
                             HStack(spacing: 4) {
                                 Text(category.rawValue).font(DashboardCardStyle.row)
-                                Image(systemName: expanded ? "chevron.down" : "chevron.forward")
-                                    .font(DashboardCardStyle.axis)
-                                    .foregroundStyle(DashboardCardStyle.secondary)
-                                    .accessibilityHidden(true)
                             }
                         } trailing: {
                             amounts
                         }
+                        
                         progressBar(utilization, tint: tint)
-                        if status.isOverBudget && !expanded {
+                        
+                        if status.isOverBudget {
                             statusLabel.font(DashboardCardStyle.action)
                                 .foregroundStyle(DashboardCardStyle.warning)
                                 .accessibilityHidden(true)
@@ -78,27 +73,6 @@ struct CategoryUtilizationWidget: View {
             }
             .accessibilityIdentifier("dashboard-category-\(category.rawValue)")
             .accessibilityValue(statusLabel)
-            .accessibilityHint(expanded ? "Hide budget details" : "Show budget details")
-
-            if expanded {
-                Button {
-                    appRouter.homePath.append(.categoryDetail(category, month))
-                } label: {
-                    DashboardPair {
-                        let share = utilization.formatted(.percent.precision(.fractionLength(0)))
-                        let progress = category == .savings ? Text("\(share) saved") : Text("\(share) used")
-                        let summary = status.hasBudget ? Text("\(statusLabel) · \(progress)") : statusLabel
-                        summary.font(DashboardCardStyle.detail)
-                            .foregroundStyle(status.isOverBudget ? DashboardCardStyle.warning : DashboardCardStyle.secondary)
-                    } trailing: {
-                        Text("Details").font(DashboardCardStyle.action).foregroundStyle(.sageTint)
-                    }
-                    .padding(.leading, DashboardCardStyle.tileSize + DashboardCardStyle.spacing)
-                    .frame(minHeight: 44)
-                    .contentShape(.rect)
-                }
-                .accessibilityIdentifier("dashboard-category-details-\(category.rawValue)")
-            }
         }
     }
 

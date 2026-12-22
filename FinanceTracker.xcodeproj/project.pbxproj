@@ -17,11 +17,11 @@
 		C6B09FD32E92CF5200899162 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C6B09FD22E92CF5200899162 /* WidgetKit.framework */; };
 		C6B09FD52E92CF5200899162 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C6B09FD42E92CF5200899162 /* SwiftUI.framework */; };
 		C6B09FE42E92CF5400899162 /* FinanceTrackerWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C6B09FD02E92CF5200899162 /* FinanceTrackerWidgetExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		C6ED82C23053ADE4004DE5F2 /* FinanceTrackerWatch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = C6ED82B83053ADE3004DE5F2 /* FinanceTrackerWatch Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		C6B1D6100000000000000007 /* SageKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C68EEE0F2FD7C7E8003C4FD6 /* SageKit.framework */; };
 		C6B1D6200000000000000008 /* SageKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C68EEE0F2FD7C7E8003C4FD6 /* SageKit.framework */; };
 		C6B1D6200000000000000009 /* SageKit.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C68EEE0F2FD7C7E8003C4FD6 /* SageKit.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C6B1D6200000000000000021 /* syl-mcp in Embed Agent Helper */ = {isa = PBXBuildFile; productRef = C6B1D6200000000000000024 /* syl-mcp */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		C6ED82C23053ADE4004DE5F2 /* FinanceTrackerWatch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = C6ED82B83053ADE3004DE5F2 /* FinanceTrackerWatch Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -67,13 +67,6 @@
 			remoteGlobalIDString = C6B09FCF2E92CF5200899162;
 			remoteInfo = FinanceTrackerWidgetExtension;
 		};
-		C6ED82C03053ADE4004DE5F2 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = C66031BE2E8073C60078DD15 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = C6ED82B73053ADE3004DE5F2;
-			remoteInfo = "FinanceTrackerWatch Watch App";
-		};
 		C6B1D6100000000000000009 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = C66031BE2E8073C60078DD15 /* Project object */;
@@ -87,6 +80,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = C68EEE0E2FD7C7E8003C4FD6;
 			remoteInfo = SageKit;
+		};
+		C6ED82C03053ADE4004DE5F2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C66031BE2E8073C60078DD15 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C6ED82B73053ADE3004DE5F2;
+			remoteInfo = "FinanceTrackerWatch Watch App";
 		};
 /* End PBXContainerItemProxy section */
 
@@ -134,17 +134,6 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C6ED82C63053ADE4004DE5F2 /* Embed Watch Content */ = {
-			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
-			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
-			dstSubfolderSpec = 16;
-			files = (
-				C6ED82C23053ADE4004DE5F2 /* FinanceTrackerWatch Watch App.app in Embed Watch Content */,
-			);
-			name = "Embed Watch Content";
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		C6B1D6200000000000000007 /* Embed Frameworks */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -167,6 +156,17 @@
 			name = "Embed Agent Helper";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C6ED82C63053ADE4004DE5F2 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				C6ED82C23053ADE4004DE5F2 /* FinanceTrackerWatch Watch App.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -181,11 +181,11 @@
 		C6B09FD02E92CF5200899162 /* FinanceTrackerWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = FinanceTrackerWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		C6B09FD22E92CF5200899162 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		C6B09FD42E92CF5200899162 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		C6B1D6100000000000000001 /* SylMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SylMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C6B1D6200000000000000001 /* Syl Dev.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Syl Dev.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		C6C7FEC530366B730069EF5D /* FinanceTracker-Dev.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = "FinanceTracker-Dev.xctestplan"; sourceTree = "<group>"; };
 		C6E6BEEF302E3A40000C3CE7 /* FinanceTracker.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = FinanceTracker.xctestplan; sourceTree = "<group>"; };
 		C6ED82B83053ADE3004DE5F2 /* FinanceTrackerWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "FinanceTrackerWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
-		C6B1D6100000000000000001 /* SylMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SylMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		C6B1D6200000000000000001 /* Syl.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Syl.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -278,14 +278,6 @@
 			);
 			target = C6B09FCF2E92CF5200899162 /* FinanceTrackerWidgetExtension */;
 		};
-		C6ED84A43053BCE7004DE5F2 /* Exceptions for "SageKit" folder in "FinanceTrackerWatch Watch App" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Models/BudgetStatus.swift,
-				WatchSync/WatchSnapshot.swift,
-			);
-			target = C6ED82B73053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */;
-		};
 		C6B1D610000000000000000D /* Exceptions for "FinanceTrackerTests" folder in "SylMacTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -357,6 +349,14 @@
 			);
 			target = C6B1D6100000000000000003 /* SylMacTests */;
 		};
+		C6ED84A43053BCE7004DE5F2 /* Exceptions for "SageKit" folder in "FinanceTrackerWatch Watch App" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Models/BudgetStatus.swift,
+				WatchSync/WatchSnapshot.swift,
+			);
+			target = C6ED82B73053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -386,8 +386,8 @@
 			exceptions = (
 				C61F44AA2F00D5360033F8B6 /* Exceptions for "FinanceTracker" folder in "FinanceTracker" target */,
 				C60908063000000100000001 /* Exceptions for "FinanceTracker" folder in "FinanceTrackerTests" target */,
-				C61009063000000100000001 /* Exceptions for "FinanceTracker" folder in "FinanceTrackerWatch Watch App" target */,
 				C6B1D620000000000000000F /* Exceptions for "FinanceTracker" folder in "SylMac" target */,
+				C61009063000000100000001 /* Exceptions for "FinanceTracker" folder in "FinanceTrackerWatch Watch App" target */,
 			);
 			path = FinanceTracker;
 			sourceTree = "<group>";
@@ -397,9 +397,9 @@
 			exceptions = (
 				C68EEE1C2FD7C7FC003C4FD6 /* Exceptions for "SageKit" folder in "FinanceTracker" target */,
 				C68EEE1D2FD7C7FC003C4FD6 /* Exceptions for "SageKit" folder in "FinanceTrackerWidgetExtension" target */,
+				C6B1D6200000000000000011 /* Exceptions for "SageKit" folder in "SylMac" target */,
 				C6ED84A43053BCE7004DE5F2 /* Exceptions for "SageKit" folder in "FinanceTrackerWatch Watch App" target */,
 				C61109060000000000000006 /* Exceptions for "SageKit" folder in "FinanceTrackerWatchWidget" target */,
-				C6B1D6200000000000000011 /* Exceptions for "SageKit" folder in "SylMac" target */,
 			);
 			path = SageKit;
 			sourceTree = "<group>";
@@ -417,11 +417,6 @@
 			path = FinanceTrackerWidget;
 			sourceTree = "<group>";
 		};
-		C6ED82B93053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "FinanceTrackerWatch Watch App";
-			sourceTree = "<group>";
-		};
 		C6B1D6100000000000000002 /* SylMacTests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = SylMacTests;
@@ -434,6 +429,11 @@
 				C6B1D6200000000000000025 /* Exceptions for "SylMac" folder in "SylMacTests" target */,
 			);
 			path = SylMac;
+			sourceTree = "<group>";
+		};
+		C6ED82B93053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "FinanceTrackerWatch Watch App";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -487,13 +487,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C6ED82B53053ADE3004DE5F2 /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		C6B1D6100000000000000005 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -507,6 +500,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				C6B1D6200000000000000008 /* SageKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6ED82B53053ADE3004DE5F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -543,7 +543,7 @@
 				C62400032FFF002400000003 /* FinanceTrackerTests.xctest */,
 				C6A55E000000000000000001 /* FinanceTrackerUITests.xctest */,
 				C68EEE0F2FD7C7E8003C4FD6 /* SageKit.framework */,
-				C6B1D6200000000000000001 /* Syl.app */,
+				C6B1D6200000000000000001 /* Syl Dev.app */,
 				C6B1D6100000000000000001 /* SylMacTests.xctest */,
 				C6ED82B83053ADE3004DE5F2 /* FinanceTrackerWatch Watch App.app */,
 				C61109060000000000000002 /* FinanceTrackerWatchWidget.appex */,
@@ -716,31 +716,6 @@
 			productReference = C6B09FD02E92CF5200899162 /* FinanceTrackerWidgetExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		C6ED82B73053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = C6ED82C33053ADE4004DE5F2 /* Build configuration list for PBXNativeTarget "FinanceTrackerWatch Watch App" */;
-			buildPhases = (
-				C6ED82B43053ADE3004DE5F2 /* Sources */,
-				C6ED82B53053ADE3004DE5F2 /* Frameworks */,
-				C6ED82B63053ADE3004DE5F2 /* Resources */,
-				C61109060000000000000005 /* Embed Watch App Extensions */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-				C61109060000000000000010 /* PBXTargetDependency */,
-			);
-			fileSystemSynchronizedGroups = (
-				C6110906000000000000000B /* WatchShared */,
-				C6ED82B93053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */,
-			);
-			name = "FinanceTrackerWatch Watch App";
-			packageProductDependencies = (
-			);
-			productName = "FinanceTrackerWatch Watch App";
-			productReference = C6ED82B83053ADE3004DE5F2 /* FinanceTrackerWatch Watch App.app */;
-			productType = "com.apple.product-type.application";
-		};
 		C6B1D6100000000000000003 /* SylMacTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = C6B1D610000000000000000A /* Build configuration list for PBXNativeTarget "SylMacTests" */;
@@ -788,7 +763,32 @@
 			packageProductDependencies = (
 			);
 			productName = SylMac;
-			productReference = C6B1D6200000000000000001 /* Syl.app */;
+			productReference = C6B1D6200000000000000001 /* Syl Dev.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C6ED82B73053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C6ED82C33053ADE4004DE5F2 /* Build configuration list for PBXNativeTarget "FinanceTrackerWatch Watch App" */;
+			buildPhases = (
+				C6ED82B43053ADE3004DE5F2 /* Sources */,
+				C6ED82B53053ADE3004DE5F2 /* Frameworks */,
+				C6ED82B63053ADE3004DE5F2 /* Resources */,
+				C61109060000000000000005 /* Embed Watch App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C61109060000000000000010 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				C6110906000000000000000B /* WatchShared */,
+				C6ED82B93053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */,
+			);
+			name = "FinanceTrackerWatch Watch App";
+			packageProductDependencies = (
+			);
+			productName = "FinanceTrackerWatch Watch App";
+			productReference = C6ED82B83053ADE3004DE5F2 /* FinanceTrackerWatch Watch App.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -902,13 +902,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C6ED82B63053ADE3004DE5F2 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		C6B1D6100000000000000006 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -917,6 +910,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C6B1D6200000000000000006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6ED82B63053ADE3004DE5F2 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -968,13 +968,6 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		C6ED82B43053ADE3004DE5F2 /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		C6B1D6100000000000000004 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -983,6 +976,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		C6B1D6200000000000000004 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6ED82B43053ADE3004DE5F2 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -1023,11 +1023,6 @@
 			target = C6B09FCF2E92CF5200899162 /* FinanceTrackerWidgetExtension */;
 			targetProxy = C6B09FE22E92CF5400899162 /* PBXContainerItemProxy */;
 		};
-		C6ED82C13053ADE4004DE5F2 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = C6ED82B73053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */;
-			targetProxy = C6ED82C03053ADE4004DE5F2 /* PBXContainerItemProxy */;
-		};
 		C6B1D6100000000000000008 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = C68EEE0E2FD7C7E8003C4FD6 /* SageKit */;
@@ -1042,6 +1037,11 @@
 			isa = PBXTargetDependency;
 			productRef = C6B1D6200000000000000024 /* syl-mcp */;
 		};
+		C6ED82C13053ADE4004DE5F2 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C6ED82B73053ADE3004DE5F2 /* FinanceTrackerWatch Watch App */;
+			targetProxy = C6ED82C03053ADE4004DE5F2 /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -1051,7 +1051,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = WatchShared/Watch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2XM9FQAP3J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FinanceTrackerWatchWidget/Info.plist;
@@ -1061,7 +1061,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "me.enzottic.FinanceTracker-debug.watchkitapp.widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1081,7 +1081,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = WatchShared/Watch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2XM9FQAP3J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FinanceTrackerWatchWidget/Info.plist;
@@ -1091,7 +1091,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = me.enzottic.FinanceTracker.watchkitapp.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
@@ -1296,7 +1296,7 @@
 				CODE_SIGN_ENTITLEMENTS = "FinanceTracker/FinanceTracker-Dev.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2XM9FQAP3J;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1320,7 +1320,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "me.enzottic.FinanceTracker-debug";
 				PRODUCT_NAME = Sage;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1348,7 +1348,7 @@
 				CODE_SIGN_ENTITLEMENTS = FinanceTracker/FinanceTracker.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2XM9FQAP3J;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -1371,7 +1371,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = me.enzottic.FinanceTracker;
 				PRODUCT_NAME = Sage;
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1555,7 +1555,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = "FinanceTrackerWidget/FinanceTrackerWidgetExtension-Dev.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2XM9FQAP3J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FinanceTrackerWidget/Info.plist;
@@ -1567,7 +1567,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "me.enzottic.FinanceTracker-debug.FinanceTrackerWidget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1591,7 +1591,7 @@
 				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
 				CODE_SIGN_ENTITLEMENTS = FinanceTrackerWidget/FinanceTrackerWidgetExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 2XM9FQAP3J;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = FinanceTrackerWidget/Info.plist;
@@ -1603,7 +1603,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = me.enzottic.FinanceTracker.FinanceTrackerWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -1617,80 +1617,6 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
-		C6ED82C43053ADE4004DE5F2 /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "FinanceApp-Dev";
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = WatchShared/Watch.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
-				DEVELOPMENT_TEAM = 2XM9FQAP3J;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Syl;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "me.enzottic.FinanceTracker-debug";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "me.enzottic.FinanceTracker-debug.watchkitapp";
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				REGISTER_APP_GROUPS = YES;
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 26.5;
-				WATCH_APP_GROUP = group.me.enzottic.SageAppGroup.dev;
-			};
-			name = Debug;
-		};
-		C6ED82C53053ADE4004DE5F2 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = FinanceApp;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
-				CODE_SIGN_ENTITLEMENTS = WatchShared/Watch.entitlements;
-				CODE_SIGN_IDENTITY = "Apple Development";
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 6;
-				DEVELOPMENT_TEAM = 2XM9FQAP3J;
-				ENABLE_PREVIEWS = YES;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_KEY_CFBundleDisplayName = Syl;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.enzottic.FinanceTracker;
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = me.enzottic.FinanceTracker.watchkitapp;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				REGISTER_APP_GROUPS = YES;
-				SDKROOT = watchos;
-				SKIP_INSTALL = YES;
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_APPROACHABLE_CONCURRENCY = YES;
-				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
-				SWIFT_EMIT_LOC_STRINGS = YES;
-				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 26.5;
-				WATCH_APP_GROUP = group.me.enzottic.SageAppGroup;
 			};
 			name = Release;
 		};
@@ -1762,7 +1688,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 27.3;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "me.enzottic.FinanceTracker-debug";
 				PRODUCT_MODULE_NAME = SylMac;
 				PRODUCT_NAME = "Syl Dev";
@@ -1805,7 +1731,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 27.3;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = me.enzottic.FinanceTracker;
 				PRODUCT_MODULE_NAME = SylMac;
 				PRODUCT_NAME = Syl;
@@ -1820,6 +1746,80 @@
 				SWIFT_VERSION = 5.0;
 				SYL_CLOUDKIT_ENVIRONMENT = Development;
 				URL_SCHEME = sage;
+			};
+			name = Release;
+		};
+		C6ED82C43053ADE4004DE5F2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "FinanceApp-Dev";
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = WatchShared/Watch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2XM9FQAP3J;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Syl;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "me.enzottic.FinanceTracker-debug";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "me.enzottic.FinanceTracker-debug.watchkitapp";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.5;
+				WATCH_APP_GROUP = group.me.enzottic.SageAppGroup.dev;
+			};
+			name = Debug;
+		};
+		C6ED82C53053ADE4004DE5F2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = FinanceApp;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = WatchShared/Watch.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 2XM9FQAP3J;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Syl;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = me.enzottic.FinanceTracker;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.1;
+				PRODUCT_BUNDLE_IDENTIFIER = me.enzottic.FinanceTracker.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.5;
+				WATCH_APP_GROUP = group.me.enzottic.SageAppGroup;
 			};
 			name = Release;
 		};
@@ -1889,15 +1889,6 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		C6ED82C33053ADE4004DE5F2 /* Build configuration list for PBXNativeTarget "FinanceTrackerWatch Watch App" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				C6ED82C43053ADE4004DE5F2 /* Debug */,
-				C6ED82C53053ADE4004DE5F2 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		C6B1D610000000000000000A /* Build configuration list for PBXNativeTarget "SylMacTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1912,6 +1903,15 @@
 			buildConfigurations = (
 				C6B1D620000000000000000D /* Debug */,
 				C6B1D620000000000000000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C6ED82C33053ADE4004DE5F2 /* Build configuration list for PBXNativeTarget "FinanceTrackerWatch Watch App" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C6ED82C43053ADE4004DE5F2 /* Debug */,
+				C6ED82C53053ADE4004DE5F2 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
