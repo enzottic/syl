@@ -10,6 +10,9 @@ struct AppRoot<Main: View>: View {
     @AppStorage("hasOpenedAppOnce") private var hasOpenedAppOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isFinishing = false
+    #if os(macOS)
+    @State private var isMainHidden = false
+    #endif
     private let liftDuration = 0.48
 
     private var configuration: AppConfiguration { services.configuration }
@@ -36,11 +39,18 @@ struct AppRoot<Main: View>: View {
                 main
                     .allowsHitTesting(!isFinishing)
                     .accessibilityHidden(isFinishing)
+                    #if os(macOS)
+                    // Animate only the opacity, or the sidebar slides into place.
+                    .animation(.easeOut(duration: 0.32)) { $0.opacity(isMainHidden ? 0 : 1) }
+                    .onAppear { isMainHidden = false }
+                    #endif
             }
             if !hasOpenedAppOnce || isFinishing {
                 OnboardingView(isFinishing: isFinishing, onFinish: finishOnboarding)
                     .animation(.easeInOut(duration: liftDuration), value: isFinishing)
+                    #if os(iOS)
                     .opacity(isFinishing ? 0 : 1)
+                    #endif
             }
         }
         .textCase(nil)
@@ -62,6 +72,21 @@ struct AppRoot<Main: View>: View {
     }
 
     private func finishOnboarding() {
+        #if os(macOS)
+        // A split view that shares the window with another view is laid out under the toolbar,
+        // so wait for onboarding to clear before showing the dashboard.
+        guard !reduceMotion else {
+            hasOpenedAppOnce = true
+            return
+        }
+        isMainHidden = true
+        withAnimation(.easeInOut(duration: liftDuration)) {
+            isFinishing = true
+        } completion: {
+            hasOpenedAppOnce = true
+            isFinishing = false
+        }
+        #else
         if !reduceMotion {
             withAnimation(.easeOut(duration: 0.32).delay(liftDuration)) {
                 isFinishing = true
@@ -70,5 +95,6 @@ struct AppRoot<Main: View>: View {
             }
         }
         hasOpenedAppOnce = true
+        #endif
     }
 }

@@ -141,14 +141,17 @@ struct OnboardingPage<Detail: View, Content: View, Footer: View>: View {
                                 .padding(.horizontal, 24)
                                 .padding(.top, compact ? 18 : 32)
                                 .padding(.bottom, compact ? 4 : 16)
-                                .frame(minHeight: viewport.size.height - headerHeight)
+                                .frame(maxHeight: .infinity)
                         }
                     }
                     .opacity(isFinishing ? 0 : 1)
                     .offset(y: isFinishing ? -24 : 0)
                     .animation(.easeOut(duration: 0.2), value: isFinishing)
                 }
+                // Fill the page exactly, so a tall header takes room from the content instead of making it scroll.
+                .frame(minHeight: viewport.size.height + viewport.safeAreaInsets.top, alignment: .top)
             }
+            .scrollIndicators(step == .budget ? .never : .automatic)
             .ignoresSafeArea(.container, edges: .top)
             .scrollClipDisabled(phase != .ready)
             .scrollPosition($scrollPosition)

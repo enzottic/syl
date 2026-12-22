@@ -26,16 +26,6 @@ struct DashboardView: View {
                         }
                     }
                     SageToolbar(month: $selectedMonth, isNextDisabled: isCurrent)
-                    #if os(macOS)
-                    // The dashboard scrolls under the toolbar, so keep the add button clear of its scroll bar.
-                    // Padding the button would stretch its background instead.
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Color.clear
-                            .frame(width: 1, height: 1)
-                            .accessibilityHidden(true)
-                    }
-                    .sharedBackgroundVisibility(.hidden)
-                    #endif
                 }
                 .detailRouteDestinations(in: .home)
                 .onChange(of: referenceDate) { previous, current in
@@ -190,6 +180,8 @@ private struct DashboardScrollView<Content: View, Header: View, Comparison: View
                 }
             }
             .ignoresSafeArea(.container, edges: .top)
+            // The background scrolls behind the toolbar, but the scroll bar should start below it.
+            .contentMargins(.top, geometry.safeAreaInsets.top, for: .scrollIndicators)
             .scrollEdgeEffectHidden(isAtTop, for: .top)
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y <= -geometry.contentInsets.top

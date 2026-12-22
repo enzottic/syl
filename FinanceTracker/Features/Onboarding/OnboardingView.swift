@@ -68,35 +68,31 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-        NavigationStack {
-            OnboardingPage(step: currentStep, isFinishing: isFinishing) {
-                if currentStep == .budget || currentStep == .allocation {
-                    incomeHeader
-                } else if currentStep == .tags {
-                    Text("You can add more later")
-                        .font(.callout)
-                        .foregroundStyle(DaylightBackground.secondaryLabel)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            } content: {
-                pageContent
-            } footer: {
-                if currentStep == .welcome {
-                    getStartedButton
-                } else {
-                    navigationControls
-                }
+        OnboardingPage(step: currentStep, isFinishing: isFinishing) {
+            if currentStep == .budget || currentStep == .allocation {
+                incomeHeader
+            } else if currentStep == .tags {
+                Text("You can add more later")
+                    .font(.callout)
+                    .foregroundStyle(DaylightBackground.secondaryLabel)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .background(DaylightBackground.surface.ignoresSafeArea())
-            #if os(iOS)
-            .toolbar(.hidden, for: .navigationBar)
-            #else
-            .toolbarBackground(.hidden, for: .windowToolbar)
-            .toolbar(removing: .title)
-            #endif
-            .errorAlert("Could not finish setup", message: $completionErrorMessage)
+        } content: {
+            pageContent
+        } footer: {
+            if currentStep == .welcome {
+                getStartedButton
+            } else {
+                navigationControls
+            }
         }
+        .background(DaylightBackground.surface.ignoresSafeArea())
+        #if os(macOS)
+        .toolbarBackground(.hidden, for: .windowToolbar)
+        .toolbar(removing: .title)
+        #endif
+        .errorAlert("Could not finish setup", message: $completionErrorMessage)
         .fontDesign(.rounded)
         .tint(.sageTint)
         .sensoryFeedback(.warning, trigger: rejectedDigitCount)
@@ -173,9 +169,9 @@ struct OnboardingView: View {
                     }
                 } label: {
                     OnboardingFade(id: currentStep == .complete) {
-                        Text(requestingNotificationPermission ? "Requesting permission..." : currentStep == .complete ? "Finish" : "Continue")
+                        Text(currentStep == .complete ? "Finish" : "Continue")
                             .font(.headline)
-                            .lineLimit(requestingNotificationPermission ? nil : 1)
+                            .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
@@ -188,7 +184,6 @@ struct OnboardingView: View {
                 .accessibilityIdentifier(currentStep.buttonIdentifier)
             }
         }
-        .disabled(requestingNotificationPermission)
         .frame(maxWidth: 520)
         .padding(.horizontal, 24)
         .padding(.top, 8)
@@ -475,7 +470,7 @@ struct OnboardingView: View {
                                isOn: $dailyReminderEnabled)
                     .accessibilityIdentifier("onboarding-daily-reminder-toggle")
             }
-            .disabled(requestingNotificationPermission || notificationAuthorizationStatus == .denied)
+            .disabled(notificationAuthorizationStatus == .denied)
             .tint(.sage)
             #if os(macOS)
             .toggleStyle(CardRowToggleStyle())
@@ -541,6 +536,8 @@ struct OnboardingView: View {
             defer { requestingNotificationPermission = false }
             do {
                 notificationAuthorizationStatus = try await UNNotificationClient().requestPermissionIfNeeded()
+                // Setup may have finished before the person answered.
+                ledgerUpdates?.refreshReminders()
             } catch {
                 notificationPermissionError = "Syl could not request notification permission. You can finish setup and try again from Settings. \(error.localizedDescription)"
             }

@@ -33,7 +33,8 @@ struct SylMacApp: App {
             AppRoot(services: services) { MainWindow() }
                 .environment(router)
                 .environment(cloudSync)
-                .frame(minWidth: 760, minHeight: 560)
+                // The income keypad needs the extra height to fit without scrolling.
+                .frame(minWidth: 760, minHeight: hasOpenedAppOnce ? 560 : 680)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                     services.ledgerUpdates?.becameActive()
                 }
