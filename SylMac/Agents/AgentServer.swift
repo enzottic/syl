@@ -22,7 +22,7 @@ final class AgentServer {
     }
 
     #if DEBUG
-    private static let preferredPort: UInt16 = 48174
+    private static let preferredPort: UInt16 = 18241
     private static let environmentName = "local-development"
     #else
     private static let preferredPort = SylMCPHTTPServer.defaultPort

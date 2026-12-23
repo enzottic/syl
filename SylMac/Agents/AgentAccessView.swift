@@ -16,13 +16,11 @@ struct AgentAccessView: View {
                 Toggle(isOn: $server.isAllowed) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Allow Agents to Connect")
-                        Label { Text(status.text) } icon: {
-                            Image(systemName: "circle.fill")
-                                .imageScale(.small)
-                                .foregroundStyle(status.color)
+                        if let status {
+                            Text(status)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
                     }
                 }
                 Toggle("Read Only", isOn: $server.isReadOnly)
@@ -79,12 +77,12 @@ struct AgentAccessView: View {
         }
     }
 
-    private var status: (text: String, color: Color) {
-        switch server.state {
-        case .stopped, .starting: ("Starting…", .yellow)
-        case .failed(let message): (message, .red)
-        case .running(let port):
-            server.isAllowed ? ("Listening on this Mac only, port \(String(port))", .green) : ("Agents are blocked", .orange)
+    private var status: String? {
+        guard server.isAllowed else { return nil }
+        return switch server.state {
+        case .stopped, .starting: "Starting…"
+        case .failed(let message): message
+        case .running(let port): "Listening on port \(String(port))"
         }
     }
 

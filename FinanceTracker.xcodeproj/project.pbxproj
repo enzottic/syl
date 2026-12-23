@@ -1705,7 +1705,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 27.3;
+				MACOSX_DEPLOYMENT_TARGET = 27.2;
 				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "me.enzottic.FinanceTracker-debug";
 				PRODUCT_MODULE_NAME = SylMac;
@@ -1748,7 +1748,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MACOSX_DEPLOYMENT_TARGET = 27.3;
+				MACOSX_DEPLOYMENT_TARGET = 27.2;
 				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = me.enzottic.FinanceTracker;
 				PRODUCT_MODULE_NAME = SylMac;
