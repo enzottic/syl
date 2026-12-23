@@ -30,10 +30,12 @@ Debug uses a separate local store and preferences, seeds an empty ledger with ex
 
 **SylMac** is a native SwiftUI app that shares the FinanceTracker screens and SageKit. It replaces the iPhone's tab bar, expense form and settings list with a sidebar, a Mac form and a Settings window. `SylMac/Compatibility` stands in for the iOS-only modifiers that shared screens use.
 
-**SylMac-Dev** launches Debug with example data and iCloud off. **SylMac** launches Release. `SYL_CLOUDKIT_ENVIRONMENT` in the target's Release settings selects the iCloud database, and each one has its own local store:
+**SylMac-Dev** launches Debug with example data and iCloud off. **SylMac** launches Release. `SYL_CLOUDKIT_ENVIRONMENT` in the target's Release settings selects the iCloud database from the build action, and each one has its own local store:
 
-- `Development` (default) matches a **FinanceTracker** build installed on a phone from Xcode.
-- `Production` matches TestFlight and the App Store.
+- `Development`, used when you run or build, matches a **FinanceTracker** build installed on a phone from Xcode.
+- `Production`, used when you archive, matches TestFlight and the App Store.
+
+To share the Mac app outside the App Store, archive **SylMac**, then choose **Distribute App > Direct Distribution** in the Organizer to sign it with a Developer ID and notarize it. Deploy any new CloudKit schema to Production first.
 
 ### Agents
 

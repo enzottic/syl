@@ -4,7 +4,7 @@
 <dict>
 	<key>com.apple.developer.aps-environment</key>
 	<string>development</string>
-	<!-- SYL_CLOUDKIT_ENVIRONMENT defaults to Development, the database Xcode-installed iPhone builds use. -->
+	<!-- Archives use Production. Other builds use Development, the database Xcode-installed iPhone builds use. -->
 	<key>com.apple.developer.icloud-container-environment</key>
 	<string>$(SYL_CLOUDKIT_ENVIRONMENT)</string>
 	<key>com.apple.developer.icloud-container-identifiers</key>
