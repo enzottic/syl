@@ -387,6 +387,19 @@ struct SylMCPTests {
         #expect(cleared.content["tags"] as? [String] == [])
     }
 
+    @Test @MainActor
+    func updateExpenseIsDestructiveBecauseItOverwritesFields() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        guard case .json(let data) = await makeHandler(store).handle(requestData: try rpcRequest(method: "tools/list")) else {
+            Issue.record("Expected a JSON response")
+            return
+        }
+        let result = try #require(try jsonObject(from: data)["result"] as? [String: Any])
+        let tools = try #require(result["tools"] as? [[String: Any]])
+        let tool = try #require(tools.first { $0["name"] as? String == "update_expense" })
+        #expect((tool["annotations"] as? [String: Any])?["destructiveHint"] as? Bool == true)
+    }
+
     @Test(arguments: ["access", "readOnly", "currency"])
     @MainActor
     func settingsChangedWhilePreparingABatchStopTheSave(setting: String) async throws {
