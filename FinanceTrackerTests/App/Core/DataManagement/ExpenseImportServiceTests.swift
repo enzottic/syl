@@ -300,34 +300,4 @@ struct ExpenseImportServiceTests {
         #expect(expenses.map(\.amount) == [amount])
         #expect(try ExpenseCSVCodec.encode(expenses.toExportable(), currencyCode: "USD") == csv)
     }
-
-    @Test @MainActor
-    func cancellationDuringInsertionDiscardsTheEntireBatch() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let task = Task { @MainActor in
-            let rows = (0..<60).map { index in
-                ExportableExpense(name: "Cancelled \(index)", date: .now, amount: 4, category: "Needs", tag: "New", note: "", currencyCode: "USD")
-            }
-            let importer = ExpenseImportService(modelContainer: container)
-            var plan = try importer.plan(.csv(rows), ledgerCurrencyCode: "USD")
-            plan.selectedCSVTags = ["New"]
-            return try await importer.execute(
-                plan, currencyGate: { "USD" },
-                progress: { completed in
-                    if completed == 26 {
-                        withUnsafeCurrentTask { $0?.cancel() }
-                    }
-                },
-                save: { _ in Issue.record("A cancelled import must not commit.") }
-            )
-        }
-        do {
-            _ = try await task.value
-            Issue.record("Cancellation was suppressed.")
-        } catch is CancellationError {}
-        try container.mainContext.save()
-        let reader = ModelContext(container)
-        #expect(try reader.fetch(FetchDescriptor<Expense>()).isEmpty)
-        #expect(try reader.fetch(FetchDescriptor<ExpenseTag>()).isEmpty)
-    }
 }

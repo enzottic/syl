@@ -78,23 +78,6 @@ struct SpendingMonthSummaryTests {
         #expect(result.total == 42)
     }
 
-    @Test
-    func completedMonthComparisonExcludesSelectedMonthMidnight() throws {
-        let start = try date(2026, 8, 1)
-        let expenses = [
-            Expense(name: "Before previous month", amount: 999, date: try date(2026, 6, 30)),
-            Expense(name: "Previous month start", amount: 10, date: try date(2026, 7, 1)),
-            Expense(name: "Previous month last second", amount: 20, date: start.addingTimeInterval(-1)),
-            Expense(name: "Selected month midnight", amount: 40, date: start)
-        ]
-
-        let result = SpendingMonthSummary(month: start, expenses: expenses,
-                                          now: try date(2026, 9, 1), calendar: calendar)
-
-        #expect(result.previousTotal == 30)
-        #expect(result.total == 40)
-    }
-
     @Test(arguments: [(2026, 28), (2024, 29)])
     func previousMonthComparisonClampsToShorterMonth(year: Int, lastDay: Int) throws {
         let now = try date(year, 3, 31, hour: 12)

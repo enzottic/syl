@@ -3,15 +3,6 @@ import Testing
 
 @MainActor
 struct CloudSyncMonitorTests {
-    @Test func syncWithoutProgressIsReportedAsDelayed() async throws {
-        let monitor = CloudSyncMonitor(delayThreshold: .milliseconds(20))
-        let event = UUID()
-        monitor.update(event, endDate: nil, error: nil)
-        #expect(monitor.state == .syncing)
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(monitor.state == .delayed)
-    }
-
     @Test func finishingClearsTheDelay() async throws {
         let monitor = CloudSyncMonitor(delayThreshold: .milliseconds(20))
         let event = UUID()

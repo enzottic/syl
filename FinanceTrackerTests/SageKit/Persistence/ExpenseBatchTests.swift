@@ -21,8 +21,7 @@ struct ExpenseBatchTests {
 
     @Test @MainActor
     func addsMultipleExpensesAtomicallyWithTagsAndRefunds() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let groceries = ExpenseTag(name: "Groceries", uiColor: .green, emoji: "🛒")
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         store.context.insert(groceries)
@@ -82,8 +81,7 @@ struct ExpenseBatchTests {
 
     @Test @MainActor
     func rejectsEntireBatchWhenAnyItemIsInvalid() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
 
         do {
             _ = try await store.addExpensesAndSave(
@@ -105,8 +103,7 @@ struct ExpenseBatchTests {
 
     @Test @MainActor
     func skipsExistingUUIDsOnRetryAndRejectsDuplicateIDsInSameBatch() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let id1 = UUID()
         let id2 = UUID()
 
@@ -145,8 +142,7 @@ struct ExpenseBatchTests {
 
     @Test @MainActor
     func rejectsCurrencyMismatchBeforeSaving() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
 
         await #expect(throws: ExpenseBatchError.currencyMismatch(expected: "USD", actual: "EUR")) {
             try await store.addExpensesAndSave(
@@ -160,8 +156,7 @@ struct ExpenseBatchTests {
 
     @Test @MainActor
     func createsMissingTagsOnceWhenOptedInAndSupportsDryRun() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
 
         let items = [
             ExpenseBatchItem(name: "Bus", amount: 3, category: .needs, tagNames: ["Transit"]),
@@ -205,8 +200,7 @@ struct ExpenseBatchTests {
 
     @Test @MainActor
     func infersCategoryAndSmartTagFromHistoryInBatch() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         store.context.insert(coffee)
         store.addExpense(Expense(
@@ -360,8 +354,7 @@ struct ExpenseBatchTests {
 
     @Test @MainActor
     func batchAddAndContextAppIntentsWorkEndToEnd() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
 
         var batchIntent = BatchAddExpensesIntent()
         batchIntent.expenseStore = store

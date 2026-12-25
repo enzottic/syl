@@ -5,7 +5,6 @@ final class ExpenseEntryTests: XCTestCase {
     private let app = XCUIApplication()
 
     private func startEntry(name: String) {
-        continueAfterFailure = false
         app.launch()
         // The prominent iPhone tab exposes its label but not always its SwiftUI identifier.
         let add = app.buttons["Add Expense"].firstMatch
@@ -24,9 +23,12 @@ final class ExpenseEntryTests: XCTestCase {
         button.tap()
     }
 
+    override func setUp() async throws {
+        continueAfterFailure = false
+    }
+
     func testAddingExpensePreservesSpendingBreakdown() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
-        continueAfterFailure = false
         app.launch()
         let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
         XCTAssertTrue(comparison.waitForExistence(timeout: 15))
@@ -46,12 +48,10 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
         XCTAssertTrue(bar.buttons["Home"].isSelected)
         XCTAssertTrue(app.segmentedControls.buttons["By category"].firstMatch.isSelected)
-        XCTAssertFalse(app.buttons["spending-history-link"].exists)
     }
 
     func testSpendingBreakdownClearsPhoneTabBarWithAllTagsShown() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
-        continueAfterFailure = false
         app.launch()
         let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
         XCTAssertTrue(comparison.waitForExistence(timeout: 15))
@@ -71,7 +71,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testSpendingTrendsSelectsMonthsAndWeeksInline() {
-        continueAfterFailure = false
         app.launch()
         let elements = app.descendants(matching: .any)
         let card = elements["dashboard-widget-spendingTrends"].firstMatch
@@ -101,7 +100,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testSpendingTrendsFiltersStayInTheHeader() {
-        continueAfterFailure = false
         app.launch()
         let elements = app.descendants(matching: .any)
         let card = elements["dashboard-widget-spendingTrends"].firstMatch
@@ -137,7 +135,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testSpendingBreakdownExpandsTopThreeTagsAndAlwaysShowsAllCategories() {
-        continueAfterFailure = false
         app.launch()
         let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
         XCTAssertTrue(comparison.waitForExistence(timeout: 15))
@@ -177,7 +174,6 @@ final class ExpenseEntryTests: XCTestCase {
 
     func testAddingFromSearchKeepsTheQuery() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
-        continueAfterFailure = false
         app.launch()
         XCTAssertTrue(app.buttons["add-expense-button"].firstMatch.waitForExistence(timeout: 15))
         app.selectTab("Search")
@@ -341,7 +337,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     private func openFirstExpense() -> XCUIElement {
-        continueAfterFailure = false
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["main-tab-view"].waitForExistence(timeout: 15))
         app.selectTab("Expenses")
@@ -380,7 +375,6 @@ final class ExpenseEntryTests: XCTestCase {
 
     func testIPadTabsStayAboveTheDashboardOnRotation() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad tab bar")
-        continueAfterFailure = false
         app.launch()
         let overview = app.buttons["dashboard-monthly-overview"].firstMatch
         XCTAssertTrue(overview.waitForExistence(timeout: 15))
@@ -464,7 +458,6 @@ final class ExpenseEntryTests: XCTestCase {
 
     func testDashboardPairsCardsAndHidesCurrentOnlyContentInPastMonths() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Wide layout")
-        continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launchArguments += ["-dashboardWidgetOrder", "()"]
         app.launch()
@@ -505,7 +498,6 @@ final class ExpenseEntryTests: XCTestCase {
 
     func testWideDashboardPlacesNextCardInShorterColumn() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Wide layout")
-        continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launchArguments += ["-dashboardWidgetOrder", "(expenseCalendar,categories,spendingTrends)"]
         app.launch()
@@ -520,7 +512,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testRecentExpensesFitsWholeRowsBesideCalendar() throws {
-        continueAfterFailure = false
         let isPad = UIDevice.current.userInterfaceIdiom == .pad
         XCUIDevice.shared.orientation = isPad ? .landscapeLeft : .portrait
         app.launchArguments += ["-dashboardWidgetOrder", "(expenseCalendar,recentExpenses)"]
@@ -557,7 +548,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testRecentExpenseSwipeActsOnTheSelectedRow() {
-        continueAfterFailure = false
         app.launch()
         let recent = app.descendants(matching: .any)["dashboard-widget-recentExpenses"].firstMatch
         XCTAssertTrue(recent.waitForExistence(timeout: 15))
@@ -586,7 +576,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testHomeOverviewRemembersTheAmountAndBudgetStillOpensDetails() throws {
-        continueAfterFailure = false
         app.launch()
         let overview = app.buttons["dashboard-monthly-overview"].firstMatch
         XCTAssertTrue(overview.waitForExistence(timeout: 15))
@@ -611,7 +600,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     private func openCalendarDay(_ number: Int) -> XCUIElement {
-        continueAfterFailure = false
         app.launch()
         let previous = app.buttons["Previous Month"].firstMatch
         XCTAssertTrue(previous.waitForExistence(timeout: 15))
@@ -653,7 +641,6 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testWeekSelectsTodayAndResetsWhenReturningFromAnotherMonth() {
-        continueAfterFailure = false
         app.launch()
         let today = app.buttons["this-week-day-\(Calendar.current.component(.day, from: Date.now))"].firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 15))

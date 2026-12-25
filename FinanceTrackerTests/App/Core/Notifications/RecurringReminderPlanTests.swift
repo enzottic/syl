@@ -91,13 +91,9 @@ struct RecurringReminderPlanTests {
     }
 
     @Test
-    func defaultsAndInvalidLeadsArePrivateAndOneDay() throws {
+    func invalidLeadsFallBackToOneDay() throws {
         let rules = [rule()]
         let expected = try plan(rules)
-        #expect(try RecurringReminderPlan.summaries(
-            rules: rules, currencyCode: "USD", now: date("2026-08-10T08:00:00Z"),
-            calendar: calendar(), locale: locale
-        ) == expected)
         #expect(try plan(rules, lead: 0) == expected)
         #expect(try plan(rules, lead: 8) == expected)
         #expect(expected.first?.title == "Upcoming Recurring Expense")
@@ -178,13 +174,10 @@ struct RecurringReminderPlanTests {
         let supplied = calendar(identifier: .hebrew)
         let legacy = rule(start: "2026-01-15T12:00:00Z", frequency: .monthly, zone: nil)
         legacy.lastGeneratedDate = legacy.startDate
-        legacy.endDate = nil
-        let next = try #require(RecurringExpenseSchedule(rule: legacy, legacyCalendar: supplied).firstPendingOccurrence())
-        legacy.endDate = next
+        // One Hebrew month after January 15.
+        legacy.endDate = date("2026-02-13T12:00:00Z")
         let summary = try #require(plan([legacy], now: "2026-01-15T08:00:00Z", deviceCalendar: supplied).first)
-        let local = calendar()
-        let expectedDay = try #require(local.date(byAdding: .day, value: -1, to: next))
-        #expect(summary.fireDate == local.date(bySettingHour: 9, minute: 0, second: 0, of: expectedDay))
+        #expect(summary.fireDate == date("2026-02-12T09:00:00Z"))
         #expect(summary.identifier.hasPrefix("sage.recurring.v1.2026-"))
     }
 

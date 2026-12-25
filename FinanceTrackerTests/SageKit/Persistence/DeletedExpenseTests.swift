@@ -7,8 +7,7 @@ import Testing
 struct DeletedExpenseTests {
     @Test(arguments: [true, false])
     func noticesAnExpenseDeletedElsewhere(inAnotherContext: Bool) throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let expense = Expense(name: "Coffee", amount: 4, category: .wants)
         store.context.insert(expense)
         try store.save()
