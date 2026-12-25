@@ -11,6 +11,7 @@ struct ReceiptCameraView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var status: Status
     @State private var isCapturing = false
+    @State private var captureTask: Task<Void, Never>?
     @State private var rotation = ReceiptCameraRotation()
 
     enum Status { case loading, running, denied, unavailable }
@@ -75,13 +76,17 @@ struct ReceiptCameraView: View {
                 .accessibilityIdentifier("receipt-camera-shutter")
 
                 HStack {
-                    ReceiptPanelBackButton(action: onBack)
+                    ReceiptPanelBackButton {
+                        captureTask?.cancel()
+                        onBack()
+                    }
                     Spacer()
                 }
             }
             .padding(20)
         }
         .task { await start() }
+        .onDisappear { captureTask?.cancel() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, status == .denied {
                 Task { await start() }
@@ -118,10 +123,10 @@ struct ReceiptCameraView: View {
         guard !isCapturing, canCapture else { return }
         isCapturing = true
         let angle = rotation.captureAngle
-        Task {
+        captureTask = Task {
             let image = await camera.capture(rotationAngle: angle)
             isCapturing = false
-            if let image { onCapture(image) }
+            if let image, !Task.isCancelled { onCapture(image) }
         }
     }
 }
