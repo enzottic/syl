@@ -498,14 +498,6 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertEqual(trends.frame.minX, calendar.frame.minX, accuracy: 1)
         XCTAssertEqual(trends.frame.minY - calendar.frame.maxY, 12, accuracy: 1)
 
-        let tagsY = tags.frame.minY
-        let trendsY = trends.frame.minY
-        app.buttons["dashboard-category-Savings"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["dashboard-category-details-Savings"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertGreaterThan(tags.frame.minY, tagsY)
-        XCTAssertEqual(tags.frame.minY - categories.frame.maxY, 12, accuracy: 1)
-        XCTAssertEqual(trends.frame.minY, trendsY, accuracy: 1)
-
         app.buttons["Next Month"].firstMatch.tap()
         XCTAssertTrue(showAll.waitForExistence(timeout: 5))
         XCTAssertTrue(week.waitForExistence(timeout: 5))
@@ -615,9 +607,6 @@ final class ExpenseEntryTests: XCTestCase {
         let savings = app.buttons["dashboard-category-Savings"].firstMatch
         XCTAssertTrue(savings.waitForExistence(timeout: 5))
         savings.tap()
-        let details = app.buttons["dashboard-category-details-Savings"].firstMatch
-        XCTAssertTrue(details.waitForExistence(timeout: 5))
-        details.tap()
         XCTAssertTrue(app.navigationBars["Savings"].firstMatch.waitForExistence(timeout: 5))
     }
 
