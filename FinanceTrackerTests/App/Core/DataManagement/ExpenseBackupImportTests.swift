@@ -9,6 +9,29 @@ import UIKit
 struct ExpenseBackupImportTests {
     private enum Failure: Error { case expected }
 
+    @Test(arguments: [false, true])
+    func tagBudgetAndVisibilitySurviveBackup(fromOlderFile: Bool) async throws {
+        let source = try SageModelContainer.make(for: .test)
+        let tag = ExpenseTag(name: "Dining", uiColor: .orange, emoji: "", budget: 250.5)
+        tag.isHiddenFromExpenseEntry = true
+        source.mainContext.insert(Expense(name: "Ramen", amount: 20, tags: [tag]))
+        try source.mainContext.save()
+        var backup = try ExpenseBackupCodec.decode(ExpenseBackupCodec.encode(ExpenseBackupCodec.snapshot(modelContainer: source, currency: "USD")))
+        if fromOlderFile {
+            backup.tags[0].budget = nil
+            backup.tags[0].isHiddenFromExpenseEntry = nil
+            #expect(try !String(decoding: ExpenseBackupCodec.encode(backup), as: UTF8.self).contains("isHidden"))
+        }
+
+        let target = try SageModelContainer.make(for: .test)
+        let importer = ExpenseImportService(modelContainer: target)
+        _ = try await importer.execute(importer.plan(.backup(backup), ledgerCurrencyCode: "USD"), currencyGate: { "USD" })
+
+        let restored = try #require(ModelContext(target).fetch(FetchDescriptor<ExpenseTag>()).first)
+        #expect(restored.budget == (fromOlderFile ? nil : 250.5))
+        #expect(restored.isHiddenFromExpenseEntry == !fromOlderFile)
+    }
+
     @Test(arguments: ["symbol", "emoji", "wideGamut", "legacy"])
     func tagAppearanceSurvivesBackupAndKeepsExistingEdits(kind: String) async throws {
         let source = try SageModelContainer.make(for: .test)

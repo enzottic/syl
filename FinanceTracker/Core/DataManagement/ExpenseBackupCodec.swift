@@ -73,7 +73,9 @@ nonisolated struct ExpenseBackup: Codable, Equatable, Sendable {
         var id: String
         var name: String
         var appearance: Appearance?
-
+        // Missing from files made before backups included them.
+        var budget: Double?
+        var isHiddenFromExpenseEntry: Bool?
 
         struct Appearance: Codable, Equatable, Sendable {
             var emoji: String
@@ -179,6 +181,8 @@ extension ExpenseBackup.Tag {
         id = tag.id.uuidString.lowercased()
         name = tag.name
         appearance = try Appearance(color: tag.uiColor, emoji: tag.emoji, symbolName: tag.symbolName)
+        budget = tag.budget
+        isHiddenFromExpenseEntry = tag.isHiddenFromExpenseEntry
     }
 }
 
@@ -225,7 +229,11 @@ nonisolated enum ExpenseBackupCodec {
     static func encode(_ backup: ExpenseBackup) throws -> Data {
         try validate(backup)
         var canonical = backup
-        canonical.tags = backup.tags.map { .init(id: $0.id.lowercased(), name: $0.name, appearance: $0.appearance) }.sorted { $0.id < $1.id }
+        canonical.tags = backup.tags.map { tag in
+            var tag = tag
+            tag.id = tag.id.lowercased()
+            return tag
+        }.sorted { $0.id < $1.id }
         canonical.expenses = backup.expenses.map { record in
             var record = record
             record.id = record.id.lowercased()
@@ -262,6 +270,9 @@ nonisolated enum ExpenseBackupCodec {
         var tags = Set<UUID>()
         for tag in backup.tags {
             guard try tags.insert(uuid(tag.id)).inserted else { throw ExpenseBackupError.invalid("duplicate tag ID.") }
+            if let budget = tag.budget, !budget.isFinite || budget < 0 {
+                throw ExpenseBackupError.invalid("tag '\(tag.name)' has an invalid budget.")
+            }
             if let appearance = tag.appearance {
                 for components in [appearance.light, appearance.dark] {
                     guard components.count == 4,
