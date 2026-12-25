@@ -57,10 +57,6 @@ public enum SageSchemaV2: VersionedSchema {
         @Relationship public var expenses: [Expense]?
         @Relationship public var recurringRules: [RecurringExpenseRule]?
         
-        public var color: Color {
-            Color(uiColor: uiColor)
-        }
-        
         public init(id: UUID = UUID(), name: String, uiColor: UIColor, emoji: String) {
             self.id = id
             self.name = name
