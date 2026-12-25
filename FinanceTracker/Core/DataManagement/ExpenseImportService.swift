@@ -67,6 +67,7 @@ nonisolated enum ExpenseImportError: LocalizedError, Equatable {
     case changed
     case alreadyImporting
     case currencyChanged
+    case currencyMismatch(expected: String, actual: String)
     case conflictingRules
 
     var errorDescription: String? {
@@ -76,6 +77,7 @@ nonisolated enum ExpenseImportError: LocalizedError, Equatable {
         case .changed: "Saved data changed while preparing this import. Review the updated summary before importing again."
         case .alreadyImporting: "Another import is in progress. Wait for it to finish."
         case .currencyChanged: "The ledger currency changed. Review the file again. No amounts were converted."
+        case .currencyMismatch(let expected, let actual): "This backup uses \(actual), but your ledger uses \(expected). Nothing was imported. Syl does not convert currencies."
         case .conflictingRules: "Multiple saved recurring rules share an imported ID. Resolve those copies before importing. Nothing was saved."
         }
     }
@@ -109,7 +111,9 @@ struct ExpenseImportService {
         switch source {
         case .backup(let backup):
             try ExpenseBackupCodec.validate(backup)
-            guard backup.currency == currency else { throw ExpenseImportError.currencyChanged }
+            guard backup.currency == currency else {
+                throw ExpenseImportError.currencyMismatch(expected: currency, actual: backup.currency)
+            }
             let locals = try context.fetch(FetchDescriptor<Expense>()).map { expense in
                 ExpenseImportIdentity(persistentID: expense.persistentModelID, id: expense.id,
                                       rule: expense.recurringExpenseId, storedKey: expense.recurringOccurrenceKey,
