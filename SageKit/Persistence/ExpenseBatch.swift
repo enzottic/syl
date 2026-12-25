@@ -388,6 +388,13 @@ public enum ExpenseBatchValidation {
         let components = DateComponents(year: year, month: month, day: day, hour: 12)
         guard components.isValidDate(in: gregorian) else { return nil }
         if value.count == 10 { return gregorian.date(from: components) }
-        return value.wholeMatch(of: Date.ISO8601FormatStyle())?.output
+        // Foundation rolls 25:00 into the next day, so check the ranges here. Agents often leave out the seconds or the offset. A time without an offset is local, like a bare day.
+        guard let match = value.wholeMatch(of: /(.{10}T(?:[01]\d|2[0-3]):[0-5]\d)(:[0-5]\d(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?/) else { return nil }
+        let time = "\(match.1)\(match.2 ?? ":00")"
+        guard let offset = match.3 else {
+            return time.wholeMatch(of: Date.ISO8601FormatStyle(timeZone: calendar.timeZone)
+                .year().month().day().time(includingFractionalSeconds: time.contains(".")))?.output
+        }
+        return "\(time)\(offset)".wholeMatch(of: Date.ISO8601FormatStyle())?.output
     }
 }
