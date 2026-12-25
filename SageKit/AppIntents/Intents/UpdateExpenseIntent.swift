@@ -102,7 +102,7 @@ public struct UpdateExpenseIntent: AppIntent {
 }
 
 #if canImport(AppIntents, _version: 301.2)
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 @AppEntity(.generable)
 public struct ExpenseDetailChanges: TransientAppEntity {
     public static var typeDisplayRepresentation: TypeDisplayRepresentation = "Expense Detail Changes"
@@ -122,7 +122,7 @@ public struct ExpenseDetailChanges: TransientAppEntity {
     public init() { }
 }
 
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 @AppIntent(.tool)
 public struct EditExpenseIntent: AppIntent {
     public static var title: LocalizedStringResource = "Edit Expense Details"
@@ -157,7 +157,7 @@ public struct EditExpenseIntent: AppIntent {
     }
 }
 
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 private extension UpdateExpenseIntent {
     init(edit: EditExpenseIntent) {
         self.init()
