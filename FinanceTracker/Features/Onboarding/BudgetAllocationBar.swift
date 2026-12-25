@@ -8,8 +8,6 @@ struct BudgetAllocationBar: View {
     let showsPercentages: Bool
 
     private let barHeight: CGFloat = 88
-    @State private var dragStart: Double?
-    @GestureState private var isDragging = false
 
     private var secondBoundary: Double { needsPercent + wantsPercent }
 
@@ -34,9 +32,6 @@ struct BudgetAllocationBar: View {
         .accessibilityIdentifier("onboarding-allocation-bar")
         .sensoryFeedback(.selection, trigger: needsPercent)
         .sensoryFeedback(.selection, trigger: secondBoundary)
-        .onChange(of: isDragging) { _, dragging in
-            if !dragging { dragStart = nil }
-        }
     }
 
     private func segment(_ percentage: Double, color: Color, width: CGFloat, padding: Edge.Set) -> some View {
@@ -72,19 +67,7 @@ struct BudgetAllocationBar: View {
             .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
             .frame(width: 44, height: targetHeight)
             .contentShape(.rect)
-            .simultaneousGesture(
-                DragGesture(minimumDistance: 15, coordinateSpace: .global)
-                    .updating($isDragging) { _, state, _ in state = true }
-                    .onChanged { value in
-                        guard width > 0 else { return }
-                        if dragStart == nil {
-                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                            dragStart = boundary
-                        }
-                        updateBoundary((dragStart ?? boundary) + value.translation.width / width * 100, first: first)
-                    }
-                    .onEnded { _ in dragStart = nil }
-            )
+            .modifier(BoundaryDrag(boundary: boundary, width: width) { updateBoundary($0, first: first) })
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(first ? "Needs and Wants divider" : "Wants and Savings divider")
             .accessibilityValue(first
@@ -112,5 +95,35 @@ struct BudgetAllocationBar: View {
         } else {
             wantsPercent = min(max(snapped, needsPercent), 100) - needsPercent
         }
+    }
+}
+
+/// Each divider tracks its own drag, so both can move at once.
+private struct BoundaryDrag: ViewModifier {
+    let boundary: Double
+    let width: CGFloat
+    let onMove: (Double) -> Void
+
+    @State private var dragStart: Double?
+    @GestureState private var isDragging = false
+
+    func body(content: Content) -> some View {
+        content
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 15, coordinateSpace: .global)
+                    .updating($isDragging) { _, state, _ in state = true }
+                    .onChanged { value in
+                        guard width > 0 else { return }
+                        if dragStart == nil {
+                            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                            dragStart = boundary
+                        }
+                        onMove((dragStart ?? boundary) + value.translation.width / width * 100)
+                    }
+                    .onEnded { _ in dragStart = nil }
+            )
+            .onChange(of: isDragging) { _, dragging in
+                if !dragging { dragStart = nil }
+            }
     }
 }
