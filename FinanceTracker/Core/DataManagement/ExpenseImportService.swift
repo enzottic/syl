@@ -168,7 +168,7 @@ struct ExpenseImportService {
                 }
             }
         case .csv(let rows):
-            try ExpenseCSVCodec.validateCurrency(rows, ledgerCurrencyCode: currency, allowLegacy: true)
+            try ExpenseCSVCodec.validateCurrency(rows, ledgerCurrencyCode: currency)
             added = Set(rows.indices)
             let byName = Dictionary(grouping: tags, by: \.name)
             for name in Set(rows.flatMap(\.tagNames)) {
