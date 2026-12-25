@@ -3,6 +3,12 @@ import Testing
 
 @Suite("Budget status")
 struct BudgetStatusTests {
+    @Test(arguments: [(100.4, "0.40"), (112.6, "13"), (99.75, "0.25"), (100, "0"), (40, "60")])
+    func compactLabelShowsCentsOnlyBelowOneUnit(spent: Double, amount: String) {
+        let status = BudgetStatus(spent: spent, budget: 100)
+        #expect(status.compactSummary(currencyCode: "USD") == "$\(amount) \(status.isOverBudget ? "over" : "left")")
+    }
+
     @Test(arguments: [(0.0, 0.0), (0.0, 12.5), (-50.0, 10.0)])
     func nonPositiveBudgetsSetNeitherALimitNorATarget(budget: Double, spent: Double) {
         let spending = BudgetStatus(spent: spent, budget: budget)
