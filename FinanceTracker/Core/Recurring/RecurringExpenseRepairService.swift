@@ -78,6 +78,8 @@ final class RecurringExpenseRepairService {
                 survivor.adoptContent(of: source)
                 mergedCount += 1
             }
+            // A copy that syncs later is compared with the latest edit, even one that changed nothing here.
+            survivor.userEditedAt = source.userEditedAt
 
             for duplicate in sorted.dropFirst() {
                 modelContext.delete(duplicate)
@@ -135,6 +137,5 @@ private extension Expense {
         note = other.note
         tags = other.tags
         account = other.account
-        userEditedAt = other.userEditedAt
     }
 }

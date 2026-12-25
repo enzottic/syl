@@ -53,6 +53,28 @@ struct RecurringExpenseRepairConflictTests {
         #expect(expense.recurringScheduledDate == scheduled)
     }
 
+    @Test @MainActor
+    func identicalCopiesKeepTheLatestEditTimeForCopiesThatSyncLater() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let context = container.mainContext
+        func copy(_ index: Int, amount: Double, editedAfter seconds: TimeInterval) -> Expense {
+            let copy = generatedCopy(index: index)
+            copy.amount = amount
+            copy.markUserEdited(at: scheduled.addingTimeInterval(seconds))
+            context.insert(copy)
+            return copy
+        }
+        let survivor = copy(1, amount: 975, editedAfter: 60)
+        _ = copy(2, amount: 975, editedAfter: 180)
+        _ = try RecurringExpenseRepairService(modelContext: context).repair()
+        try context.save()
+        #expect(survivor.userEditedAt == scheduled.addingTimeInterval(180))
+
+        _ = copy(3, amount: 925, editedAfter: 120)
+        _ = try RecurringExpenseRepairService(modelContext: context).repair()
+        #expect(survivor.amount == 975)
+    }
+
     @Test(arguments: [false, true]) @MainActor
     func newerEditWinsWhenBothCopiesWereEdited(newerOnSurvivor: Bool) throws {
         let container = try SageModelContainer.make(for: .test)
