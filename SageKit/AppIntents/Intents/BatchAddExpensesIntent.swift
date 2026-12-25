@@ -7,7 +7,6 @@ public struct BatchAddExpensesIntent: AppIntent {
     public static var description = IntentDescription(
         "Records a JSON array of expenses in Syl in one transaction. Include name and amount, with optional category (Needs, Wants, Savings), date (YYYY-MM-DD or ISO-8601), tags (names), tagIds (UUIDs), note, and id (UUID for safe retries)."
     )
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(

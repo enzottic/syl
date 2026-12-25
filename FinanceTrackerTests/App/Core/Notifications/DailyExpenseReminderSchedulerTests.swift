@@ -12,7 +12,7 @@ struct DailyExpenseReminderSchedulerTests {
         UNNotificationRequest(identifier: identifier, content: UNMutableNotificationContent(), trigger: nil)
     }
 
-    @Test(arguments: [UNAuthorizationStatus.authorized, .provisional, .ephemeral])
+    @Test(arguments: [UNAuthorizationStatus.authorized, .provisional])
     func stableRefreshUsesRepeatingFloatingLocalTrigger(status: UNAuthorizationStatus) async throws {
         let client = TestNotificationClient()
         client.status = status

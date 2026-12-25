@@ -13,8 +13,7 @@ extension ExpenseStore {
     public func upcomingRecurringExpenses(
         within days: Int,
         from now: Date = .now,
-        calendar: Calendar = .current,
-        limit: Int = .max
+        calendar: Calendar = .current
     ) throws -> [UpcomingRecurringExpense] {
         try requireAvailable()
         let today = calendar.startOfDay(for: now)
@@ -24,8 +23,7 @@ extension ExpenseStore {
         for rule in try context.fetch(FetchDescriptor<RecurringExpenseRule>()) {
             let schedule = RecurringExpenseSchedule(rule: rule, legacyCalendar: calendar)
             var next = rule.nextOccurrence(after: now, calendar: calendar)
-            var steps = 0
-            while let date = next, date <= end, steps < limit {
+            while let date = next, date <= end {
                 if date >= today {
                     occurrences.append(UpcomingRecurringExpense(
                         ruleID: rule.id, name: rule.name, amount: rule.amount,
@@ -33,9 +31,8 @@ extension ExpenseStore {
                     ))
                 }
                 next = schedule.nextOccurrence(after: date)
-                steps += 1
             }
         }
-        return Array(occurrences.sorted { ($0.date, $0.name) < ($1.date, $1.name) }.prefix(limit))
+        return occurrences.sorted { ($0.date, $0.name) < ($1.date, $1.name) }
     }
 }

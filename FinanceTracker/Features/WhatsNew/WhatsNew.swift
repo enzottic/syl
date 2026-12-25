@@ -39,12 +39,7 @@ enum WhatsNewStore {
     static func releaseToPresent() -> WhatsNewRelease? {
         let current = currentVersion
         guard defaults.string(forKey: lastSeenVersionKey) != current else { return nil }
-
-        guard let release = WhatsNewCatalog.release(for: current) else {
-            markCurrentVersionSeen()
-            return nil
-        }
-        return release
+        return WhatsNewCatalog.release(for: current)
     }
 
     /// Onboarding also marks the version seen: new users haven't upgraded.

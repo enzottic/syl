@@ -5,9 +5,6 @@ import AppKit
 #else
 import UIKit
 #endif
-#if compiler(<6.4)
-import Vision
-#endif
 
 enum ReceiptParser {
     static var isAvailable: Bool { SystemLanguageModel.default.isAvailable }
@@ -24,19 +21,12 @@ enum ReceiptParser {
             Omit dates that aren't shown. Use at most one tag exactly as listed, or omit it if none fit.
             If this is not a receipt, set isReceipt to false.
             """)
-        #if compiler(<6.4)
-        let text = try await recognizeText(in: image)
-        #endif
 
         let parsed: ParsedExpense
         do {
             parsed = try await session.respond(generating: ParsedExpense.self) {
                 "Available tags: \(tagNames)"
-                #if compiler(>=6.4)
                 Attachment(image)
-                #else
-                "Receipt text: \(text)"
-                #endif
             }.content
         } catch {
             try Task.checkCancellation()
@@ -46,32 +36,10 @@ enum ReceiptParser {
         guard parsed.isReceipt else { throw ReceiptParserError.noReceipt }
         return parsed
     }
-
-    #if compiler(<6.4)
-    private static func recognizeText(in image: ReceiptImage) async throws -> String {
-        guard let data = image.pngData() else { throw ReceiptParserError.imageEncodingFailed }
-        var request = RecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        let results: [RecognizedTextObservation]
-        do {
-            results = try await request.perform(on: data)
-        } catch {
-            throw ReceiptParserError.textRecognitionFailed
-        }
-        let text = results.compactMap { $0.topCandidates(1).first?.string }
-            .joined(separator: "\n")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { throw ReceiptParserError.noTextFound }
-        return text
-    }
-    #endif
 }
 
 enum ReceiptParserError: LocalizedError {
     case languageModelUnavailable, invalidPhoto, invalidFile, noReceipt, parsingFailed
-    #if compiler(<6.4)
-    case imageEncodingFailed, textRecognitionFailed, noTextFound
-    #endif
 
     var errorDescription: String? {
         switch self {
@@ -85,14 +53,6 @@ enum ReceiptParserError: LocalizedError {
             "Syl couldn't read this photo. Please try again."
         case .noReceipt:
             "Please provide an image of a receipt, or try a different photo."
-        #if compiler(<6.4)
-        case .imageEncodingFailed:
-            "Syl couldn't prepare this photo. Choose another photo and try again."
-        case .textRecognitionFailed:
-            "Syl couldn't read text from this photo. Try a clearer photo of the full receipt."
-        case .noTextFound:
-            "Syl couldn't find receipt text in this photo. Try a clearer photo of the full receipt."
-        #endif
         }
     }
 }

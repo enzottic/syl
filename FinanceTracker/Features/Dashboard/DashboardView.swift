@@ -11,7 +11,6 @@ struct DashboardView: View {
     var body: some View {
         @Bindable var appRouter = appRouter
         NavigationStack(path: $appRouter.homePath) {
-            // Wrapper around the whole dashboard.
             // When selectedMonth changes all the SwiftData queries in MonthlyDashboard refresh
             MonthlyDashboard(selectedMonth: $selectedMonth, referenceDate: referenceDate)
                 .navigationTitle(horizontalSizeClass == .regular ? "" : selectedMonth.formatted(.dateTime.month(.wide).year()))

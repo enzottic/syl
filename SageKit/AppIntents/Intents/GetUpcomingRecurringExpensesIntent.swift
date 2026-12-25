@@ -7,7 +7,6 @@ public struct GetUpcomingRecurringExpensesIntent: AppIntent {
     public static var description = IntentDescription(
         "Lists recurring expenses, such as subscriptions and bills, that are due soon, with their dates and total."
     )
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(

@@ -296,12 +296,8 @@ nonisolated enum MockDataSeeder {
 
     private static func seedAppConfiguration() {
         let defaults = SagePreferences.defaults
-        let values: [String: Any] = [
-            SagePreferences.Keys.totalMonthlyIncome: 5000, SagePreferences.Keys.needsPercent: 0.5,
-            SagePreferences.Keys.wantsPercent: 0.3, SagePreferences.Keys.savingsPercent: 0.2,
-        ]
-        for (key, value) in values where defaults.object(forKey: key) == nil {
-            defaults.set(value, forKey: key)
+        if defaults.object(forKey: SagePreferences.Keys.totalMonthlyIncome) == nil {
+            defaults.set(5000, forKey: SagePreferences.Keys.totalMonthlyIncome)
         }
         UserDefaults.standard.set(true, forKey: "hasOpenedAppOnce")
     }

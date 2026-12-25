@@ -41,7 +41,7 @@ struct RecurringReminderSchedulerTests {
         try await test(scheduler, client, clock, defaults)
     }
 
-    @Test(arguments: [UNAuthorizationStatus.authorized, .provisional, .ephemeral])
+    @Test(arguments: [UNAuthorizationStatus.authorized, .provisional])
     func stableRefreshDoesNotReAddAndUsesAbsolutePrivateTrigger(status: UNAuthorizationStatus) async throws {
         try await withScheduler { scheduler, client, _, _ in
             client.status = status

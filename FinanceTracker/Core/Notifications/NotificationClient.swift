@@ -12,11 +12,7 @@ protocol NotificationClient {
 
 @MainActor
 final class UNNotificationClient: NotificationClient {
-    private let center: UNUserNotificationCenter
-
-    init(center: UNUserNotificationCenter = .current()) {
-        self.center = center
-    }
+    private let center = UNUserNotificationCenter.current()
 
     func authorizationStatus() async -> UNAuthorizationStatus {
         await center.notificationSettings().authorizationStatus
@@ -52,9 +48,6 @@ final class UNNotificationClient: NotificationClient {
 
 extension UNAuthorizationStatus {
     var allowsDelivery: Bool {
-        #if os(iOS)
-        if self == .ephemeral { return true }
-        #endif
-        return self == .authorized || self == .provisional
+        self == .authorized || self == .provisional
     }
 }

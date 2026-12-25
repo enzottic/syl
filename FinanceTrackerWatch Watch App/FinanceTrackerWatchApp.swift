@@ -6,12 +6,10 @@ struct FinanceTrackerWatch_Watch_AppApp: App {
     private let connectivity = WatchSnapshotReceiver.shared
 
     init() {
-        #if DEBUG
-        #if targetEnvironment(simulator)
+        #if DEBUG && targetEnvironment(simulator)
         if ProcessInfo.processInfo.arguments.contains("-watch-preview") {
             SnapshotManager.shared.showPreview()
         }
-        #endif
         #endif
     }
     

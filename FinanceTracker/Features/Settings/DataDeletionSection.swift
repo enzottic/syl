@@ -27,11 +27,9 @@ struct DataDeletionSection: View {
                 Button("Delete Expenses Only", role: .destructive) {
                     Task { await performDataOperation(.expensesOnly) }
                 }
-                .disabled(isChangingData)
                 Button("Delete Expenses and Recurring Rules", role: .destructive) {
                     Task { await performDataOperation(.expensesAndRecurringRules) }
                 }
-                .disabled(isChangingData)
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Delete expenses saved on this device and sync their deletions to iCloud when available. Recurring rules can create expenses again unless you also delete them. iCloud updates take time; records not yet downloaded may remain in iCloud. This cannot be undone.")
@@ -48,7 +46,6 @@ struct DataDeletionSection: View {
                 Button("Delete All Data", role: .destructive) {
                     Task { await performDataOperation(.fullReset) }
                 }
-                .disabled(isChangingData)
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text("Delete expenses, recurring rules, tags, settings, and any legacy CSV export stored in Syl on this device. Syl also requests deletion of synced records and preferences in iCloud when available. iCloud updates take time; records not yet downloaded may remain. If iCloud access is disabled, cloud data may return when access is restored. Backups and other exported copies must be deleted separately. This cannot be undone.")

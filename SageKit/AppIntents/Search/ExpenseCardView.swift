@@ -2,12 +2,7 @@ import SwiftUI
 
 struct ExpenseCardView: View {
     let expense: ExpenseEntity
-    let colors: CategoryColors
-
-    init(expense: ExpenseEntity, colors: CategoryColors = .load()) {
-        self.expense = expense
-        self.colors = colors
-    }
+    var colors: CategoryColors = .load()
 
     var body: some View {
         ExpenseRowView(expense, colors: colors)

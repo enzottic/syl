@@ -1,28 +1,20 @@
 import Foundation
 import OSLog
 import SwiftData
-#if canImport(FoundationModels)
 import FoundationModels
-#endif
 
 public final class TagSuggestionService {
     public init() {}
 
     public static var isAIAvailable: Bool {
-        #if canImport(FoundationModels)
-        return SystemLanguageModel.default.isAvailable
-        #else
-        return false
-        #endif
+        SystemLanguageModel.default.isAvailable
     }
 
-    #if canImport(FoundationModels)
     @Generable(description: "A tag suggestion for an expense")
     struct TagSuggestion {
         @Guide(description: "The name of the most appropriate tag from the provided list, exactly as written in the list")
         var tagName: String
     }
-    #endif
 
     @MainActor
     public func suggestTag(
@@ -48,17 +40,14 @@ public final class TagSuggestionService {
             }
         }
 
-        #if canImport(FoundationModels)
         if mode == .ai || mode == .both,
            let name = await suggestTagWithAI(trimmed, eligible.map(\.name)), !Task.isCancelled,
            let tag = eligible.first(where: { !$0.isDeleted && !$0.isHiddenFromExpenseEntry && $0.name == name }) {
             return (tag, .ai)
         }
-        #endif
         return nil
     }
 
-    #if canImport(FoundationModels)
     private func suggestTagWithAI(
         _ expenseName: String,
         _ tagNames: [String]
@@ -88,7 +77,6 @@ public final class TagSuggestionService {
             return nil
         }
     }
-    #endif
 }
 
 public enum SuggestionSource: Sendable {

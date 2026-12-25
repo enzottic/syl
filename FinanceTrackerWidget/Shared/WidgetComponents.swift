@@ -3,7 +3,6 @@ import WidgetKit
 import SageKit
 import SwiftData
 
-/// A dashboard card heading, sized for a widget.
 struct WidgetHeader: View {
     let widget: DashboardWidget
     var title: LocalizedStringKey?
@@ -86,14 +85,13 @@ struct WidgetExpenseRows: View {
     let expenses: [ExpenseSnapshot]
     let code: String
     var compact = false
-    var showsDate = true
 
     var body: some View {
         ViewThatFits(in: .vertical) {
             ForEach((1...max(expenses.count, 1)).reversed(), id: \.self) { count in
                 VStack(spacing: 0) {
                     ForEach(expenses.prefix(count)) { expense in
-                        WidgetExpenseRow(expense: expense, code: code, compact: compact, showsDate: showsDate)
+                        WidgetExpenseRow(expense: expense, code: code, compact: compact)
                             .frame(minHeight: compact ? 32 : 44, maxHeight: DashboardCardStyle.rowHeight)
                     }
                 }

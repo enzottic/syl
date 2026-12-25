@@ -2,7 +2,6 @@ import SwiftUI
 import WidgetKit
 import SageKit
 
-/// Shows the shared unavailable and missing-currency states, or the widget's content.
 struct WidgetEntryContainer<Entry: WidgetCurrencyEntry, Content: View>: View {
     @Environment(\.widgetFamily) private var family
     let entry: Entry

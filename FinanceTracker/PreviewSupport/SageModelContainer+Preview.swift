@@ -15,22 +15,10 @@ extension SageModelContainer {
     }
 
     @MainActor
-    static let preview: ModelContainer = {
-        do {
-            return try makePreview()
-        } catch {
-            fatalError("Failed to create preview container: \(error)")
-        }
-    }()
+    static let preview = try! makePreview()
 
     @MainActor
-    static let previewEmpty: ModelContainer = {
-        do {
-            return try make(for: .previewEmpty)
-        } catch {
-            fatalError("Failed to create empty preview container: \(error)")
-        }
-    }()
+    static let previewEmpty = try! make(for: .previewEmpty)
 
     /// Fresh, context-owned rules without invoking the debug app's sample-data seeder.
     @MainActor

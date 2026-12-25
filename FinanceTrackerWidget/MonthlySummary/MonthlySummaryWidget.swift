@@ -30,7 +30,6 @@ struct BudgetEntryView: View {
     }
 }
 
-/// The dashboard's arc gauge with the month's spending inside it.
 struct BudgetGauge: View {
     @Environment(\.widgetFamily) private var family
     let month: ExpenseStore.MonthlySnapshot

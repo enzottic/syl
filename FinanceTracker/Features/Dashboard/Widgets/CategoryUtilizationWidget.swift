@@ -44,34 +44,30 @@ struct CategoryUtilizationWidget: View {
             : value
         let statusLabel = statusText(status, code: code)
 
-        return VStack(alignment: .leading, spacing: 0) {
-            Button {
-                appRouter.homePath.append(.categoryDetail(category, month))
-            } label: {
-                DashboardRow(glyph: .symbol(category.symbolName), color: color) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        DashboardPair {
-                            HStack(spacing: 4) {
-                                Text(category.rawValue).font(DashboardCardStyle.row)
-                            }
-                        } trailing: {
-                            amounts
-                        }
-                        
-                        progressBar(utilization, tint: tint)
-                        
-                        if status.isOverBudget {
-                            statusLabel.font(DashboardCardStyle.action)
-                                .foregroundStyle(DashboardCardStyle.warning)
-                                .accessibilityHidden(true)
-                        }
+        return Button {
+            appRouter.homePath.append(.categoryDetail(category, month))
+        } label: {
+            DashboardRow(glyph: .symbol(category.symbolName), color: color) {
+                VStack(alignment: .leading, spacing: 8) {
+                    DashboardPair {
+                        Text(category.rawValue).font(DashboardCardStyle.row)
+                    } trailing: {
+                        amounts
+                    }
+                    
+                    progressBar(utilization, tint: tint)
+                    
+                    if status.isOverBudget {
+                        statusLabel.font(DashboardCardStyle.action)
+                            .foregroundStyle(DashboardCardStyle.warning)
+                            .accessibilityHidden(true)
                     }
                 }
-                .contentShape(.rect)
             }
-            .accessibilityIdentifier("dashboard-category-\(category.rawValue)")
-            .accessibilityValue(statusLabel)
+            .contentShape(.rect)
         }
+        .accessibilityIdentifier("dashboard-category-\(category.rawValue)")
+        .accessibilityValue(statusLabel)
     }
 
     private func progressBar(_ utilization: Double, tint: Color) -> some View {

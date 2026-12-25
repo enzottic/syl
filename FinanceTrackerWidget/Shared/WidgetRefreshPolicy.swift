@@ -22,11 +22,9 @@ struct SpendingTimeline<Entry: TimelineEntry>: TimelineProvider {
 
 /// Hourly refreshes catch iCloud changes while Syl is closed. Midnight takes priority at day rollover.
 enum WidgetRefreshPolicy {
-    static func standard(after date: Date, calendar: Calendar = .current) -> TimelineReloadPolicy {
+    static func standard(after date: Date) -> TimelineReloadPolicy {
         let nextHour = date.addingTimeInterval(3_600)
-        guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: date)) else {
-            return .after(nextHour)
-        }
-        return .after(min(nextHour, tomorrow))
+        let midnight = Calendar.current.dateInterval(of: .day, for: date)?.end ?? nextHour
+        return .after(min(nextHour, midnight))
     }
 }

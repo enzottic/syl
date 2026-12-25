@@ -2,7 +2,6 @@ import SwiftUI
 import AVFoundation
 
 @Observable
-@MainActor
 final class ReceiptAttachmentState {
     enum Mode: Equatable {
         case closed, menu, photos, camera
@@ -19,8 +18,6 @@ final class ReceiptAttachmentState {
     var reduceMotion = false
     var globalButtonFrame: CGRect = .zero
 
-    private var generation = 0
-
     var menuAnimation: Animation {
         reduceMotion ? .easeInOut(duration: 0.15) : .spring(duration: 0.3, bounce: 0.15)
     }
@@ -31,7 +28,6 @@ final class ReceiptAttachmentState {
 
     func openMenu() {
         guard !isPresented else { return }
-        generation += 1
         cameraAvailability = .current
         prewarmCamera()
         mode = .closed
@@ -55,19 +51,14 @@ final class ReceiptAttachmentState {
 
     func close() {
         guard isPresented, mode != .closed else { return }
-        let generation = generation
         // A bouncing spring would briefly shrink the overlay below the button's size.
         withAnimation(expandAnimation, completionCriteria: .removed) {
             mode = .closed
         } completion: { [self] in
-            guard self.generation == generation, mode == .closed else { return }
+            guard mode == .closed else { return }
             isPresented = false
             cameraSession.stop()
         }
-    }
-
-    func tearDown() {
-        cameraSession.stop()
     }
 
     // Don't trigger a permission prompt until the user selects Camera.

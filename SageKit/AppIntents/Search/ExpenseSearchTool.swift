@@ -62,7 +62,6 @@ public struct SearchExpensesIntent: AppIntent {
     public static var description = IntentDescription(
         "Lists the expenses that match a search, such as a date range, category, tags, text, or amount, along with how many matched and their total. Use it to show or compare specific expenses; for only a total, use the spending total tool."
     )
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Search", description: "What to look for, filled in from the person's request.")
