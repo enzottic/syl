@@ -106,6 +106,20 @@ public actor SylStdioProxy {
         return config
     }
 
+    /// Answers each line as soon as Syl does, so a slow call doesn't hold up a ping or its own cancellation.
+    public nonisolated func serve(_ lines: some Sequence<String>, write: @escaping @Sendable (Data) -> Void) async {
+        await withDiscardingTaskGroup { group in
+            for line in lines {
+                group.addTask { await self.answer(line, write: write) }
+            }
+        }
+    }
+
+    /// `write` runs on the actor, so replies can't interleave.
+    private func answer(_ line: String, write: (Data) -> Void) async {
+        if let reply = await handleLine(line) { write(reply + Data("\n".utf8)) }
+    }
+
     /// Processes one newline-delimited JSON-RPC request line.
     /// Returns `nil` when no response should be written to stdout (blank lines or JSON-RPC notifications).
     public func handleLine(_ line: String) async -> Data? {

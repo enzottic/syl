@@ -124,6 +124,30 @@ struct SylMCPProxyTests {
     }
 
     @Test
+    func aSlowCallDoesNotHoldUpLaterMessages() async throws {
+        let mock = MockLoopbackServer(initialToken: "token")
+        let port = try await mock.start()
+        defer { mock.stop() }
+        let proxy = SylStdioProxy(
+            discovery: BridgeDiscovery(environment: [
+                "SYL_MCP_URL": "http://127.0.0.1:\(port)/mcp", "SYL_MCP_TOKEN": "token"
+            ]),
+            options: BridgeDiscoveryOptions(allowAutoLaunch: false)
+        )
+        let (replies, continuation) = AsyncStream.makeStream(of: Data.self)
+        await proxy.serve([#"{"jsonrpc":"2.0","id":1,"method":"slow"}"#, #"{"jsonrpc":"2.0","id":2,"method":"ping"}"#]) {
+            continuation.yield($0)
+        }
+        continuation.finish()
+        var ids: [Int?] = []
+        for await reply in replies {
+            #expect(reply.last == UInt8(ascii: "\n"))
+            ids.append((try JSONSerialization.jsonObject(with: reply) as? [String: Any])?["id"] as? Int)
+        }
+        #expect(ids == [2, 1])
+    }
+
+    @Test
     func retriesWhenSylRestartedOnAnotherPort() async throws {
         let configURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: configURL) }
@@ -267,7 +291,9 @@ private final class MockLoopbackServer: @unchecked Sendable {
             let obj = (try? JSONSerialization.jsonObject(with: body) as? [String: Any]) ?? [:]
             let reply: [String: Any] = ["jsonrpc": "2.0", "id": obj["id"] ?? NSNull(), "result": [:]]
             let replyData = (try? JSONSerialization.data(withJSONObject: reply)) ?? Data("{}".utf8)
-            self.write(conn, status: "200 OK", body: replyData)
+            self.queue.asyncAfter(deadline: .now() + (obj["method"] as? String == "slow" ? 0.5 : 0)) {
+                self.write(conn, status: "200 OK", body: replyData)
+            }
         }
     }
 
