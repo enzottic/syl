@@ -13,7 +13,8 @@ struct UpcomingPage: View {
                                     detail: snapshot.dayLabel(expense.date, now: now))
                 }
                 if expenses.isEmpty {
-                    Text(snapshot.upcoming == nil ? "Open Syl on iPhone to update upcoming expenses." : "No upcoming expenses")
+                    // Once every delivered bill has passed, only the iPhone knows what comes next.
+                    Text(snapshot.upcoming?.isEmpty == true ? "No upcoming expenses" : "Open Syl on iPhone to update upcoming expenses.")
                         .font(WatchStyle.detail)
                         .foregroundStyle(WatchStyle.secondary)
                         .multilineTextAlignment(.center)
