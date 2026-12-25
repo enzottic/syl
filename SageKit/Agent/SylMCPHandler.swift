@@ -412,7 +412,7 @@ public final class SylMCPHandler {
             filterCategory = parsed
         }
 
-        let snapshot = try expenseStore.monthlySnapshot(for: monthDate)
+        let snapshot = try expenseStore.monthlySnapshot(for: monthDate, calendar: Self.gregorian(matching: .current))
         let categoriesToReport = filterCategory.map { [$0] } ?? ExpenseCategory.allCases
         let breakdowns = categoriesToReport.map { category -> LedgerCategorySummary in
             let budget = snapshot.budget.amount(for: category)
@@ -436,16 +436,11 @@ public final class SylMCPHandler {
             let categories: [LedgerCategorySummary]
         }
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar.current
-        formatter.dateFormat = "yyyy-MM"
-
         let totalBudget = snapshot.budget.amount(for: nil)
         let totalSpent = snapshot.spent.total
         let payload = BudgetPayload(
             currencyCode: currencyCode,
-            month: formatter.string(from: monthDate),
+            month: Self.yearMonth(for: monthDate),
             monthlyIncome: snapshot.budget.income,
             totalBudget: totalBudget,
             totalSpent: totalSpent,
@@ -777,19 +772,25 @@ public final class SylMCPHandler {
         return date
     }
 
-    private static func parseYearMonth(_ raw: String) -> Date? {
+    /// `YYYY-MM` is always Gregorian, whichever calendar the device uses.
+    private static func gregorian(matching calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+
+    static func yearMonth(for date: Date, calendar: Calendar = .current) -> String {
+        let components = gregorian(matching: calendar).dateComponents([.year, .month], from: date)
+        return String(format: "%04d-%02d", components.year!, components.month!)
+    }
+
+    static func parseYearMonth(_ raw: String, calendar: Calendar = .current) -> Date? {
         let parts = raw.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: "-")
         guard parts.count == 2,
               parts[0].count == 4, parts[1].count == 2,
               let year = Int(parts[0]), let month = Int(parts[1]),
               (1...12).contains(month) else { return nil }
-        var components = DateComponents()
-        components.calendar = Calendar.current
-        components.timeZone = Calendar.current.timeZone
-        components.year = year
-        components.month = month
-        components.day = 15
-        return Calendar.current.date(from: components)
+        return gregorian(matching: calendar).date(from: DateComponents(year: year, month: month, day: 15))
     }
 
     private static func decimalValue(_ value: Any?) -> Decimal? {

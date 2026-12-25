@@ -221,8 +221,9 @@ public final class ExpenseStore {
         }
     }
 
-    public func monthlySnapshot(for month: Date = .now) throws -> MonthlySnapshot {
-        let expenses = try fetchExpenses(for: month)
+    public func monthlySnapshot(for month: Date = .now, calendar: Calendar = .current) throws -> MonthlySnapshot {
+        try requireAvailable()
+        let expenses = try context.fetch(ExpenseFetchDescriptors.month(month, calendar: calendar))
         let recentExpenses = expenses.prefix(5).map {
             ExpenseSnapshot(id: $0.id, name: $0.name, amount: $0.amount, category: $0.category, date: $0.date)
         }
