@@ -105,6 +105,7 @@ struct AddExpenseSheet: View {
         }
         .errorAlert("Expense", message: $errorMessage)
         .photosPicker(isPresented: $showPhotoLibrary, selection: $photoItem, matching: .images)
+        .onChange(of: allTags.map(\.id), initial: true) { draft.dropDeletedTags(keeping: allTags) }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             readReceipt(.photo(item))

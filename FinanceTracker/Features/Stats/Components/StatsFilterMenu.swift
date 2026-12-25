@@ -42,6 +42,9 @@ struct StatsFilterMenu: View {
                 .frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityIdentifier("stats-filters")
+        .onChange(of: expenseTags.map(\.id), initial: true) { _, ids in
+            if let tag = selectedTag, !ids.contains(tag.id) { selectedTag = nil }
+        }
     }
 }
 

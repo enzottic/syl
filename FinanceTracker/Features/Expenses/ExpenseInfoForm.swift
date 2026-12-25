@@ -26,6 +26,7 @@ struct ExpenseInfoForm: View {
             }
             tagPicker.padding(.horizontal)
         }
+        .onChange(of: expenseTags.map(\.id), initial: true) { draft.dropDeletedTags(keeping: expenseTags) }
         .onChange(of: draft.tags) { _, newValue in
             if !newValue.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
         }

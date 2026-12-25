@@ -28,7 +28,7 @@ public struct ExpenseEntryDraft {
     /// A tag chosen from the current name. It doesn't describe the expense once the name changes.
     private var suggestedTagID: UUID?
     private var declinedSuggestionName: String?
-    private let baseline: Snapshot
+    private var baseline: Snapshot
 
     public init(expense: Expense? = nil, now: Date = .now) {
         self.init(
@@ -86,6 +86,15 @@ public struct ExpenseEntryDraft {
         suggestedTagID = tag.id
     }
 
+    /// Deleting a tag already removes it from saved expenses, so dropping it here isn't an edit.
+    public mutating func dropDeletedTags(keeping savedTags: [ExpenseTag]) {
+        let savedIDs = Set(savedTags.map(\.id))
+        baseline.tagIDs.formIntersection(savedIDs)
+        guard !tags.allSatisfy({ savedIDs.contains($0.id) }) else { return }
+        suggestedTagID = nil
+        tags.removeAll { !savedIDs.contains($0.id) }
+    }
+
     /// An edit may preserve an existing amount recorded with another currency's precision.
     @discardableResult
     public func validate(currencyCode: String, preserving originalAmount: Double? = nil) throws -> Double {
@@ -126,7 +135,7 @@ public struct ExpenseEntryDraft {
         let amount: Double?
         let category: ExpenseCategory
         let date: Date
-        let tagIDs: Set<UUID>
+        var tagIDs: Set<UUID>
         let note: String
         let isRecurring: Bool
         let recurrenceFrequency: RecurrenceFrequency
