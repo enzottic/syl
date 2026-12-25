@@ -52,6 +52,9 @@ struct RootTabView: View {
         .tabViewStyle(.tabBarOnly)
         .tabViewSearchActivation(.searchTabSelection)
         .accessibilityIdentifier("main-tab-view")
+        .background {
+            if !isWide { ProminentTabAction { appRouter.addExpense() } }
+        }
         .toastOverlay()
         .rootPresentation { request in
             AddExpenseSheet(expense: request.expense, receiptData: request.receiptData)

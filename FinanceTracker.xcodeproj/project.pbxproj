@@ -305,6 +305,7 @@
 		C6B1D620000000000000000F /* Exceptions for "FinanceTracker" folder in "SylMac" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				App/ProminentTabAction.swift,
 				App/RootTabView.swift,
 				App/SageApp.swift,
 				Core/WatchSync/WatchSnapshotSender.swift,
