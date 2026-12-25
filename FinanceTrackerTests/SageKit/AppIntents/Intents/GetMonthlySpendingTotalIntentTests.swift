@@ -44,6 +44,21 @@ struct GetMonthlySpendingTotalIntentTests {
         #expect(result.value == 0)
     }
 
+    @Test
+    func totalDialogNamesEveryFilter() {
+        func dialog(tag: String? = nil, category: ExpenseCategory? = nil, name: String? = nil) -> String {
+            FindExpensesIntent.dialog(total: "$5", period: "today", tag: tag, category: category, nameFilter: name)
+        }
+        #expect(dialog() == "You spent $5 today.")
+        #expect(dialog(name: "") == "You spent $5 today.")
+        #expect(dialog(tag: "Food") == "You spent $5 on food today.")
+        #expect(dialog(category: .wants) == "You spent $5 on wants today.")
+        #expect(dialog(tag: "Food", category: .wants) == "You spent $5 on food in wants today.")
+        #expect(dialog(name: "Pizza") == "You spent $5 on \"Pizza\" today.")
+        #expect(dialog(category: .wants, name: "Pizza") == "You spent $5 on \"Pizza\" in wants today.")
+        #expect(dialog(tag: "Food", category: .wants, name: "Pizza") == "You spent $5 on \"Pizza\" tagged food in wants today.")
+    }
+
     @Test @MainActor
     func expenseTotalUsesRequestedTimePeriod() async throws {
         let container = try SageModelContainer.make(for: .test)
