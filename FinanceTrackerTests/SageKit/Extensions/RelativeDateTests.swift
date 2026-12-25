@@ -30,4 +30,9 @@ struct RelativeDateTests {
         #expect(expense.relative(to: now, calendar: calendar) == formatter.string(from: expense))
         #expect(date(8, hour: 23).relative(to: now, calendar: calendar) == "Yesterday")
     }
+
+    @Test(arguments: [("en_US", "3/4/2026"), ("en_GB", "04/03/2026"), ("de_DE", "4.3.2026")])
+    func olderDatesFollowTheRegionsOrder(locale: String, expected: String) {
+        #expect(date(4).relative(to: date(20), calendar: calendar, locale: Locale(identifier: locale)) == expected)
+    }
 }
