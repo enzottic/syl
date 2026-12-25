@@ -63,6 +63,8 @@ public final class ExpenseSpotlightIndexer {
 
     private func apply(_ plan: ExpenseIndexPlan) async throws {
         if plan.deletesAllExpenses {
+            // Without saved state, the next update rebuilds if this one doesn't finish.
+            try discardState()
             try await index.deleteAllExpenses()
         }
         if !plan.expenseIDsToDelete.isEmpty {
@@ -91,6 +93,11 @@ public final class ExpenseSpotlightIndexer {
     func loadState() -> ExpenseIndexState? {
         guard let data = try? Data(contentsOf: stateURL) else { return nil }
         return try? JSONDecoder().decode(ExpenseIndexState.self, from: data)
+    }
+
+    private func discardState() throws {
+        guard FileManager.default.fileExists(atPath: stateURL.path) else { return }
+        try FileManager.default.removeItem(at: stateURL)
     }
 
     private func saveState(_ state: ExpenseIndexState) throws {
