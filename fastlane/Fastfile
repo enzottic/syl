@@ -11,6 +11,8 @@ platform :ios do
   desc "Capture fresh iPhone, iPhone Duo, iPad, and Apple Watch screenshots, then compose the App Store pages"
   lane :screenshots do
     capture_screenshots
+    # The UI tests fold the Duo, and it can only be unfolded by hand.
+    UI.input("Unfold the iPhone Duo in Device Hub, then press Return") if UI.interactive?
     capture_duo_open
     capture_watch
     frame

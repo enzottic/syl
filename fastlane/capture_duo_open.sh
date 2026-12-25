@@ -33,7 +33,11 @@ xcrun simctl io "$DEVICE_ID" screenshot --display="$INNER_DISPLAY" "$probe/inner
 sips -z 4 4 -s format bmp "$probe/inner.png" --out "$probe/inner.bmp" > /dev/null
 if ! tail -c 64 "$probe/inner.bmp" | od -An -v -tx1 | awk '{ for (i = 1; i <= NF; i++) if (i % 4 && $i != "00") found = 1 } END { exit !found }'; then
   echo "The iPhone Duo is folded. Unfold it in Device Hub, then run: fastlane capture_duo_open" >&2
-  echo "Keeping any existing $(basename "$OUTPUT")." >&2
+  if [ ! -f "$OUTPUT" ]; then
+    echo "Without $(basename "$OUTPUT"), the page would show the folded phone." >&2
+    exit 1
+  fi
+  echo "Keeping the existing $(basename "$OUTPUT")." >&2
   exit 0
 fi
 
