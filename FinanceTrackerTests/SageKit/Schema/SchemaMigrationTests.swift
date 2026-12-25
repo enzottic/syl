@@ -155,7 +155,8 @@ struct SchemaMigrationTests {
                 legacy.date = edited
                 try container.mainContext.save()
             }
-            let matches = try container.mainContext.fetch(ExpenseFetchDescriptors.recurringScheduled(in: scheduled))
+            let month = try #require(Calendar.current.dateInterval(of: .month, for: scheduled))
+            let matches = try container.mainContext.fetch(ExpenseFetchDescriptors.recurringScheduled(in: month))
             #expect(Set(matches.map(\.name)) == ["Moved", "Legacy"])
             try expectExpenseDateIndexes(at: url)
         }

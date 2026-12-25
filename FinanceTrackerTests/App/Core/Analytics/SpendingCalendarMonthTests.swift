@@ -144,7 +144,8 @@ extension SpendingCalendarMonthTests {
         let container = try SageModelContainer.make(for: .test)
         container.mainContext.insert(generated)
         try container.mainContext.save()
-        let existing = try ModelContext(container).fetch(ExpenseFetchDescriptors.recurringScheduled(in: today, calendar: calendar))
+        let month = try #require(calendar.dateInterval(of: .month, for: today))
+        let existing = try ModelContext(container).fetch(ExpenseFetchDescriptors.recurringScheduled(in: month))
         let moved = SpendingCalendarMonth(month: today, expenses: [other], recurringRules: [rule], now: today,
                                           existingRecurringExpenses: existing, calendar: calendar)
         #expect(moved.days[10].amount == 3)

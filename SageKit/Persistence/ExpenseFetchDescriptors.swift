@@ -25,11 +25,6 @@ public enum ExpenseFetchDescriptors {
         return range(start: interval?.start ?? month, end: interval?.end ?? month)
     }
 
-    public static func recurringScheduled(in month: Date, calendar: Calendar = .current) -> FetchDescriptor<Expense> {
-        let interval = calendar.dateInterval(of: .month, for: month) ?? DateInterval(start: month, duration: 0)
-        return recurringScheduled(in: interval)
-    }
-
     public static func recurringScheduled(in interval: DateInterval) -> FetchDescriptor<Expense> {
         let start = interval.start
         let end = interval.end
