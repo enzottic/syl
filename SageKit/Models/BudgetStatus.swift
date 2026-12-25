@@ -47,15 +47,18 @@ public enum BudgetStatus: Equatable, Sendable {
         return false
     }
 
-    /// Short whole-unit status label shared by compact Watch and Widget views.
+    /// Short status label shared by compact Watch and Widget views, in whole units unless that would read as zero.
     public func compactSummary(currencyCode: String) -> String {
-        let format = FloatingPointFormatStyle<Double>.Currency(code: currencyCode).precision(.fractionLength(0))
+        func text(_ amount: Double) -> String {
+            let format = FloatingPointFormatStyle<Double>.Currency(code: currencyCode)
+            return amount.formatted(amount > 0 && amount < 1 ? format : format.precision(.fractionLength(0)))
+        }
         return switch self {
         case .noBudget: "No budget set"
         case .noTarget: "No savings target"
-        case .underBudget(let remaining): "\(remaining.formatted(format)) left"
-        case .overBudget(let amount): "\(amount.formatted(format)) over"
-        case .belowTarget(let remaining): "\(remaining.formatted(format)) to go"
+        case .underBudget(let remaining): "\(text(remaining)) left"
+        case .overBudget(let amount): "\(text(amount)) over"
+        case .belowTarget(let remaining): "\(text(remaining)) to go"
         case .targetReached: "Target reached"
         }
     }
