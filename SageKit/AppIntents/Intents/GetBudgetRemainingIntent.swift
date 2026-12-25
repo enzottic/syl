@@ -98,8 +98,10 @@ struct BudgetSummary: Equatable {
             self.init(title: "To go for your savings target", amount: remaining, detail: "\(ofBudget) saved this month", progress: used)
         case .targetReached:
             self.init(title: "Saved this month", amount: spent, detail: "Savings target of \(budget.currencyString) reached", progress: used)
-        case .noBudget, .noTarget:
+        case .noBudget:
             self.init(title: "Spent this month", amount: spent, detail: "No budget set", progress: nil)
+        case .noTarget:
+            self.init(title: "Saved this month", amount: spent, detail: "No savings target set", progress: nil)
         }
     }
 
