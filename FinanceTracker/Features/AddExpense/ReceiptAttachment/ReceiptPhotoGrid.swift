@@ -126,7 +126,9 @@ private struct ReceiptPhotoThumbnail: View {
     let asset: PHAsset
 
     @Environment(\.displayScale) private var displayScale
+    @State private var side: CGFloat = 0
     @State private var image: UIImage?
+    @State private var hasFullQualityImage = false
     @State private var requestID: PHImageRequestID?
 
     var body: some View {
@@ -142,16 +144,18 @@ private struct ReceiptPhotoThumbnail: View {
             .clipped()
             .contentShape(.rect)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                requestImage(side: width)
+                side = width
+                requestImage()
             }
+            .onAppear(perform: requestImage)
             .onDisappear {
                 if let requestID { PHImageManager.default().cancelImageRequest(requestID) }
                 requestID = nil
             }
     }
 
-    private func requestImage(side: CGFloat) {
-        guard side > 0, image == nil, requestID == nil else { return }
+    private func requestImage() {
+        guard side > 0, !hasFullQualityImage, requestID == nil else { return }
         let options = PHImageRequestOptions()
         options.deliveryMode = .opportunistic
         options.resizeMode = .fast
@@ -162,8 +166,10 @@ private struct ReceiptPhotoThumbnail: View {
             targetSize: CGSize(width: pixels, height: pixels),
             contentMode: .aspectFill,
             options: options
-        ) { result, _ in
-            if let result { image = result }
+        ) { result, info in
+            guard let result else { return }
+            image = result
+            hasFullQualityImage = info?[PHImageResultIsDegradedKey] as? Bool != true
         }
     }
 }
