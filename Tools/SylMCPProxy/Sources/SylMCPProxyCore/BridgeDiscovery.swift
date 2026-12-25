@@ -191,10 +191,8 @@ public struct BridgeDiscovery: Sendable {
         }
 
         let data = try Data(contentsOf: configURL)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
         do {
-            let config = try decoder.decode(BridgeConnectionConfig.self, from: data)
+            let config = try JSONDecoder().decode(BridgeConnectionConfig.self, from: data)
             guard config.resolvedMCPURL != nil else {
                 throw DiscoveryError.invalidConfig("Malformed 'url' in \(configURL.path).")
             }
