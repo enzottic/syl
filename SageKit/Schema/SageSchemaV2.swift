@@ -23,26 +23,7 @@ public enum SageSchemaV2: VersionedSchema {
         @Relationship(deleteRule: .nullify, inverse: \ExpenseAccount.expenses)
         public var account: ExpenseAccount? = nil
         
-        public init(
-            name: String,
-            amount: Double,
-            category: ExpenseCategory = .wants,
-            date: Date = Date.now,
-            tag: ExpenseTag? = nil,
-            note: String = "",
-            recurringExpenseId: UUID? = nil,
-            account: ExpenseAccount? = nil
-        ) {
-            self.id = UUID()
-            self.name = name
-            self.amount = amount
-            self.category = category
-            self.date = date
-            self.tag = tag
-            self.note = note
-            self.recurringExpenseId = recurringExpenseId
-            self.account = account
-        }
+        init() {}
     }
     
     @Model
@@ -57,12 +38,7 @@ public enum SageSchemaV2: VersionedSchema {
         @Relationship public var expenses: [Expense]?
         @Relationship public var recurringRules: [RecurringExpenseRule]?
         
-        public init(id: UUID = UUID(), name: String, uiColor: UIColor, emoji: String) {
-            self.id = id
-            self.name = name
-            self.uiColor = uiColor
-            self.emoji = emoji
-        }
+        init() {}
     }
    
     public enum RecurrenceFrequency: String, Codable, CaseIterable {
@@ -91,18 +67,7 @@ public enum SageSchemaV2: VersionedSchema {
         public var endDate: Date?
         public var lastGeneratedDate: Date?
         
-        public init(name: String, amount: Double, note: String, category: ExpenseCategory, tag: ExpenseTag? = nil, frequency: RecurrenceFrequency, startDate: Date, endDate: Date? = nil, lastGeneratedDate: Date? = nil) {
-            self.id = UUID()
-            self.name = name
-            self.amount = amount
-            self.note = note
-            self.category = category
-            self.tag = tag
-            self.frequency = frequency
-            self.startDate = startDate
-            self.endDate = endDate
-            self.lastGeneratedDate = lastGeneratedDate
-        }
+        init() {}
     }
     
     @Model
@@ -120,10 +85,6 @@ public enum SageSchemaV2: VersionedSchema {
             case other = "Other"
         }
         
-        public init(id: UUID, name: String, type: AccountType) {
-            self.id = id
-            self.name = name
-            self.type = type
-        }
+        init() {}
     }
 }
