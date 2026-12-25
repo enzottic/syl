@@ -970,7 +970,7 @@ public final class SylMCPHandler {
             "annotations": [
                 "readOnlyHint": false,
                 "destructiveHint": false,
-                "idempotentHint": true,
+                "idempotentHint": false,
                 "openWorldHint": false
             ]
         ],
