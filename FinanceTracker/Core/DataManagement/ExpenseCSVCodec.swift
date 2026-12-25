@@ -6,14 +6,31 @@ nonisolated struct ExportableExpense: Sendable, Equatable {
     let date: Date
     let amount: Double
     let category: String
-    /// Pipe-joined tag names. This keeps the CSV format compatible with older Sage exports.
+    /// Pipe-joined tag names, as in older Sage exports. A pipe or backslash inside a name is escaped with a backslash.
     let tag: String
     let note: String
     /// Nil only for rows from legacy six-column exports or newly prepared export data.
     let currencyCode: String?
 
     var tagNames: [String] {
-        tag.split(separator: "|").map(String.init)
+        var names = [""]
+        var characters = tag.makeIterator()
+        while let character = characters.next() {
+            if character == "|" {
+                names.append("")
+            } else if character == "\\", let next = characters.next() {
+                // Older exports didn't escape, so a backslash before anything else is part of the name.
+                names[names.count - 1] += next == "|" || next == "\\" ? String(next) : "\\\(next)"
+            } else {
+                names[names.count - 1].append(character)
+            }
+        }
+        return names.filter { !$0.isEmpty }
+    }
+
+    static func joinedTagNames(_ names: [String]) -> String {
+        names.map { $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "|", with: "\\|") }
+            .joined(separator: "|")
     }
 
     init(name: String, date: Date, amount: Double, category: String, tag: String, note: String, currencyCode: String? = nil) {
@@ -36,7 +53,7 @@ extension [Expense] {
                 date: $0.date,
                 amount: $0.amount,
                 category: $0.category.rawValue,
-                tag: tags.map(\.name).joined(separator: "|"),
+                tag: ExportableExpense.joinedTagNames(tags.map(\.name)),
                 note: $0.note
             )
         }
