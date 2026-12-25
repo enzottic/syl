@@ -8,15 +8,16 @@ struct MonthExpensesList: View {
 
     init(month: Date, searchText: String = "") {
         _expenses = Query(ExpenseFetchDescriptors.month(month))
-        self.searchText = searchText
+        // Accepting a keyboard suggestion adds a trailing space.
+        self.searchText = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
     
     private var filteredExpenses: [Expense] {
         if searchText.isEmpty { return expenses }
         return expenses.filter { expense in
-            expense.name.localizedCaseInsensitiveContains(searchText)
-            || expense.note.localizedCaseInsensitiveContains(searchText)
-            || (expense.tags ?? []).contains { $0.name.localizedCaseInsensitiveContains(searchText) }
+            expense.name.localizedStandardContains(searchText)
+            || expense.note.localizedStandardContains(searchText)
+            || (expense.tags ?? []).contains { $0.name.localizedStandardContains(searchText) }
         }
     }
     
