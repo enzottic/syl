@@ -4,6 +4,21 @@ import Testing
 
 @Suite("Expense CSV codec")
 struct ExpenseCSVCodecTests {
+    private func row(tag: String) -> ExportableExpense {
+        ExportableExpense(name: "Taxi", date: .now, amount: 5, category: "Wants", tag: tag, note: "")
+    }
+
+    @Test(arguments: [["Work|Travel"], ["Work", "Travel"], [#"C:\"#, "Home"], [#"a\|b"#, #"\\"#], []])
+    func tagNamesSurviveExport(names: [String]) throws {
+        let csv = try ExpenseCSVCodec.encode([row(tag: ExportableExpense.joinedTagNames(names))], currencyCode: "USD")
+        #expect(try ExpenseCSVCodec.decode(csv).first?.tagNames == names)
+    }
+
+    @Test
+    func unescapedBackslashesInOlderExportsStayInTheName() {
+        #expect(row(tag: #"A\B|C"#).tagNames == [#"A\B"#, "C"])
+    }
+
     @Test
     func exportThenImportPreservesSpecialCharactersAndEmptyFields() throws {
         let source = ExportableExpense(
