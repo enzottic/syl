@@ -98,11 +98,11 @@ struct ExpenseInfoForm: View {
             pastExpenses = matches ?? []
         }
         .task(id: suggestionName) {
-            guard let name = suggestionName, draft.tags.isEmpty,
+            guard let name = suggestionName, draft.acceptsTagSuggestion,
                   let suggestion = await TagSuggestionService().suggestTag(
                     forExpenseNamed: name, tags: expenseTags, in: modelContext, mode: config.smartTaggingMode
-                  ), !Task.isCancelled, draft.name == name, draft.tags.isEmpty else { return }
-            draft.tags = [suggestion.tag]
+                  ), !Task.isCancelled, draft.name == name, draft.acceptsTagSuggestion else { return }
+            draft.applySuggestedTag(suggestion.tag)
             aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
     }

@@ -3,15 +3,30 @@ import Foundation
 /// Copying an expense never carries over its identity or recurrence linkage.
 @MainActor
 public struct ExpenseEntryDraft {
-    public var name: String
+    public var name: String {
+        didSet {
+            guard name != oldValue, let suggestedTagID else { return }
+            self.suggestedTagID = nil
+            if tags.map(\.id) == [suggestedTagID] { tags = [] }
+        }
+    }
     public var amount: Double?
     public var category: ExpenseCategory
     public var date: Date
-    public var tags: [ExpenseTag]
+    public var tags: [ExpenseTag] {
+        didSet {
+            guard let suggestedTagID, !tags.contains(where: { $0.id == suggestedTagID }) else { return }
+            self.suggestedTagID = nil
+            declinedSuggestionName = name
+        }
+    }
     public var note: String
     public var isRecurring: Bool
     public var recurrenceFrequency: RecurrenceFrequency
 
+    /// A tag chosen from the current name. It doesn't describe the expense once the name changes.
+    private var suggestedTagID: UUID?
+    private var declinedSuggestionName: String?
     private let baseline: Snapshot
 
     public init(expense: Expense? = nil, now: Date = .now) {
@@ -48,6 +63,14 @@ public struct ExpenseEntryDraft {
             tagIDs: Set(tags.map(\.id)), note: note, isRecurring: isRecurring,
             recurrenceFrequency: recurrenceFrequency
         ) != baseline
+    }
+
+    /// Removing a suggested tag is an answer, until the name changes.
+    public var acceptsTagSuggestion: Bool { tags.isEmpty && name != declinedSuggestionName }
+
+    public mutating func applySuggestedTag(_ tag: ExpenseTag) {
+        tags = [tag]
+        suggestedTagID = tag.id
     }
 
     /// An edit may preserve an existing amount recorded with another currency's precision.
