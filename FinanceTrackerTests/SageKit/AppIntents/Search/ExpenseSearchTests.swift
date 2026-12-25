@@ -126,7 +126,7 @@ struct ExpenseSearchTests {
 
         #expect(none.dialog(currencyCode: "USD") == "No expenses match that.")
         #expect(one.dialog(currencyCode: "USD") == "Found 1 expense totaling $5.00.")
-        #expect(truncated.dialog(currencyCode: "USD") == "Found 3 expenses totaling $12.50. Here are 1 of them.")
+        #expect(truncated.dialog(currencyCode: "USD") == "Found 3 expenses totaling $12.50. Here is 1 of them.")
     }
 }
 

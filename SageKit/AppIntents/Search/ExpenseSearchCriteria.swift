@@ -105,7 +105,7 @@ public struct ExpenseSearchResult {
         let totalText = total.currencyString(code: currencyCode)
         let noun = matchCount == 1 ? "expense" : "expenses"
         if expenses.count < matchCount {
-            return "Found \(matchCount) \(noun) totaling \(totalText). Here are \(expenses.count) of them."
+            return "Found \(matchCount) \(noun) totaling \(totalText). \(expenses.count == 1 ? "Here is 1" : "Here are \(expenses.count)") of them."
         }
         return "Found \(matchCount) \(noun) totaling \(totalText)."
     }

@@ -142,13 +142,16 @@ public struct BatchAddExpensesIntent: AppIntent {
         }
     }
 
-    private static func summaryDialog(for result: ExpenseBatchResult) -> String {
+    static func summaryDialog(for result: ExpenseBatchResult) -> String {
         let count = result.added.count
         let skipped = result.skipped.count
-        if count == 0 { return "All \(skipped) expenses were already in Syl. Nothing new was added." }
+        if count == 0 {
+            let subject = skipped == 1 ? "That expense was" : "All \(skipped) expenses were"
+            return "\(subject) already in Syl. Nothing new was added."
+        }
         let noun = count == 1 ? "expense" : "expenses"
         let total = result.totalAddedAmount.currencyString(code: result.currencyCode)
-        let skippedText = skipped > 0 ? " and skipped \(skipped) duplicate(s)" : ""
+        let skippedText = skipped > 0 ? " and skipped \(skipped) \(skipped == 1 ? "duplicate" : "duplicates")" : ""
         return "Added \(count) \(noun) totaling \(total) to Syl\(skippedText)."
     }
 
