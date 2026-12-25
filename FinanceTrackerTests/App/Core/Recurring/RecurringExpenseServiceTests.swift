@@ -6,6 +6,22 @@ import Testing
 @Suite("Recurring expense service")
 struct RecurringExpenseServiceTests {
     @Test @MainActor
+    func ruleRecordsABillDueLaterOnItsEndDay() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let context = container.mainContext
+        let calendar = utcCalendar()
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10, hour: 18)))
+        let morningOfLastDay = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 12, hour: 9)))
+        context.insert(RecurringExpenseRule(
+            name: "Coffee", amount: 5, note: "", category: .wants, frequency: .daily, startDate: start,
+            endDate: calendar.endOfDay(for: morningOfLastDay), recurrenceTimeZoneIdentifier: "GMT"
+        ))
+        try RecurringExpenseService(modelContext: context).generateAllExpenses(through: start.addingTimeInterval(7 * 86_400))
+        let days = try context.fetch(FetchDescriptor<Expense>()).map { calendar.component(.day, from: $0.date) }
+        #expect(days.sorted() == [10, 11, 12])
+    }
+
+    @Test @MainActor
     func dailyRuleGeneratesEachOccurrenceOnlyOnce() throws {
         let container = try SageModelContainer.make(for: .test)
         let context = container.mainContext
