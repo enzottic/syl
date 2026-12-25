@@ -75,20 +75,18 @@ nonisolated struct SpendingCalendarMonth {
             return RecurringExpenseOccurrence.safeKey(ruleID: ruleID, scheduledDate: expense.recurringScheduledDate ?? expense.date)
         })
         var upcoming: [Date: [UpcomingExpense]] = [:]
-        let today = calendar.startOfDay(for: now)
-        if end > today {
-            for rule in recurringRules {
-                let schedule = RecurringExpenseSchedule(rule: rule, legacyCalendar: calendar)
-                var next = schedule.firstPendingOccurrence()
-                while let occurrence = next, occurrence < end {
-                    let day = calendar.startOfDay(for: occurrence)
-                    if day >= today, occurrence >= start,
-                       let key = RecurringExpenseOccurrence.safeKey(ruleID: rule.id, scheduledDate: occurrence),
-                       !existingKeys.contains(key) {
-                        upcoming[day, default: []].append(UpcomingExpense(id: key, rule: rule, date: occurrence))
-                    }
-                    next = schedule.nextOccurrence(after: occurrence)
+        // Only the app records bills, so one that is already due stays pending until Syl next runs.
+        for rule in recurringRules {
+            let schedule = RecurringExpenseSchedule(rule: rule, legacyCalendar: calendar)
+            var next = schedule.firstPendingOccurrence()
+            while let occurrence = next, occurrence < end {
+                if occurrence >= start,
+                   let key = RecurringExpenseOccurrence.safeKey(ruleID: rule.id, scheduledDate: occurrence),
+                   !existingKeys.contains(key) {
+                    upcoming[calendar.startOfDay(for: occurrence), default: []]
+                        .append(UpcomingExpense(id: key, rule: rule, date: occurrence))
                 }
+                next = schedule.nextOccurrence(after: occurrence)
             }
         }
 
