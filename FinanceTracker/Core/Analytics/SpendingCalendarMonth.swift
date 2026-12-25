@@ -82,7 +82,7 @@ nonisolated struct SpendingCalendarMonth {
                 var next = schedule.firstPendingOccurrence()
                 while let occurrence = next, occurrence < end {
                     let day = calendar.startOfDay(for: occurrence)
-                    if day > today, occurrence >= start,
+                    if day >= today, occurrence >= start,
                        let key = RecurringExpenseOccurrence.safeKey(ruleID: rule.id, scheduledDate: occurrence),
                        !existingKeys.contains(key) {
                         upcoming[day, default: []].append(UpcomingExpense(id: key, rule: rule, date: occurrence))
