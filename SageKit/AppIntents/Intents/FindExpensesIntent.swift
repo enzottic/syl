@@ -115,18 +115,8 @@ public struct FindExpensesIntent: AppIntent {
 
         let total = expenses.total
         let period = timePeriod.dialogDescription
-        let dialog: String
-        if let tag, let category {
-            dialog = "You spent \(total.currencyString) on \(tag.name.lowercased()) in \(category.rawValue.lowercased()) \(period)."
-        } else if let tag {
-            dialog = "You spent \(total.currencyString) on \(tag.name.lowercased()) \(period)."
-        } else if let category {
-            dialog = "You spent \(total.currencyString) on \(category.rawValue.lowercased()) \(period)."
-        } else if let nameFilter, !nameFilter.isEmpty {
-            dialog = "You spent \(total.currencyString) on \"\(nameFilter)\" \(period)."
-        } else {
-            dialog = "You spent \(total.currencyString) \(period)."
-        }
+        let dialog = Self.dialog(total: total.currencyString, period: period, tag: tag?.name,
+                                 category: category, nameFilter: nameFilter)
         let filters = [tag?.name, category?.rawValue, nameFilter.flatMap { $0.isEmpty ? nil : "\u{201C}\($0)\u{201D}" }]
         return .result(
             value: total,
@@ -137,6 +127,23 @@ public struct FindExpensesIntent: AppIntent {
                 detail: SpendingSummary.detail(count: expenses.count, filters: filters)
             )
         )
+    }
+
+    static func dialog(total: String, period: String, tag: String?, category: ExpenseCategory?, nameFilter: String?) -> String {
+        let tag = tag?.lowercased()
+        let category = category?.rawValue.lowercased()
+        var parts = ["You spent \(total)"]
+        if let nameFilter, !nameFilter.isEmpty {
+            parts.append("on \"\(nameFilter)\"")
+            if let tag { parts.append("tagged \(tag)") }
+            if let category { parts.append("in \(category)") }
+        } else if let tag {
+            parts.append("on \(tag)")
+            if let category { parts.append("in \(category)") }
+        } else if let category {
+            parts.append("on \(category)")
+        }
+        return (parts + [period]).joined(separator: " ") + "."
     }
 }
 
