@@ -39,16 +39,16 @@ struct SylMCPCLI {
             writeStderr("syl-mcp: waiting for Syl (open it on this Mac).\n")
         }
 
-        while let line = readLine(strippingNewline: true) {
-            if let responseData = await proxy.handleLine(line) {
-                FileHandle.standardOutput.write(responseData)
-                FileHandle.standardOutput.write(Data("\n".utf8))
-                fflush(stdout)
-            }
+        await proxy.serve(StandardInputLines()) {
+            FileHandle.standardOutput.write($0)
         }
     }
 
     private static func writeStderr(_ text: String) {
         FileHandle.standardError.write(Data(text.utf8))
     }
+}
+
+private struct StandardInputLines: Sequence, IteratorProtocol {
+    func next() -> String? { readLine(strippingNewline: true) }
 }
