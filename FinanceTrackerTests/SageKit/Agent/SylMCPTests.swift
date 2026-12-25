@@ -418,6 +418,16 @@ struct SylMCPTests {
         #expect(content["total"] as? Double == Double(count) * 5)
     }
 
+    @Test(arguments: [Calendar.Identifier.gregorian, .buddhist, .islamicUmmAlQura])
+    @MainActor
+    func budgetMonthsAreGregorianOnEveryDeviceCalendar(identifier: Calendar.Identifier) throws {
+        var calendar = Calendar(identifier: identifier)
+        calendar.timeZone = .gmt
+        let month = try #require(SylMCPHandler.parseYearMonth("2026-12", calendar: calendar))
+        #expect(month == Date(timeIntervalSince1970: 1_797_292_800))
+        #expect(SylMCPHandler.yearMonth(for: month, calendar: calendar) == "2026-12")
+    }
+
     // MARK: - Listener lifecycle
 
     @MainActor
