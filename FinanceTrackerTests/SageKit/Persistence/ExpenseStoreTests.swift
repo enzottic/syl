@@ -116,6 +116,7 @@ struct ExpenseStoreTests {
         }
         try store.save()
 
+        #expect(try store.fetchExpenses(for: month).map(\.id) == [beforeEnd.id, middle.id, atStart.id])
         #expect(try store.fetchExpenses(for: interval.end).map(\.id) == [atEnd.id])
 
         let snapshot = try store.monthlySnapshot(for: month)
@@ -123,7 +124,6 @@ struct ExpenseStoreTests {
         #expect(snapshot.spent[.needs] == 10)
         #expect(snapshot.spent[.wants] == 20)
         #expect(snapshot.spent[.savings] == 30)
-        #expect(snapshot.recentExpenses.map(\.id) == [beforeEnd.id, middle.id, atStart.id])
     }
 
     @Test @MainActor

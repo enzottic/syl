@@ -47,7 +47,6 @@ struct EditRecurringRuleSheet: View {
                             }
                             .pickerStyle(.menu)
                             .labelsHidden()
-                            .accessibilityIdentifier("recurring-frequency-picker")
                             .tint(.primary)
                         }
 

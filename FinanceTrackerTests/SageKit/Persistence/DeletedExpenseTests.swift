@@ -16,7 +16,7 @@ struct DeletedExpenseTests {
         if inAnotherContext {
             try store.deleteExpenseAndSave(id: expense.id)
         } else {
-            store.deleteExpense(expense)
+            store.context.delete(expense)
             try store.save()
         }
         #expect(try !store.context.stillContains(expense))

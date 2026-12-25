@@ -1,7 +1,7 @@
 import Foundation
 import SwiftUI
 
-public struct WatchSnapshot: Codable, Identifiable {
+public struct WatchSnapshot: Codable {
     public static let applicationContextKey = "snapshot"
 
     public let generatedAt: Date
@@ -20,8 +20,6 @@ public struct WatchSnapshot: Codable, Identifiable {
     public let recentDailySpending: [WatchDailySpending]?
     public let week: [WatchDaySnapshot]?
     public let upcoming: [WatchExpenseSnapshot]?
-    
-    public var id: Date { generatedAt }
     
     public init(
         generatedAt: Date,
