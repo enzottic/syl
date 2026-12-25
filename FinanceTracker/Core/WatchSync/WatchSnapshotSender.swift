@@ -28,11 +28,18 @@ class WatchSnapshotSender: NSObject, WCSessionDelegate {
             }
             if activationState == .activated {
                 Self.logger.debug("WatchConnectivity activated; Watch app installed: \(session.isWatchAppInstalled)")
-                if let pendingPayload {
-                    setContext(to: pendingPayload)
-                }
+                sendPendingPayload()
             }
         }
+    }
+
+    // Sending fails until the Watch app is installed.
+    func sessionWatchStateDidChange(_ session: WCSession) {
+        Task { @MainActor in sendPendingPayload() }
+    }
+
+    private func sendPendingPayload() {
+        if let pendingPayload { setContext(to: pendingPayload) }
     }
     
     func sessionDidBecomeInactive(_ session: WCSession) {}
