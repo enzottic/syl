@@ -152,7 +152,6 @@ struct AppConfigurationTests {
         config.dailyExpenseReminderEnabled = true
         config.dailyExpenseReminderTimeMinutes = 1260
         config.markSetupComplete()
-        config.resetRemoteSetup()
         config.recheckPreferences()
         config.ledgerCurrencyCode = "USD"
         fixture.post(reason: NSUbiquitousKeyValueStoreAccountChange)
