@@ -28,9 +28,13 @@ platform :ios do
 
   desc "Re-compose existing captures after editing screenshot_template.json or a style"
   lane :frame do
+    # Uploading without them would delete the Watch screenshots already in App Store Connect.
+    if Dir["screenshots_watch/en-US/*.png"].empty?
+      UI.user_error!("No Apple Watch screenshots. Run: fastlane capture_watch")
+    end
     sh("swift", "frame_screenshots.swift", "screenshots", "screenshot_template.json", "screenshots_framed")
     # Watch screenshots ship as the bare screen, so they're copied in unframed.
-    sh("mkdir -p screenshots_framed/en-US && cp screenshots_watch/en-US/*.png screenshots_framed/en-US/ 2>/dev/null || true")
+    sh("mkdir -p screenshots_framed/en-US && cp screenshots_watch/en-US/*.png screenshots_framed/en-US/")
   end
 
   desc "Upload all screenshots to App Store Connect, replacing the existing ones (metadata and binary untouched)"
