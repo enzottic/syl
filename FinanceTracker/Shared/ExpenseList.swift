@@ -42,7 +42,6 @@ struct ExpenseList: View {
             Button(item.rule == nil ? "Delete" : "Delete Expense Only", role: .destructive) {
                 deleteExpense(item.expense)
             }
-            .accessibilityIdentifier("confirm-delete-expense-button")
             if let rule = item.rule {
                 Button("Delete Expense and Rule", role: .destructive) {
                     deleteExpense(item.expense, recurringRule: rule)

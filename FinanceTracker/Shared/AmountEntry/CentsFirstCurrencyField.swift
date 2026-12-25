@@ -73,10 +73,8 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
             Picker("Transaction type", selection: $isRefund) {
                 Text("Expense")
                     .tag(false)
-                    .accessibilityIdentifier("expense-amount-type-expense")
                 Text("Refund")
                     .tag(true)
-                    .accessibilityIdentifier("expense-amount-type-refund")
             }
             if amount != nil || !digits.isEmpty {
                 Button("Clear Amount", systemImage: "delete.left") {
