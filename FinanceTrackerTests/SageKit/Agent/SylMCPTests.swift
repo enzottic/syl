@@ -347,6 +347,19 @@ struct SylMCPTests {
         ))
     }
 
+    @Test @MainActor
+    func addExpensesIsNotIdempotentBecauseItemIDsAreOptional() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        guard case .json(let data) = await makeHandler(store).handle(requestData: try rpcRequest(method: "tools/list")) else {
+            Issue.record("Expected a JSON response")
+            return
+        }
+        let result = try #require(try jsonObject(from: data)["result"] as? [String: Any])
+        let tools = try #require(result["tools"] as? [[String: Any]])
+        let tool = try #require(tools.first { $0["name"] as? String == "add_expenses" })
+        #expect((tool["annotations"] as? [String: Any])?["idempotentHint"] as? Bool == false)
+    }
+
     @Test(arguments: [#""dryRun": "true""#, #""dryRun": 1"#, #""currency": 5"#, #""createMissingTags": "yes""#])
     @MainActor
     func mistypedAddArgumentsSaveNothing(argument: String) async throws {
