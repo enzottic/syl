@@ -23,11 +23,7 @@ struct RelativeDateTests {
     @Test func refreshAfterSeveralDaysUsesCalendarDaysAcrossDaylightSaving() {
         let expense = date(7, hour: 23)
         let now = date(9)
-        let formatter = DateFormatter()
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "EEEE"
-        #expect(expense.relative(to: now, calendar: calendar) == formatter.string(from: expense))
+        #expect(expense.relative(to: now, calendar: calendar) == "Saturday")
         #expect(date(8, hour: 23).relative(to: now, calendar: calendar) == "Yesterday")
     }
 

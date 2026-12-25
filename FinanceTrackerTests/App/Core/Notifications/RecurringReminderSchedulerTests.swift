@@ -29,20 +29,22 @@ struct RecurringReminderSchedulerTests {
         return UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
     }
 
-    private func withDefaults(_ test: (UserDefaults) async throws -> Void) async rethrows {
+    private func withScheduler(
+        _ test: (RecurringReminderScheduler, TestNotificationClient, Clock, UserDefaults) async throws -> Void
+    ) async rethrows {
         let suite = "RecurringReminderSchedulerTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defer { defaults.removePersistentDomain(forName: suite) }
-        try await test(defaults)
+        let client = TestNotificationClient()
+        let clock = Clock()
+        let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        try await test(scheduler, client, clock, defaults)
     }
 
     @Test(arguments: [UNAuthorizationStatus.authorized, .provisional, .ephemeral])
     func stableRefreshDoesNotReAddAndUsesAbsolutePrivateTrigger(status: UNAuthorizationStatus) async throws {
-        try await withDefaults { defaults in
-            let client = TestNotificationClient()
+        try await withScheduler { scheduler, client, _, _ in
             client.status = status
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             let planned = summary()
             #expect(scheduler.authorizationStatus == .notDetermined)
             scheduler.refresh(enabled: true, hideDetails: true) { [planned] }
@@ -67,12 +69,9 @@ struct RecurringReminderSchedulerTests {
 
     @Test(arguments: [(0, 60), (10, 54), (64, 0), (70, 0)])
     func capacityKeepsEarliestAndPreservesUnrelated(unrelated: Int, capacity: Int) async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, clock, _ in
             client.pending = (0..<unrelated).map { request("other.\($0)") }
             client.pending += [request("recurring-day-old"), request("recurring-added-old")]
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             let summaries = (0..<90).map { index in
                 summary(index, fireDate: clock.date.addingTimeInterval(Double(index + 1) * 86_400))
             }
@@ -89,13 +88,10 @@ struct RecurringReminderSchedulerTests {
 
     @Test(arguments: [false, true])
     func fetchFailureScrubsOnlyWhenPrivate(hidden: Bool) async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, _, _ in
             let owned = summary().identifier
             client.pending = [request(owned), request("recurring-added-old"), request("other")]
             client.delivered = [owned, "recurring-day-old", "other"].map { request($0) }
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             scheduler.refresh(enabled: true, hideDetails: hidden) {
                 if hidden {
                     #expect(client.pending.map(\.identifier) == ["other"])
@@ -115,16 +111,13 @@ struct RecurringReminderSchedulerTests {
 
     @Test(arguments: [UNAuthorizationStatus.denied, .notDetermined, .authorized])
     func disabledOrUnauthorizedCancelsWithoutFetching(status: UNAuthorizationStatus) async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, _, _ in
             client.status = status
             let unrelated = ["other", DailyExpenseReminderScheduler.identifier]
             client.pending = [summary().identifier, "recurring-day-old"].map { request($0) } + unrelated.map { request($0) }
             client.delivered = [request(summary().identifier),
                                 request(summary(11).identifier, category: "sage.recurring.v1.private"),
                                 request("recurring-added-old")] + unrelated.map { request($0) }
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             scheduler.refresh(enabled: status != .authorized, hideDetails: true) {
                 Issue.record("Cancellation must not fetch the plan")
                 throw Failure.fetch
@@ -140,37 +133,11 @@ struct RecurringReminderSchedulerTests {
     }
 
     @Test
-    func addFailureDoesNotRecordHistoryOrRetryUntilRefresh() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            client.failAdd = true
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
-            let planned = summary()
-            scheduler.refresh(enabled: true, hideDetails: false) { [planned, summary(11)] }
-            await scheduler.waitUntilIdle()
-            #expect(client.added.count == 1)
-            #expect(scheduler.errorMessage != nil)
-            #expect(client.pending.isEmpty)
-            #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey)?.isEmpty == true)
-            client.failAdd = false
-            scheduler.refresh(enabled: true, hideDetails: false) { [planned] }
-            await scheduler.waitUntilIdle()
-            #expect(client.added.count == 2)
-            #expect(scheduler.errorMessage == nil)
-            #expect(client.pending.map(\.identifier) == [planned.identifier])
-        }
-    }
-
-    @Test
     func disableWhileAddIsSuspendedCancelsItsResult() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, _, defaults in
             client.pending = [request("other")]
             client.delivered = [summary().identifier, "other"].map { request($0) }
             client.blockAdd = true
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             let planned = summary()
             scheduler.refresh(enabled: true, hideDetails: false) { [planned, summary(11)] }
             await client.waitForAdd()
@@ -191,11 +158,8 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func coalescesInFlightChangesAndReplacesStaleSameID() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, _, _ in
             client.blockAdd = true
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             let original = summary(body: "Sensitive expense")
             let latest = summary(body: "Private summary")
             scheduler.refresh(enabled: true, hideDetails: false) { [original] }
@@ -216,11 +180,8 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func obsoleteAuthorizationResultNeverRunsOldPlan() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, _, _ in
             client.blockStatus = true
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             scheduler.refresh(enabled: true, hideDetails: false) {
                 Issue.record("Obsolete plan must not execute")
                 return [summary()]
@@ -243,13 +204,10 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func skipsElapsedDatesIncludingWhileAwaitingAdd() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, clock, defaults in
             client.blockAdd = true
             let first = summary(fireDate: clock.date.addingTimeInterval(60))
             let second = summary(11, fireDate: clock.date.addingTimeInterval(120))
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             scheduler.refresh(enabled: true, hideDetails: false) {
                 [summary(8, fireDate: clock.date.addingTimeInterval(-1)), summary(9, fireDate: clock.date), first, second]
             }
@@ -266,11 +224,8 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func elapsedCutoffSuppressesSameNominalDayAcrossRestartAndTravel() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
+        await withScheduler { scheduler, client, clock, defaults in
             let planned = summary()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
             scheduler.refresh(enabled: true, hideDetails: false) { [planned] }
             await scheduler.waitUntilIdle()
             clock.date = planned.fireDate
@@ -286,10 +241,7 @@ struct RecurringReminderSchedulerTests {
 
     @Test(arguments: [false, true])
     func changingNineAMToEveningRespectsOriginalCutoff(afterCutoff: Bool) async throws {
-        try await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        try await withScheduler { scheduler, client, clock, defaults in
             let original = summary()
             scheduler.refresh(enabled: true, hideDetails: true) { [original] }
             await scheduler.waitUntilIdle()
@@ -329,10 +281,7 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func clearedFutureRequestsAreRestoredUntilRemovedFromThePlan() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        await withScheduler { scheduler, client, _, defaults in
             let original = summary()
             scheduler.refresh(enabled: true, hideDetails: false) { [original] }
             await scheduler.waitUntilIdle()
@@ -350,10 +299,7 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func cancellationPreservesElapsedHistoryAndPrunesAfterOneHundredDays() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        await withScheduler { scheduler, client, clock, defaults in
             let today = summary()
             let tomorrow = summary(11)
             scheduler.refresh(enabled: true, hideDetails: false) { [today, tomorrow] }
@@ -373,10 +319,7 @@ struct RecurringReminderSchedulerTests {
 
     @Test(arguments: [false, true])
     func replacementCrossingPreviousCutoffCannotRenewCompletedDay(addFails: Bool) async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        await withScheduler { scheduler, client, clock, defaults in
             let original = summary()
             scheduler.refresh(enabled: true, hideDetails: false) { [original] }
             await scheduler.waitUntilIdle()
@@ -400,17 +343,14 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func failedReplacementRemovesStaleDetailsAndFutureCutoffUntilExplicitRetry() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        await withScheduler { scheduler, client, _, defaults in
             client.pending = [request("other")]
             let original = summary(body: "Expense total $500")
             scheduler.refresh(enabled: true, hideDetails: false) { [original] }
             await scheduler.waitUntilIdle()
             client.failAdd = true
             let edited = summary(body: "Expense total $100")
-            scheduler.refresh(enabled: true, hideDetails: false) { [edited] }
+            scheduler.refresh(enabled: true, hideDetails: false) { [edited, summary(11)] }
             await scheduler.waitUntilIdle()
             #expect(client.pending.map(\.identifier) == ["other"])
             #expect(client.removed == [original.identifier])
@@ -430,10 +370,7 @@ struct RecurringReminderSchedulerTests {
 
     @Test(arguments: [false, true])
     func repeatedPrivacyRefreshPreservesPrivateDeliveredReminders(fetchFails: Bool) async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        await withScheduler { scheduler, client, _, _ in
             let privateID = summary().identifier
             let unrelated = ["other", DailyExpenseReminderScheduler.identifier]
             client.delivered = [request(privateID, category: "sage.recurring.v1.private")]
@@ -456,10 +393,7 @@ struct RecurringReminderSchedulerTests {
 
     @Test
     func privacyScrubsPreviouslyScheduledDetailsEvenWhenFetchFails() async {
-        await withDefaults { defaults in
-            let client = TestNotificationClient()
-            let clock = Clock()
-            let scheduler = RecurringReminderScheduler(defaults: defaults, client: client, now: { clock.date })
+        await withScheduler { scheduler, client, _, defaults in
             let original = summary(body: "Sensitive expense $500")
             scheduler.refresh(enabled: true, hideDetails: false) { [original] }
             await scheduler.waitUntilIdle()

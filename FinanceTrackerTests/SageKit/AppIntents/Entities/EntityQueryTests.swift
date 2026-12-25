@@ -10,8 +10,7 @@ import UIKit
 struct EntityQueryTests {
     @Test @MainActor
     func tagQueryMatchesNameInsensitivelyAndEmojiExactly() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         let cafe = ExpenseTag(name: "Café Lunches", uiColor: .orange, emoji: "🥪")
         store.context.insert(coffee)
@@ -28,8 +27,7 @@ struct EntityQueryTests {
 
     @Test @MainActor
     func tagQueryResolvesIdentifiers() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         store.context.insert(coffee)
         store.context.insert(ExpenseTag(name: "Travel", uiColor: .blue, emoji: "✈️"))
@@ -42,8 +40,7 @@ struct EntityQueryTests {
 
     @Test @MainActor
     func expenseQueryMatchesNotesAndTagNamesNewestFirst() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let tag = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         let older = Expense(name: "Latte", amount: 5, date: .now.addingTimeInterval(-86_400), tags: [tag])
         let newer = Expense(name: "Beans", amount: 18, date: .now, note: "Coffee for the office")

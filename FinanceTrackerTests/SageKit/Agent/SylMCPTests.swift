@@ -22,8 +22,7 @@ struct SylMCPTests {
 
     @Test @MainActor
     func mcpHandlerFullLifecycleAndToolsWork() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let tag = ExpenseTag(name: "Dining", uiColor: .orange, emoji: "🍜")
         store.context.insert(tag)
         try store.save()
@@ -214,8 +213,7 @@ struct SylMCPTests {
 
     @Test @MainActor
     func loopbackHTTPServerEnforcesAuthOriginHostPauseAndHandlesMCP() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let handler = SylMCPHandler(
             expenseStore: store,
             configuration: SylMCPConfiguration(

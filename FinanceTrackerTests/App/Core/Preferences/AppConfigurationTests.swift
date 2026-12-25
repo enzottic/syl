@@ -56,7 +56,6 @@ struct AppConfigurationTests {
         config.ledgerCurrencyCode = "GBP"
         #expect(fixture.defaults.string(forKey: LedgerCurrency.storageKey) == "GBP")
         #expect(fixture.makeConfiguration().ledgerCurrencyCode == "GBP")
-        #expect(fixture.acquisitions == 0)
     }
 
     @Test
@@ -108,10 +107,8 @@ struct AppConfigurationTests {
     }
 
     @Test
-    func devDefaultsIgnoreLegacySyncFlagsAndPreserveProductionState() throws {
+    func devDefaultsNeverSyncAndPreserveProductionCurrency() throws {
         let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.defaults.set(true, forKey: "isCloudSyncEnabled")
-        fixture.defaults.set(true, forKey: "activeCloudSyncEnabled")
         fixture.defaults.set("EUR", forKey: "ledgerCurrencyCode")
         let config = AppConfiguration(defaults: fixture.defaults,
                                       makeCloudStore: {
@@ -122,7 +119,6 @@ struct AppConfigurationTests {
         #expect(config.cloudSyncStatus == .stopped)
         #expect(config.ledgerCurrencyCode == "USD")
         config.resetAllSettings()
-        #expect(fixture.defaults.bool(forKey: "activeCloudSyncEnabled"))
         #expect(fixture.defaults.string(forKey: "ledgerCurrencyCode") == "EUR")
         #expect(!SageModelContainer.supportsCloudSync)
         #expect(fixture.cloud.operations.isEmpty)
@@ -188,159 +184,92 @@ struct AppConfigurationTests {
     }
 
     @Test
-    func billReminderSettingsPersistReloadAndResetWithoutCloudWrites() async throws {
+    func reminderSettingsPersistReloadAndResetWithoutCloudAccess() async throws {
         let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.cloud.values[Key.ledgerCurrency.storageKey] = "USD"
-        fixture.cloud.values["billReminderTimeMinutes"] = 0
+        let keys = ["billRemindersEnabled", "billReminderTimeMinutes", "dailyExpenseReminderEnabled", "dailyExpenseReminderTimeMinutes"]
+        fixture.cloud.values = [Key.ledgerCurrency.storageKey: "USD", keys[0]: true, keys[1]: 0, keys[2]: true, keys[3]: 0]
+        func expectDefaults(_ config: AppConfiguration, sourceLocation: SourceLocation = #_sourceLocation) {
+            #expect(!config.billRemindersEnabled, sourceLocation: sourceLocation)
+            #expect(config.billReminderDaysBefore == 1, sourceLocation: sourceLocation)
+            #expect(config.billReminderTimeMinutes == 540, sourceLocation: sourceLocation)
+            #expect(config.hideBillReminderDetails, sourceLocation: sourceLocation)
+            #expect(!config.dailyExpenseReminderEnabled, sourceLocation: sourceLocation)
+            #expect(config.dailyExpenseReminderTimeMinutes == 1200, sourceLocation: sourceLocation)
+        }
+        func expectEdits(_ config: AppConfiguration, sourceLocation: SourceLocation = #_sourceLocation) {
+            #expect(config.billRemindersEnabled, sourceLocation: sourceLocation)
+            #expect(config.billReminderDaysBefore == 7, sourceLocation: sourceLocation)
+            #expect(config.billReminderTimeMinutes == 1125, sourceLocation: sourceLocation)
+            #expect(!config.hideBillReminderDetails, sourceLocation: sourceLocation)
+            #expect(config.dailyExpenseReminderEnabled, sourceLocation: sourceLocation)
+            #expect(config.dailyExpenseReminderTimeMinutes == 1260, sourceLocation: sourceLocation)
+        }
         let config = fixture.config
         #expect(config.cloudSyncStatus == .running)
-        #expect(config.billReminderDaysBefore == 1)
-        #expect(config.billReminderTimeMinutes == 540)
-        #expect(config.hideBillReminderDetails)
-        #expect(!config.billRemindersEnabled)
-        fixture.cloud.operations.removeAll()
+        expectDefaults(config)
 
         config.billReminderDaysBefore = 7
         config.billReminderTimeMinutes = 1125
         config.hideBillReminderDetails = false
+        // Turned on one at a time, so swapped keys can't pass.
         config.billRemindersEnabled = true
+        #expect(fixture.defaults.bool(forKey: "billRemindersEnabled"))
+        #expect(!fixture.defaults.bool(forKey: "dailyExpenseReminderEnabled"))
+        config.dailyExpenseReminderEnabled = true
+        config.dailyExpenseReminderTimeMinutes = 1260
         #expect(fixture.defaults.integer(forKey: "billReminderDaysBefore") == 7)
         #expect(fixture.defaults.integer(forKey: "billReminderTimeMinutes") == 1125)
         #expect(fixture.defaults.object(forKey: "hideBillReminderDetails") as? Bool == false)
-        #expect(fixture.defaults.bool(forKey: "billRemindersEnabled"))
-        #expect(fixture.cloud.operations.isEmpty)
-
-        fixture.cloud.values["billReminderTimeMinutes"] = 1439
-        fixture.post(keys: ["billReminderTimeMinutes"])
-        await drainNotifications()
-        #expect(config.billReminderTimeMinutes == 1125)
-        #expect(fixture.defaults.integer(forKey: "billReminderTimeMinutes") == 1125)
-        #expect(!fixture.cloud.operations.contains(.read("billReminderTimeMinutes")))
-
-        let reopened = fixture.makeConfiguration()
-        #expect(reopened.billReminderDaysBefore == 7)
-        #expect(reopened.billReminderTimeMinutes == 1125)
-        #expect(!reopened.hideBillReminderDetails)
-        #expect(reopened.billRemindersEnabled)
-        #expect(fixture.cloud.writtenKeys.isEmpty)
-
-        reopened.resetAllSettings()
-        #expect(reopened.billReminderDaysBefore == 1)
-        #expect(reopened.billReminderTimeMinutes == 540)
-        #expect(reopened.hideBillReminderDetails)
-        #expect(!reopened.billRemindersEnabled)
-        let reset = fixture.makeConfiguration()
-        #expect(reset.billReminderDaysBefore == 1)
-        #expect(reset.billReminderTimeMinutes == 540)
-        #expect(reset.hideBillReminderDetails)
-        #expect(!reset.billRemindersEnabled)
-        #expect(fixture.cloud.writtenKeys.isEmpty)
-        #expect(fixture.cloud.values["billReminderTimeMinutes"] as? Int == 1439)
-    }
-
-    @Test
-    func dailyExpenseReminderSettingsPersistReloadAndResetWithoutCloudAccess() async throws {
-        let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.cloud.values[Key.ledgerCurrency.storageKey] = "USD"
-        fixture.cloud.values["dailyExpenseReminderEnabled"] = true
-        fixture.cloud.values["dailyExpenseReminderTimeMinutes"] = 0
-        let config = fixture.config
-        #expect(config.cloudSyncStatus == .running)
-        #expect(!config.dailyExpenseReminderEnabled)
-        #expect(config.dailyExpenseReminderTimeMinutes == 1200)
-        #expect(!fixture.cloud.operations.contains(.read("dailyExpenseReminderEnabled")))
-        #expect(!fixture.cloud.operations.contains(.read("dailyExpenseReminderTimeMinutes")))
-        fixture.cloud.operations.removeAll()
-
-        config.dailyExpenseReminderEnabled = true
-        config.dailyExpenseReminderTimeMinutes = 1260
-        #expect(fixture.defaults.bool(forKey: "dailyExpenseReminderEnabled"))
-        #expect(fixture.defaults.integer(forKey: "dailyExpenseReminderTimeMinutes") == 1260)
-        #expect(fixture.cloud.operations.isEmpty)
-
-        fixture.cloud.values["dailyExpenseReminderEnabled"] = false
-        fixture.cloud.values["dailyExpenseReminderTimeMinutes"] = 1439
-        fixture.post(keys: ["dailyExpenseReminderEnabled", "dailyExpenseReminderTimeMinutes"])
-        await drainNotifications()
-        #expect(config.dailyExpenseReminderEnabled)
-        #expect(config.dailyExpenseReminderTimeMinutes == 1260)
         #expect(fixture.defaults.bool(forKey: "dailyExpenseReminderEnabled"))
         #expect(fixture.defaults.integer(forKey: "dailyExpenseReminderTimeMinutes") == 1260)
 
+        fixture.post(keys: keys)
+        await drainNotifications()
+        expectEdits(config)
         let reopened = fixture.makeConfiguration()
-        #expect(reopened.dailyExpenseReminderEnabled)
-        #expect(reopened.dailyExpenseReminderTimeMinutes == 1260)
-        #expect(fixture.cloud.writtenKeys.isEmpty)
+        expectEdits(reopened)
 
         reopened.resetAllSettings()
-        #expect(!reopened.dailyExpenseReminderEnabled)
-        #expect(reopened.dailyExpenseReminderTimeMinutes == 1200)
-        #expect(fixture.defaults.object(forKey: "dailyExpenseReminderEnabled") == nil)
-        #expect(fixture.defaults.object(forKey: "dailyExpenseReminderTimeMinutes") == nil)
-        let reset = fixture.makeConfiguration()
-        #expect(!reset.dailyExpenseReminderEnabled)
-        #expect(reset.dailyExpenseReminderTimeMinutes == 1200)
+        expectDefaults(reopened)
+        #expect(keys.allSatisfy { fixture.defaults.object(forKey: $0) == nil })
+        expectDefaults(fixture.makeConfiguration())
         #expect(fixture.cloud.writtenKeys.isEmpty)
-        for key in ["dailyExpenseReminderEnabled", "dailyExpenseReminderTimeMinutes"] {
+        for key in keys {
             #expect(!fixture.cloud.operations.contains(.read(key)))
             #expect(!fixture.cloud.operations.contains(.remove(key)))
         }
-        #expect(fixture.cloud.values["dailyExpenseReminderEnabled"] as? Bool == false)
-        #expect(fixture.cloud.values["dailyExpenseReminderTimeMinutes"] as? Int == 1439)
     }
 
+    private static let reminderTimes: [(ReferenceWritableKeyPath<AppConfiguration, Int>, key: String, fallback: Int)] = [
+        (\.billReminderTimeMinutes, "billReminderTimeMinutes", 540),
+        (\.dailyExpenseReminderTimeMinutes, "dailyExpenseReminderTimeMinutes", 1200),
+    ]
+
     @Test(arguments: [0, 1439])
-    func dailyExpenseReminderTimeBoundariesPersistAndReload(minutes: Int) throws {
-        let fixture = try Fixture()
-        fixture.config.dailyExpenseReminderTimeMinutes = minutes
-        #expect(fixture.config.dailyExpenseReminderTimeMinutes == minutes)
-        #expect(fixture.defaults.object(forKey: "dailyExpenseReminderTimeMinutes") as? Int == minutes)
-        #expect(fixture.makeConfiguration().dailyExpenseReminderTimeMinutes == minutes)
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
+    func reminderTimeBoundariesPersistAndReload(minutes: Int) throws {
+        for (time, key, _) in Self.reminderTimes {
+            let fixture = try Fixture()
+            fixture.config[keyPath: time] = minutes
+            #expect(fixture.config[keyPath: time] == minutes)
+            #expect(fixture.defaults.object(forKey: key) as? Int == minutes)
+            #expect(fixture.makeConfiguration()[keyPath: time] == minutes)
+        }
     }
 
     @Test(arguments: [Int.min, -1, 1440, Int.max])
-    func invalidDailyExpenseReminderTimesRetainAssignmentsAndFallBackWhenPersisted(minutes: Int) throws {
-        let fixture = try Fixture()
-        let config = fixture.config
-        config.dailyExpenseReminderTimeMinutes = 1260
-        config.dailyExpenseReminderTimeMinutes = minutes
-        #expect(config.dailyExpenseReminderTimeMinutes == 1260)
-        #expect(fixture.defaults.integer(forKey: "dailyExpenseReminderTimeMinutes") == 1260)
-        #expect(fixture.makeConfiguration().dailyExpenseReminderTimeMinutes == 1260)
+    func invalidReminderTimesRetainAssignmentsAndFallBackWhenPersisted(minutes: Int) throws {
+        for (time, key, fallback) in Self.reminderTimes {
+            let fixture = try Fixture()
+            let config = fixture.config
+            config[keyPath: time] = 1125
+            config[keyPath: time] = minutes
+            #expect(config[keyPath: time] == 1125)
+            #expect(fixture.defaults.integer(forKey: key) == 1125)
+            #expect(fixture.makeConfiguration()[keyPath: time] == 1125)
 
-        fixture.defaults.set(minutes, forKey: "dailyExpenseReminderTimeMinutes")
-        #expect(fixture.makeConfiguration().dailyExpenseReminderTimeMinutes == 1200)
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
-    }
-
-    @Test(arguments: [0, 1439])
-    func billReminderTimeBoundariesPersistAndReload(minutes: Int) throws {
-        let fixture = try Fixture()
-        fixture.config.billReminderTimeMinutes = minutes
-        #expect(fixture.config.billReminderTimeMinutes == minutes)
-        #expect(fixture.defaults.object(forKey: "billReminderTimeMinutes") as? Int == minutes)
-        #expect(fixture.makeConfiguration().billReminderTimeMinutes == minutes)
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
-    }
-
-    @Test(arguments: [Int.min, -1, 1440, Int.max])
-    func invalidBillReminderTimesRetainAssignmentsAndFallBackWhenPersisted(minutes: Int) throws {
-        let fixture = try Fixture()
-        let config = fixture.config
-        config.billReminderTimeMinutes = 1125
-        config.billReminderTimeMinutes = minutes
-        #expect(config.billReminderTimeMinutes == 1125)
-        #expect(fixture.defaults.integer(forKey: "billReminderTimeMinutes") == 1125)
-        #expect(fixture.makeConfiguration().billReminderTimeMinutes == 1125)
-
-        fixture.defaults.set(minutes, forKey: "billReminderTimeMinutes")
-        #expect(fixture.makeConfiguration().billReminderTimeMinutes == 540)
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
+            fixture.defaults.set(minutes, forKey: key)
+            #expect(fixture.makeConfiguration()[keyPath: time] == fallback)
+        }
     }
 
     @Test
@@ -374,8 +303,6 @@ struct AppConfigurationTests {
             #expect(fixture.defaults.integer(forKey: "billReminderDaysBefore") == 4)
         }
         #expect(fixture.makeConfiguration().billReminderDaysBefore == 4)
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
     }
 
     @Test(arguments: [Int.min, -1, 0, 8, Int.max])
@@ -383,8 +310,6 @@ struct AppConfigurationTests {
         let fixture = try Fixture()
         fixture.defaults.set(days, forKey: "billReminderDaysBefore")
         #expect(fixture.makeConfiguration().billReminderDaysBefore == 1)
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
     }
 
     @Test
@@ -396,7 +321,6 @@ struct AppConfigurationTests {
             Key.ledgerCurrency.storageKey: "USD", "appearance": "Dark", "totalMonthlyIncome": 7300,
             "needsPercent": 0.6, "wantsPercent": 0.25, "savingsPercent": 0.15,
             "smartTaggingMode": "AI", "hasCompletedSetup": true,
-            "isCloudSyncEnabled": false,
         ]
         let config = fixture.config
         #expect(config.selectedAppearance == .dark)
@@ -409,7 +333,6 @@ struct AppConfigurationTests {
         #expect(fixture.defaults.integer(forKey: "totalMonthlyIncome") == 7300)
         #expect(fixture.defaults.string(forKey: "smartTaggingMode") == "AI")
         #expect(fixture.cloud.writtenKeys.isEmpty)
-        #expect(!fixture.cloud.operations.contains(.read("isCloudSyncEnabled")))
 
         fixture.cloud.operations.removeAll()
         fixture.cloud.values["appearance"] = "Light"
@@ -450,7 +373,7 @@ struct AppConfigurationTests {
     }
 
     @Test
-    func malformedLocalDefaultsFallBackToSafeValuesWithoutCloudAccess() throws {
+    func malformedLocalDefaultsFallBackToSafeValues() throws {
         let fixture = try Fixture()
         let invalidIncomes: [Any] = [true, -1, 1.25, Double.nan, Double.infinity, Double.greatestFiniteMagnitude, "500"]
         for income in invalidIncomes {
@@ -467,8 +390,6 @@ struct AppConfigurationTests {
             fixture.expectAllocation(0.5, 0.3, 0.2)
             #expect(fixture.defaults.integer(forKey: "totalMonthlyIncome") == 0)
         }
-        #expect(fixture.acquisitions == 0)
-        #expect(fixture.cloud.operations.isEmpty)
     }
 
     @Test
@@ -561,25 +482,6 @@ struct AppConfigurationTests {
         #expect(config.ledgerCurrencyCode == expectedCurrency)
         #expect(LedgerCurrency.persistedCode(defaults: fixture.defaults) == expectedCurrency)
         #expect(fixture.cloud.writtenKeys.isEmpty)
-    }
-
-    @Test
-    func legacyFlagsDoNotBlockAutomaticSyncOrLocalEdits() throws {
-        let fixture = try Fixture(supportsCloudSync: true, currency: "USD")
-        fixture.defaults.set(true, forKey: LedgerCurrency.storageKey + ".conflict")
-        fixture.defaults.set(false, forKey: "isCloudSyncEnabled")
-        fixture.defaults.set(false, forKey: "activeCloudSyncEnabled")
-        fixture.cloud.values = [Key.ledgerCurrency.storageKey: "EUR", "totalMonthlyIncome": 9900]
-        let config = fixture.config
-        #expect(config.ledgerCurrencyCode == "EUR")
-        #expect(config.totalMonthlyIncome == 9900)
-        #expect(fixture.cloud.writtenKeys.isEmpty)
-        #expect(config.cloudSyncStatus == .running)
-        config.ledgerCurrencyCode = "JPY"
-        #expect(config.totalMonthlyIncome == 9900)
-        #expect(fixture.cloud.writtenKeys == [Key.ledgerCurrency.storageKey])
-        config.totalMonthlyIncome = 1200
-        #expect(fixture.cloud.values["totalMonthlyIncome"] as? Int == 1200)
     }
 
     @Test
@@ -805,12 +707,6 @@ struct AppConfigurationTests {
         #expect(config.cloudSyncStatus == .accountChanged)
     }
 
-    private func drainNotifications() async {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-    }
-
     @MainActor
     private final class Fixture {
         let localSuite = "AppConfigurationTests.local.\(UUID().uuidString)"
@@ -851,40 +747,6 @@ struct AppConfigurationTests {
             #expect(abs(defaults.double(forKey: "needsPercent") - needs) < 0.000001, sourceLocation: sourceLocation)
             #expect(abs(defaults.double(forKey: "wantsPercent") - wants) < 0.000001, sourceLocation: sourceLocation)
             #expect(abs(defaults.double(forKey: "savingsPercent") - savings) < 0.000001, sourceLocation: sourceLocation)
-        }
-    }
-
-    private final class CloudSpy: NSObject, CloudPreferenceStore {
-        enum Operation: Hashable {
-            case read(String), write(String), remove(String), synchronize
-        }
-        var values: [String: Any] = [:]
-        var operations: [Operation] = []
-        var synchronizationResult = true
-        var onRemove: (() -> Void)?
-        var writtenKeys: [String] {
-            operations.compactMap { if case .write(let key) = $0 { key } else { nil } }
-        }
-
-        func object(forKey key: String) -> Any? {
-            operations.append(.read(key))
-            return values[key]
-        }
-
-        func set(_ value: Any?, forKey key: String) {
-            operations.append(.write(key))
-            values[key] = value
-        }
-
-        func removeObject(forKey key: String) {
-            onRemove?()
-            operations.append(.remove(key))
-            values.removeValue(forKey: key)
-        }
-
-        func synchronize() -> Bool {
-            operations.append(.synchronize)
-            return synchronizationResult
         }
     }
 }

@@ -236,12 +236,6 @@ struct PreferenceSyncServiceTests {
         #expect(Set(fixture.cloud.operations) == Set(Key.allCases.map { .remove($0.storageKey) } + [.synchronize]))
     }
 
-    private func drainNotifications() async {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.main.async { continuation.resume() }
-        }
-    }
-
     @MainActor
     private final class Fixture {
         let cloud = CloudSpy()
@@ -272,34 +266,6 @@ struct PreferenceSyncServiceTests {
         func exerciseOutbound() {
             service.publish([.appearance: "Light", .totalMonthlyIncome: 2500, .ledgerCurrency: "USD"])
             service.markSetupComplete()
-        }
-    }
-
-    private final class CloudSpy: NSObject, CloudPreferenceStore {
-        enum Operation: Hashable {
-            case read(String), write(String), remove(String), synchronize
-        }
-        var values: [String: Any] = [:]
-        var operations: [Operation] = []
-        var synchronizationResult = true
-        var onSynchronize: (() -> Void)?
-
-        func object(forKey key: String) -> Any? {
-            operations.append(.read(key))
-            return values[key]
-        }
-        func set(_ value: Any?, forKey key: String) {
-            operations.append(.write(key))
-            values[key] = value
-        }
-        func removeObject(forKey key: String) {
-            operations.append(.remove(key))
-            values.removeValue(forKey: key)
-        }
-        func synchronize() -> Bool {
-            operations.append(.synchronize)
-            onSynchronize?()
-            return synchronizationResult
         }
     }
 }

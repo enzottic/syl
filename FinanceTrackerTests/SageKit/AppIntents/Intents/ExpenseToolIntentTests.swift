@@ -36,8 +36,7 @@ private func persisted(_ id: UUID, in container: ModelContainer) throws -> Expen
 struct AddExpenseToolTests {
     @Test @MainActor
     func savesEveryTagAndTheNote() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         let work = ExpenseTag(name: "Work", uiColor: .gray, emoji: "💼")
         store.context.insert(coffee)
@@ -58,8 +57,7 @@ struct AddExpenseToolTests {
 
     @Test @MainActor
     func infersCategoryFromTheNewestExpenseWithTheSameName() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         store.addExpense(Expense(name: "Netflix", amount: 15, category: .needs, date: .now.addingTimeInterval(-86_400 * 60)))
         store.addExpense(Expense(name: "netflix", amount: 15, category: .wants, date: .now.addingTimeInterval(-86_400 * 30)))
         store.addExpense(Expense(name: "Netflix gift card", amount: 50, category: .savings, date: .now))
@@ -74,8 +72,7 @@ struct AddExpenseToolTests {
 
     @Test @MainActor
     func infersCategoryFromTheTagsMostUsedCategory() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let groceries = ExpenseTag(name: "Groceries", uiColor: .green, emoji: "🛒")
         store.context.insert(groceries)
         store.addExpense(Expense(name: "Market", amount: 30, category: .needs, tags: [groceries]))
@@ -93,8 +90,7 @@ struct AddExpenseToolTests {
 
     @Test @MainActor
     func asksForCategoryWhenThereIsNothingToInferFrom() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
 
         await #expect(throws: (any Error).self) {
             try await makeAddIntent(store, name: "Something new").perform()
@@ -106,8 +102,7 @@ struct AddExpenseToolTests {
         (SmartTaggingMode.history, false, true), (.none, false, false), (.history, true, false)
     ]) @MainActor
     func suggestsOnlyVisibleTagsWhenHistoryIsEnabled(mode: SmartTaggingMode, hidden: Bool, suggested: Bool) async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         coffee.isHiddenFromExpenseEntry = hidden
         store.context.insert(coffee)
@@ -126,8 +121,7 @@ struct AddExpenseToolTests {
 
     @Test @MainActor
     func explicitCategoryAndTagsOverrideHistory() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let coffee = ExpenseTag(name: "Coffee", uiColor: .brown, emoji: "☕")
         let work = ExpenseTag(name: "Work", uiColor: .gray, emoji: "💼")
         store.context.insert(coffee)
@@ -300,8 +294,7 @@ struct UpdateExpenseToolTests {
 
     @Test @MainActor
     func requiresSomethingToChange() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let expense = Expense(name: "Latte", amount: 5)
         store.addExpense(expense)
         try store.save()
@@ -313,8 +306,7 @@ struct UpdateExpenseToolTests {
 
     @Test @MainActor
     func reportsAnExpenseThatNoLongerExists() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let expense = Expense(name: "Latte", amount: 5)
         let intent = makeUpdateIntent(store, for: expense)
         intent.name = "Flat white"

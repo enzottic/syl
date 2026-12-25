@@ -9,8 +9,7 @@ import UIKit
 struct GetMonthlySpendingTotalIntentTests {
     @Test(arguments: [(false, false, 68.0), (true, false, 30.0), (false, true, 50.0), (true, true, 20.0)]) @MainActor
     func totalsCurrentMonthWithOptionalCategoryAndTag(useCategory: Bool, useTag: Bool, expected: Double) async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let now = Date.now
         let month = try #require(Calendar.current.dateInterval(of: .month, for: now))
         let tag = ExpenseTag(name: "Dining", uiColor: .systemBlue, emoji: "")
@@ -61,8 +60,7 @@ struct GetMonthlySpendingTotalIntentTests {
 
     @Test @MainActor
     func expenseTotalUsesRequestedTimePeriod() async throws {
-        let container = try SageModelContainer.make(for: .test)
-        let store = ExpenseStore(modelContainer: container)
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let yesterday = ExpenseTimePeriod.yesterday.dateRange
         store.addExpense(Expense(name: "Yesterday", amount: 25, date: yesterday.start))
         store.addExpense(Expense(name: "Today", amount: 50, date: yesterday.end))

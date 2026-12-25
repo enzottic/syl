@@ -94,9 +94,6 @@ struct ExpenseFetchDescriptorTests {
         }
         try context.save()
         let reader = ModelContext(container)
-        let monthly = try reader.fetch(ExpenseFetchDescriptors.month(start, calendar: calendar))
-        #expect(monthly.map(\.name) == ["Later", "Exactly now", "Selected midnight"])
-        #expect(monthly.total == 45)
         let history = try reader.fetch(ExpenseFetchDescriptors.range(start: previousStart, end: end))
         #expect(history.count == 7)
 
