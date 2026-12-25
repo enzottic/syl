@@ -104,18 +104,34 @@ struct SpendingCalendarMonthTests {
 
 extension SpendingCalendarMonthTests {
     @Test @MainActor
-    func projectsEveryFutureOccurrenceThroughInclusiveEndDate() throws {
+    func showsABillDueLaterTodayUntilItIsRecorded() throws {
+        let due = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10, hour: 18)))
+        let morning = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10, hour: 9)))
+        let rule = RecurringExpenseRule(name: "Gym", amount: 45, note: "", category: .wants, frequency: .monthly, startDate: due,
+                                        recurrenceTimeZoneIdentifier: calendar.timeZone.identifier)
+        func today(_ expenses: [Expense]) -> SpendingCalendarMonth.Day? {
+            SpendingCalendarMonth(month: morning, expenses: expenses, recurringRules: [rule], now: morning, calendar: calendar)
+                .week.first { calendar.isDate($0.date, inSameDayAs: due) }
+        }
+        #expect(today([])?.upcomingExpenses.map(\.name) == ["Gym"])
+        let recorded = today([rule.expense(on: due)])
+        #expect(recorded?.upcomingExpenses.isEmpty == true)
+        #expect(recorded?.amount == 45)
+    }
+
+    @Test @MainActor
+    func projectsEveryOccurrenceFromTodayThroughInclusiveEndDate() throws {
         let today = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10)))
         let end = try #require(calendar.date(byAdding: .day, value: 3, to: today))
         let rule = RecurringExpenseRule(name: "Coffee", amount: 5, note: "", category: .wants,
                                         frequency: .daily, startDate: today, endDate: end,
                                         recurrenceTimeZoneIdentifier: calendar.timeZone.identifier)
         let month = SpendingCalendarMonth(month: today, expenses: [], recurringRules: [rule], now: today, calendar: calendar)
-        #expect(month.days[9].amount == 0)
-        #expect(month.days[10...12].allSatisfy { $0.amount == 5 && $0.upcomingExpenses.count == 1 })
-        #expect(month.days[10...12].allSatisfy { $0.upcomingExpenses.first?.category == .wants })
+        #expect(month.days[8].amount == 0)
+        #expect(month.days[9...12].allSatisfy { $0.amount == 5 && $0.upcomingExpenses.count == 1 })
+        #expect(month.days[9...12].allSatisfy { $0.upcomingExpenses.first?.category == .wants })
         #expect(month.days[13].amount == 0)
-        #expect(month.days.reduce(0) { $0 + $1.amount } == 15)
+        #expect(month.days.reduce(0) { $0 + $1.amount } == 20)
     }
 
     @Test @MainActor
