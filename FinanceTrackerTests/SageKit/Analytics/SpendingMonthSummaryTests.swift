@@ -5,11 +5,7 @@ import Testing
 @Suite("Spending month summary")
 @MainActor
 struct SpendingMonthSummaryTests {
-    private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        return calendar
-    }
+    private let calendar = Calendar.gregorian(in: "America/Los_Angeles")
 
     private func date(_ year: Int, _ month: Int, _ day: Int, hour: Int = 0) throws -> Date {
         try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour)))

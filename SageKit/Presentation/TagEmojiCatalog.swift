@@ -1,43 +1,14 @@
-import SwiftUI
+import Foundation
 
-public enum TagEmojiCatalog {
-    public struct Entry: Identifiable, Hashable {
-        public let emoji: String
-        public let keywords: [String]
-        public var id: String { emoji }
-    }
-
-    public struct Section: Identifiable {
-        public let id: String
-        public let title: String
-        public let entries: [Entry]
-    }
-
+public enum TagEmojiCatalog: TagCatalog {
     // A repeated emoji would highlight two cells for one selection.
-    public static let sections: [Section] = {
+    public static let sections: [TagCatalogSection] = {
         var seen: Set<String> = []
-        return rawSections.compactMap { section in
-            let entries = section.entries.filter { seen.insert($0.emoji).inserted }
-            return entries.isEmpty ? nil : Section(id: section.id, title: section.title, entries: entries)
-        }
+        return rawSections.compactMap { $0.filtered { seen.insert($0.value).inserted } }
     }()
 
-    public static func sections(matching query: String) -> [Section] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return sections }
-
-        return sections.compactMap { section in
-            let matches = section.entries.filter { entry in
-                entry.emoji == trimmed
-                    || section.title.localizedCaseInsensitiveContains(trimmed)
-                    || entry.keywords.contains { $0.localizedCaseInsensitiveContains(trimmed) }
-            }
-            return matches.isEmpty ? nil : Section(id: section.id, title: section.title, entries: matches)
-        }
-    }
-
-    private static func entry(_ emoji: String, _ keywords: String...) -> Entry {
-        Entry(emoji: emoji, keywords: keywords)
+    public static func value(_ value: String, matches query: String) -> Bool {
+        value == query
     }
 
     private static let rawSections: [Section] = [

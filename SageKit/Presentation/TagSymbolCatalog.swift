@@ -1,44 +1,18 @@
-import SwiftUI
+import Foundation
 
 /// iOS can't enumerate SF Symbols. Keep sections aligned with `TagEmojiCatalog`
 /// and include everyday search terms such as "coffee" for `cup.and.saucer.fill`.
-public enum TagSymbolCatalog {
-    public struct Entry: Identifiable, Hashable {
-        public let symbol: String
-        public let keywords: [String]
-        public var id: String { symbol }
+public enum TagSymbolCatalog: TagCatalog {
+    public static let sections: [TagCatalogSection] = rawSections.compactMap { section in
+        section.filtered { SystemSymbol.isAvailable($0.value) }
     }
 
-    public struct Section: Identifiable {
-        public let id: String
-        public let title: String
-        public let entries: [Entry]
-    }
-
-    public static let sections: [Section] = rawSections
-        .map { Section(id: $0.id, title: $0.title, entries: $0.entries.filter { SystemSymbol.isAvailable($0.symbol) }) }
-        .filter { !$0.entries.isEmpty }
-
-    public static func sections(matching query: String) -> [Section] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return sections }
-
-        return sections.compactMap { section in
-            let matches = section.entries.filter { entry in
-                entry.symbol.localizedCaseInsensitiveContains(trimmed)
-                    || section.title.localizedCaseInsensitiveContains(trimmed)
-                    || entry.keywords.contains { $0.localizedCaseInsensitiveContains(trimmed) }
-            }
-            return matches.isEmpty ? nil : Section(id: section.id, title: section.title, entries: matches)
-        }
+    public static func value(_ value: String, matches query: String) -> Bool {
+        value.localizedCaseInsensitiveContains(query)
     }
 
     public static func accessibilityName(for symbol: String) -> String {
         symbol.replacingOccurrences(of: ".", with: " ")
-    }
-
-    private static func entry(_ symbol: String, _ keywords: String...) -> Entry {
-        Entry(symbol: symbol, keywords: keywords)
     }
 
     private static let rawSections: [Section] = [

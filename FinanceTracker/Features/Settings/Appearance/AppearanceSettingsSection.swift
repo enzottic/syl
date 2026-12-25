@@ -4,59 +4,45 @@ import SageKit
 private struct ColorPalette: Identifiable {
     let id = UUID()
     let name: String
-    let needs: Color
-    let wants: Color
-    let savings: Color
+    let colors: CategoryColors
 
     static let presets: [ColorPalette] = [
-        ColorPalette(
-            name: "Default",
-            needs:   Color("NeedColor"),
-            wants:   Color("WantColor"),
-            savings: Color("SavingColor")
-        ),
-        ColorPalette(
-            name: "Primary",
+        ColorPalette(name: "Default", colors: .default),
+        ColorPalette(name: "Primary", colors: CategoryColors(
             needs:   Color(red: 0.08, green: 0.40, blue: 0.75),
             wants:   Color(red: 0.90, green: 0.22, blue: 0.21),
             savings: Color(red: 0.98, green: 0.66, blue: 0.15)
-        ),
-        ColorPalette(
-            name: "Jewel",
+        )),
+        ColorPalette(name: "Jewel", colors: CategoryColors(
             needs:   Color(red: 0.42, green: 0.11, blue: 0.60),
             wants:   Color(red: 0.90, green: 0.32, blue: 0.00),
             savings: Color(red: 0.00, green: 0.41, blue: 0.36)
-        ),
-        ColorPalette(
-            name: "Electric",
+        )),
+        ColorPalette(name: "Electric", colors: CategoryColors(
             needs:   Color(red: 0.01, green: 0.53, blue: 0.82),
             wants:   Color(red: 0.85, green: 0.11, blue: 0.38),
             savings: Color(red: 0.98, green: 0.66, blue: 0.15)
-        ),
-        ColorPalette(
-            name: "Vivid",
+        )),
+        ColorPalette(name: "Vivid", colors: CategoryColors(
             needs:   Color(red: 0.36, green: 0.37, blue: 0.89),
             wants:   Color(red: 0.96, green: 0.64, blue: 0.38),
             savings: Color(red: 0.18, green: 0.77, blue: 0.71)
-        ),
-        ColorPalette(
-            name: "Sunset",
+        )),
+        ColorPalette(name: "Sunset", colors: CategoryColors(
             needs:   Color(red: 1.00, green: 0.42, blue: 0.21),
             wants:   Color(red: 0.48, green: 0.18, blue: 0.55),
             savings: Color(red: 0.00, green: 0.71, blue: 0.85)
-        ),
-        ColorPalette(
-            name: "Earthy",
+        )),
+        ColorPalette(name: "Earthy", colors: CategoryColors(
             needs:   Color(red: 0.75, green: 0.36, blue: 0.18),
             wants:   Color(red: 0.83, green: 0.63, blue: 0.09),
             savings: Color(red: 0.29, green: 0.48, blue: 0.62)
-        ),
-        ColorPalette(
-            name: "Pastel",
+        )),
+        ColorPalette(name: "Pastel", colors: CategoryColors(
             needs:   Color(red: 0.48, green: 0.56, blue: 0.83),
             wants:   Color(red: 0.95, green: 0.65, blue: 0.35),
             savings: Color(red: 0.49, green: 0.75, blue: 0.56)
-        ),
+        )),
     ]
 }
 
@@ -129,14 +115,12 @@ struct AppearanceSettingsSection: View {
                         ForEach(ColorPalette.presets) { palette in
                             Button {
                                 withAnimation(.spring(duration: 0.25)) {
-                                    config.categoryColors = CategoryColors(
-                                        needs: palette.needs, wants: palette.wants, savings: palette.savings
-                                    )
+                                    config.categoryColors = palette.colors
                                 }
                             } label: {
                                 VStack(spacing: 6) {
                                     HStack(spacing: 4) {
-                                        ForEach([palette.needs, palette.wants, palette.savings], id: \.self) { color in
+                                        ForEach([palette.colors.needs, palette.colors.wants, palette.colors.savings], id: \.self) { color in
                                             Circle().fill(color).frame(width: 20, height: 20)
                                         }
                                     }

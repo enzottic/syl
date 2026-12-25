@@ -13,9 +13,7 @@ struct WatchSnapshotBuilderTests {
 
     init() throws {
         container = try SageModelContainer.make(for: .test)
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
-        self.calendar = calendar
+        calendar = .gregorian(in: "America/Los_Angeles")
         // Wednesday, in a week that runs into October.
         now = try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: 30, hour: 12)))
     }

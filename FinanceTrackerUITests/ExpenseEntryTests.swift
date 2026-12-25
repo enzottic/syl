@@ -23,17 +23,21 @@ final class ExpenseEntryTests: XCTestCase {
         button.tap()
     }
 
+    private func openSpendingBreakdown(monthsAgo: Int) {
+        app.launch()
+        let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
+        XCTAssertTrue(comparison.waitForExistence(timeout: 15))
+        for _ in 0..<monthsAgo { app.buttons["Previous Month"].firstMatch.tap() }
+        comparison.tap()
+    }
+
     override func setUp() async throws {
         continueAfterFailure = false
     }
 
     func testAddingExpensePreservesSpendingBreakdown() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
-        app.launch()
-        let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
-        XCTAssertTrue(comparison.waitForExistence(timeout: 15))
-        app.buttons["Previous Month"].firstMatch.tap()
-        comparison.tap()
+        openSpendingBreakdown(monthsAgo: 1)
         XCTAssertTrue(app.navigationBars["Spending Breakdown"].waitForExistence(timeout: 5))
         app.segmentedControls.buttons["By category"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Needs"].firstMatch.waitForExistence(timeout: 5))
@@ -52,11 +56,7 @@ final class ExpenseEntryTests: XCTestCase {
 
     func testSpendingBreakdownClearsPhoneTabBarWithAllTagsShown() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone action bar")
-        app.launch()
-        let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
-        XCTAssertTrue(comparison.waitForExistence(timeout: 15))
-        app.buttons["Previous Month"].firstMatch.tap()
-        comparison.tap()
+        openSpendingBreakdown(monthsAgo: 1)
 
         let bar = app.tabBars.firstMatch
         let toggle = app.buttons["spending-tags-toggle"].firstMatch
@@ -135,12 +135,8 @@ final class ExpenseEntryTests: XCTestCase {
     }
 
     func testSpendingBreakdownExpandsTopThreeTagsAndAlwaysShowsAllCategories() {
-        app.launch()
-        let comparison = app.buttons["dashboard-monthly-trend"].firstMatch
-        XCTAssertTrue(comparison.waitForExistence(timeout: 15))
         // The first two seeded months have identical savings and recurring bills.
-        for _ in 0..<4 { app.buttons["Previous Month"].firstMatch.tap() }
-        comparison.tap()
+        openSpendingBreakdown(monthsAgo: 4)
         let toggle = app.buttons["spending-tags-toggle"].firstMatch
         let tagNames = ["Dining", "Groceries", "Entertainment", "Shopping", "Other", "Bills & Utilities", "Subscriptions"]
         let tags = app.buttons.matching(NSPredicate(format: "label IN %@", tagNames))

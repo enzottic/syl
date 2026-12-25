@@ -577,9 +577,5 @@ struct RecurringExpenseServiceTests {
         #expect(RecurringExpenseSchedule(rule: rule).firstPendingOccurrence() == nil)
     }
 
-    private func utcCalendar() -> Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        return calendar
-    }
+    private func utcCalendar() -> Calendar { .gregorian(in: "GMT") }
 }

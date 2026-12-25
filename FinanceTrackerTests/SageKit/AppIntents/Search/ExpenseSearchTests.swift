@@ -4,11 +4,7 @@ import Testing
 import UIKit
 @testable import SageKit
 
-private let calendar: Calendar = {
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "America/Denver")!
-    return calendar
-}()
+private let calendar = Calendar.gregorian(in: "America/Denver")
 
 private func day(_ year: Int, _ month: Int, _ day: Int, hour: Int = 12) -> Date {
     calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!

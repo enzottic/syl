@@ -36,28 +36,41 @@ nonisolated enum MockDataSeeder {
             context.insert(tag)
         }
 
+        func monthlyBills(monthsAgo: Int) -> [Expense] {
+            [
+                Expense(name: "Rent",                   amount: 1400.00, category: .needs,   date: date(monthsAgo: monthsAgo, day: 1), tag: bills),
+                Expense(name: "Car Insurance",          amount: 148.50,  category: .needs,   date: date(monthsAgo: monthsAgo, day: 3), tag: bills),
+                Expense(name: "Health Insurance",       amount: 180.00,  category: .needs,   date: date(monthsAgo: monthsAgo, day: 5), tag: bills),
+                Expense(name: "Phone Bill",             amount: 65.00,   category: .needs,   date: date(monthsAgo: monthsAgo, day: 7), tag: bills),
+                Expense(name: "Internet",               amount: 55.00,   category: .needs,   date: date(monthsAgo: monthsAgo, day: 8), tag: bills),
+            ]
+        }
+
+        func monthlyMemberships(monthsAgo: Int) -> [Expense] {
+            [
+                Expense(name: "Netflix",                amount: 15.99,   category: .wants,   date: date(monthsAgo: monthsAgo, day: 2), tag: subscriptions),
+                Expense(name: "Spotify",                amount: 9.99,    category: .wants,   date: date(monthsAgo: monthsAgo, day: 2), tag: subscriptions),
+                Expense(name: "iCloud+",                amount: 2.99,    category: .wants,   date: date(monthsAgo: monthsAgo, day: 2), tag: subscriptions),
+                Expense(name: "Gym Membership",         amount: 45.00,   category: .wants,   date: date(monthsAgo: monthsAgo, day: 2), tag: other),
+                Expense(name: "Hulu",                   amount: 17.99,   category: .wants,   date: date(monthsAgo: monthsAgo, day: 2), tag: subscriptions),
+            ]
+        }
+
         var all: [Expense] = []
 
         // MARK: - 5 months ago
 
+        all += monthlyBills(monthsAgo: 5)
         all += [
-            Expense(name: "Rent",                  amount: 1400.00, category: .needs,   date: date(monthsAgo: 5, day: 1), tag: bills),
-            Expense(name: "Car Insurance",          amount: 148.50,  category: .needs,   date: date(monthsAgo: 5, day: 3), tag: bills),
-            Expense(name: "Health Insurance",       amount: 180.00,  category: .needs,   date: date(monthsAgo: 5, day: 5), tag: bills),
-            Expense(name: "Phone Bill",             amount: 65.00,   category: .needs,   date: date(monthsAgo: 5, day: 7), tag: bills),
-            Expense(name: "Internet",               amount: 55.00,   category: .needs,   date: date(monthsAgo: 5, day: 8), tag: bills),
             Expense(name: "Grocery Run",            amount: 87.45,   category: .needs,   date: date(monthsAgo: 5, day: 9), tag: groceries),
             Expense(name: "Gas Station",            amount: 44.20,   category: .needs,   date: date(monthsAgo: 5, day: 11), tag: other),
             Expense(name: "Grocery Run",            amount: 91.30,   category: .needs,   date: date(monthsAgo: 5, day: 18), tag: groceries),
             Expense(name: "Doctor Copay",           amount: 30.00,   category: .needs,   date: date(monthsAgo: 5, day: 22), tag: other),
             Expense(name: "Gas Station",            amount: 39.80,   category: .needs,   date: date(monthsAgo: 5, day: 27), tag: other),
             Expense(name: "Pharmacy",               amount: 22.50,   category: .needs,   date: date(monthsAgo: 5, day: 29), tag: other),
-
-            Expense(name: "Netflix",                amount: 15.99,   category: .wants,   date: date(monthsAgo: 5, day: 2), tag: subscriptions),
-            Expense(name: "Spotify",                amount: 9.99,    category: .wants,   date: date(monthsAgo: 5, day: 2), tag: subscriptions),
-            Expense(name: "iCloud+",                amount: 2.99,    category: .wants,   date: date(monthsAgo: 5, day: 2), tag: subscriptions),
-            Expense(name: "Gym Membership",         amount: 45.00,   category: .wants,   date: date(monthsAgo: 5, day: 2), tag: other),
-            Expense(name: "Hulu",                   amount: 17.99,   category: .wants,   date: date(monthsAgo: 5, day: 2), tag: subscriptions),
+        ]
+        all += monthlyMemberships(monthsAgo: 5)
+        all += [
             Expense(name: "New Year's Dinner",      amount: 88.00,   category: .wants,   date: date(monthsAgo: 5, day: 3), tag: dining),
             Expense(name: "Coffee",                 amount: 6.50,    category: .wants,   date: date(monthsAgo: 5, day: 5), tag: dining),
             Expense(name: "Dinner – Olive Garden",  amount: 52.40,   category: .wants,   date: date(monthsAgo: 5, day: 6), tag: dining),
@@ -82,23 +95,16 @@ nonisolated enum MockDataSeeder {
 
         // MARK: - 4 months ago
 
+        all += monthlyBills(monthsAgo: 4)
         all += [
-            Expense(name: "Rent",                   amount: 1400.00, category: .needs,   date: date(monthsAgo: 4, day: 1), tag: bills),
-            Expense(name: "Car Insurance",          amount: 148.50,  category: .needs,   date: date(monthsAgo: 4, day: 3), tag: bills),
-            Expense(name: "Health Insurance",       amount: 180.00,  category: .needs,   date: date(monthsAgo: 4, day: 5), tag: bills),
-            Expense(name: "Phone Bill",             amount: 65.00,   category: .needs,   date: date(monthsAgo: 4, day: 7), tag: bills),
-            Expense(name: "Internet",               amount: 55.00,   category: .needs,   date: date(monthsAgo: 4, day: 8), tag: bills),
             Expense(name: "Grocery Run",            amount: 79.90,   category: .needs,   date: date(monthsAgo: 4, day: 7), tag: groceries),
             Expense(name: "Gas Station",            amount: 41.00,   category: .needs,   date: date(monthsAgo: 4, day: 10), tag: other),
             Expense(name: "Grocery Run",            amount: 95.60,   category: .needs,   date: date(monthsAgo: 4, day: 16), tag: groceries),
             Expense(name: "Gas Station",            amount: 37.50,   category: .needs,   date: date(monthsAgo: 4, day: 24), tag: other),
             Expense(name: "Grocery Run",            amount: 68.30,   category: .needs,   date: date(monthsAgo: 4, day: 28), tag: groceries),
-
-            Expense(name: "Netflix",                amount: 15.99,   category: .wants,   date: date(monthsAgo: 4, day: 2), tag: subscriptions),
-            Expense(name: "Spotify",                amount: 9.99,    category: .wants,   date: date(monthsAgo: 4, day: 2), tag: subscriptions),
-            Expense(name: "iCloud+",                amount: 2.99,    category: .wants,   date: date(monthsAgo: 4, day: 2), tag: subscriptions),
-            Expense(name: "Gym Membership",         amount: 45.00,   category: .wants,   date: date(monthsAgo: 4, day: 2), tag: other),
-            Expense(name: "Hulu",                   amount: 17.99,   category: .wants,   date: date(monthsAgo: 4, day: 2), tag: subscriptions),
+        ]
+        all += monthlyMemberships(monthsAgo: 4)
+        all += [
             Expense(name: "Coffee",                 amount: 7.25,    category: .wants,   date: date(monthsAgo: 4, day: 5), tag: dining),
             Expense(name: "Concert Tickets",        amount: 75.00,   category: .wants,   date: date(monthsAgo: 4, day: 8), tag: entertainment),
             Expense(name: "Clothes – Gap",          amount: 62.40,   category: .wants,   date: date(monthsAgo: 4, day: 10), tag: shopping),
@@ -122,24 +128,17 @@ nonisolated enum MockDataSeeder {
 
         // MARK: - 3 months ago
 
+        all += monthlyBills(monthsAgo: 3)
         all += [
-            Expense(name: "Rent",                   amount: 1400.00, category: .needs,   date: date(monthsAgo: 3, day: 1), tag: bills),
-            Expense(name: "Car Insurance",          amount: 148.50,  category: .needs,   date: date(monthsAgo: 3, day: 3), tag: bills),
-            Expense(name: "Health Insurance",       amount: 180.00,  category: .needs,   date: date(monthsAgo: 3, day: 5), tag: bills),
-            Expense(name: "Phone Bill",             amount: 65.00,   category: .needs,   date: date(monthsAgo: 3, day: 7), tag: bills),
-            Expense(name: "Internet",               amount: 55.00,   category: .needs,   date: date(monthsAgo: 3, day: 8), tag: bills),
             Expense(name: "Grocery Run",            amount: 92.15,   category: .needs,   date: date(monthsAgo: 3, day: 6), tag: groceries),
             Expense(name: "Gas Station",            amount: 46.30,   category: .needs,   date: date(monthsAgo: 3, day: 9), tag: other),
             Expense(name: "Grocery Run",            amount: 84.70,   category: .needs,   date: date(monthsAgo: 3, day: 15), tag: groceries),
             Expense(name: "Dentist",                amount: 95.00,   category: .needs,   date: date(monthsAgo: 3, day: 18), tag: other),
             Expense(name: "Gas Station",            amount: 43.20,   category: .needs,   date: date(monthsAgo: 3, day: 23), tag: other),
             Expense(name: "Grocery Run",            amount: 77.80,   category: .needs,   date: date(monthsAgo: 3, day: 28), tag: groceries),
-
-            Expense(name: "Netflix",                amount: 15.99,   category: .wants,   date: date(monthsAgo: 3, day: 2), tag: subscriptions),
-            Expense(name: "Spotify",                amount: 9.99,    category: .wants,   date: date(monthsAgo: 3, day: 2), tag: subscriptions),
-            Expense(name: "iCloud+",                amount: 2.99,    category: .wants,   date: date(monthsAgo: 3, day: 2), tag: subscriptions),
-            Expense(name: "Gym Membership",         amount: 45.00,   category: .wants,   date: date(monthsAgo: 3, day: 2), tag: other),
-            Expense(name: "Hulu",                   amount: 17.99,   category: .wants,   date: date(monthsAgo: 3, day: 2), tag: subscriptions),
+        ]
+        all += monthlyMemberships(monthsAgo: 3)
+        all += [
             Expense(name: "Adobe Creative Cloud",   amount: 54.99,   category: .wants,   date: date(monthsAgo: 3, day: 5), tag: subscriptions),
             Expense(name: "Brunch",                 amount: 38.50,   category: .wants,   date: date(monthsAgo: 3, day: 8), tag: dining),
             Expense(name: "Coffee",                 amount: 5.75,    category: .wants,   date: date(monthsAgo: 3, day: 10), tag: dining),
@@ -166,22 +165,15 @@ nonisolated enum MockDataSeeder {
 
         // MARK: - 2 months ago (travel month)
 
+        all += monthlyBills(monthsAgo: 2)
         all += [
-            Expense(name: "Rent",                   amount: 1400.00, category: .needs,   date: date(monthsAgo: 2, day: 1), tag: bills),
-            Expense(name: "Car Insurance",          amount: 148.50,  category: .needs,   date: date(monthsAgo: 2, day: 3), tag: bills),
-            Expense(name: "Health Insurance",       amount: 180.00,  category: .needs,   date: date(monthsAgo: 2, day: 5), tag: bills),
-            Expense(name: "Phone Bill",             amount: 65.00,   category: .needs,   date: date(monthsAgo: 2, day: 7), tag: bills),
-            Expense(name: "Internet",               amount: 55.00,   category: .needs,   date: date(monthsAgo: 2, day: 8), tag: bills),
             Expense(name: "Grocery Run",            amount: 88.00,   category: .needs,   date: date(monthsAgo: 2, day: 5), tag: groceries),
             Expense(name: "Gas Station",            amount: 50.00,   category: .needs,   date: date(monthsAgo: 2, day: 8), tag: other),
             Expense(name: "Grocery Run",            amount: 72.50,   category: .needs,   date: date(monthsAgo: 2, day: 22), tag: groceries),
             Expense(name: "Gas Station",            amount: 45.00,   category: .needs,   date: date(monthsAgo: 2, day: 27), tag: other),
-
-            Expense(name: "Netflix",                amount: 15.99,   category: .wants,   date: date(monthsAgo: 2, day: 2), tag: subscriptions),
-            Expense(name: "Spotify",                amount: 9.99,    category: .wants,   date: date(monthsAgo: 2, day: 2), tag: subscriptions),
-            Expense(name: "iCloud+",                amount: 2.99,    category: .wants,   date: date(monthsAgo: 2, day: 2), tag: subscriptions),
-            Expense(name: "Gym Membership",         amount: 45.00,   category: .wants,   date: date(monthsAgo: 2, day: 2), tag: other),
-            Expense(name: "Hulu",                   amount: 17.99,   category: .wants,   date: date(monthsAgo: 2, day: 2), tag: subscriptions),
+        ]
+        all += monthlyMemberships(monthsAgo: 2)
+        all += [
             Expense(name: "Adobe Creative Cloud",   amount: 54.99,   category: .wants,   date: date(monthsAgo: 2, day: 5), tag: subscriptions),
             Expense(name: "Coffee",                 amount: 6.50,    category: .wants,   date: date(monthsAgo: 2, day: 7), tag: dining),
             Expense(name: "Flight to Miami",        amount: 280.00,  category: .wants,   date: date(monthsAgo: 2, day: 10), tag: travel),
@@ -204,24 +196,17 @@ nonisolated enum MockDataSeeder {
 
         // MARK: - 1 month ago
 
+        all += monthlyBills(monthsAgo: 1)
         all += [
-            Expense(name: "Rent",                   amount: 1400.00, category: .needs,   date: date(monthsAgo: 1, day: 1), tag: bills),
-            Expense(name: "Car Insurance",          amount: 148.50,  category: .needs,   date: date(monthsAgo: 1, day: 3), tag: bills),
-            Expense(name: "Health Insurance",       amount: 180.00,  category: .needs,   date: date(monthsAgo: 1, day: 5), tag: bills),
-            Expense(name: "Phone Bill",             amount: 65.00,   category: .needs,   date: date(monthsAgo: 1, day: 7), tag: bills),
-            Expense(name: "Internet",               amount: 55.00,   category: .needs,   date: date(monthsAgo: 1, day: 8), tag: bills),
             Expense(name: "Grocery Run",            amount: 96.40,   category: .needs,   date: date(monthsAgo: 1, day: 4), tag: groceries),
             Expense(name: "Gas Station",            amount: 42.80,   category: .needs,   date: date(monthsAgo: 1, day: 7), tag: other),
             Expense(name: "Grocery Run",            amount: 82.90,   category: .needs,   date: date(monthsAgo: 1, day: 13), tag: groceries),
             Expense(name: "Prescription",           amount: 18.00,   category: .needs,   date: date(monthsAgo: 1, day: 17), tag: other),
             Expense(name: "Grocery Run",            amount: 105.20,  category: .needs,   date: date(monthsAgo: 1, day: 24), tag: groceries),
             Expense(name: "Gas Station",            amount: 40.60,   category: .needs,   date: date(monthsAgo: 1, day: 27), tag: other),
-
-            Expense(name: "Netflix",                amount: 15.99,   category: .wants,   date: date(monthsAgo: 1, day: 2), tag: subscriptions),
-            Expense(name: "Spotify",                amount: 9.99,    category: .wants,   date: date(monthsAgo: 1, day: 2), tag: subscriptions),
-            Expense(name: "iCloud+",                amount: 2.99,    category: .wants,   date: date(monthsAgo: 1, day: 2), tag: subscriptions),
-            Expense(name: "Gym Membership",         amount: 45.00,   category: .wants,   date: date(monthsAgo: 1, day: 2), tag: other),
-            Expense(name: "Hulu",                   amount: 17.99,   category: .wants,   date: date(monthsAgo: 1, day: 2), tag: subscriptions),
+        ]
+        all += monthlyMemberships(monthsAgo: 1)
+        all += [
             Expense(name: "Adobe Creative Cloud",   amount: 54.99,   category: .wants,   date: date(monthsAgo: 1, day: 5), tag: subscriptions),
             Expense(name: "Coffee",                 amount: 6.25,    category: .wants,   date: date(monthsAgo: 1, day: 6), tag: dining),
             Expense(name: "Mother's Day Brunch",    amount: 65.00,   category: .wants,   date: date(monthsAgo: 1, day: 11), tag: dining),
@@ -247,23 +232,16 @@ nonisolated enum MockDataSeeder {
 
         // MARK: - Current month (through today)
 
+        all += monthlyBills(monthsAgo: 0)
         all += [
-            Expense(name: "Rent",                   amount: 1400.00, category: .needs,   date: date(monthsAgo: 0, day: 1), tag: bills),
-            Expense(name: "Car Insurance",          amount: 148.50,  category: .needs,   date: date(monthsAgo: 0, day: 3), tag: bills),
-            Expense(name: "Health Insurance",       amount: 180.00,  category: .needs,   date: date(monthsAgo: 0, day: 5), tag: bills),
-            Expense(name: "Phone Bill",             amount: 65.00,   category: .needs,   date: date(monthsAgo: 0, day: 7), tag: bills),
-            Expense(name: "Internet",               amount: 55.00,   category: .needs,   date: date(monthsAgo: 0, day: 8), tag: bills),
             Expense(name: "Grocery Run",            amount: 88.75,   category: .needs,   date: date(monthsAgo: 0, day: 6), tag: groceries),
             Expense(name: "Gas Station",            amount: 47.20,   category: .needs,   date: date(monthsAgo: 0, day: 9), tag: other),
             Expense(name: "Grocery Run",            amount: 93.10,   category: .needs,   date: date(monthsAgo: 0, day: 14), tag: groceries),
             Expense(name: "Gas Station",            amount: 44.60,   category: .needs,   date: date(monthsAgo: 0, day: 21), tag: other),
             Expense(name: "Grocery Run",            amount: 79.40,   category: .needs,   date: date(monthsAgo: 0, day: 27), tag: groceries),
-
-            Expense(name: "Netflix",                amount: 15.99,   category: .wants,   date: date(monthsAgo: 0, day: 2), tag: subscriptions),
-            Expense(name: "Spotify",                amount: 9.99,    category: .wants,   date: date(monthsAgo: 0, day: 2), tag: subscriptions),
-            Expense(name: "iCloud+",                amount: 2.99,    category: .wants,   date: date(monthsAgo: 0, day: 2), tag: subscriptions),
-            Expense(name: "Gym Membership",         amount: 45.00,   category: .wants,   date: date(monthsAgo: 0, day: 2), tag: other),
-            Expense(name: "Hulu",                   amount: 17.99,   category: .wants,   date: date(monthsAgo: 0, day: 2), tag: subscriptions),
+        ]
+        all += monthlyMemberships(monthsAgo: 0)
+        all += [
             Expense(name: "Adobe Creative Cloud",   amount: 54.99,   category: .wants,   date: date(monthsAgo: 0, day: 5), tag: subscriptions),
             Expense(name: "Coffee",                 amount: 7.50,    category: .wants,   date: date(monthsAgo: 0, day: 4), tag: dining),
             Expense(name: "Rooftop Bar",            amount: 58.00,   category: .wants,   date: date(monthsAgo: 0, day: 7), tag: dining),

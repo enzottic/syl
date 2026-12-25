@@ -8,8 +8,7 @@ import Testing
 struct ExpenseFetchDescriptorTests {
     @Test(arguments: [3, 11])
     func recurringQueryUsesScheduledMonthRatherThanEditedDate(month: Int) throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let calendar = Calendar.gregorian(in: "America/Los_Angeles")
         let selected = try #require(calendar.date(from: DateComponents(year: 2026, month: month, day: 15)))
         let interval = try #require(calendar.dateInterval(of: .month, for: selected))
         let container = try SageModelContainer.make(for: .test)
@@ -44,8 +43,7 @@ struct ExpenseFetchDescriptorTests {
 
     @Test(arguments: [2, 3, 8, 12])
     func monthQueryIncludesAllCategoriesUpToButNotIncludingNextMonth(month: Int) throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let calendar = Calendar.gregorian(in: "America/Los_Angeles")
         let selected = try #require(calendar.date(from: DateComponents(year: 2024, month: month, day: 15)))
         let interval = try #require(calendar.dateInterval(of: .month, for: selected))
         let container = try SageModelContainer.make(for: .test)
@@ -70,8 +68,7 @@ struct ExpenseFetchDescriptorTests {
 
     @Test
     func homeComparisonKeepsMonthBoundarySeparateFromInclusiveCutoff() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        let calendar = Calendar.gregorian(in: "America/Los_Angeles")
         let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 3, day: 1)))
         let previousStart = try #require(calendar.date(byAdding: .month, value: -1, to: start))
         let end = try #require(calendar.date(byAdding: .month, value: 1, to: start))
