@@ -39,14 +39,14 @@ struct BudgetSettingsSection: View {
 
             Section {
                 AllocationSlider(
-                    title: "Wants", color: .want, icon: "cart.fill",
+                    title: "Wants", color: ExpenseCategory.wants.color(in: config.categoryColors), icon: "cart.fill",
                     percentage: Binding(
                         get: { config.allocation.wants * 100 },
                         set: { config.updateWants($0 / 100) }
                     )
                 )
                 AllocationSlider(
-                    title: "Needs", color: .need, icon: "house.fill",
+                    title: "Needs", color: ExpenseCategory.needs.color(in: config.categoryColors), icon: "house.fill",
                     percentage: Binding(
                         get: { config.allocation.needs * 100 },
                         set: { config.updateNeeds($0 / 100) }
@@ -55,7 +55,7 @@ struct BudgetSettingsSection: View {
 
                 HStack {
                     Image(systemName: "banknote.fill")
-                        .foregroundStyle(.teal)
+                        .foregroundStyle(ExpenseCategory.savings.color(in: config.categoryColors))
                         .frame(width: 30)
 
                     Text("Savings").font(.headline)
