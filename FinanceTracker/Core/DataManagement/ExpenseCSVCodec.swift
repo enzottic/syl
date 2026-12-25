@@ -103,7 +103,7 @@ nonisolated enum ExpenseCSVCodec {
     static let header = legacyHeader + ["currency"]
 
     static func encode(_ expenses: [ExportableExpense], currencyCode: String) throws -> String {
-        try validateCurrency(expenses, ledgerCurrencyCode: currencyCode, allowLegacy: true)
+        try validateCurrency(expenses, ledgerCurrencyCode: currencyCode)
         let dateStyle = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         let rows = expenses.map { expense in
             [
@@ -186,11 +186,10 @@ nonisolated enum ExpenseCSVCodec {
         return expenses
     }
 
-    /// Validate the complete batch before insertion. Legacy rows need currency consent.
+    /// Validate the complete batch before insertion.
     static func validateCurrency(
         _ expenses: [ExportableExpense],
-        ledgerCurrencyCode: String,
-        allowLegacy: Bool = false
+        ledgerCurrencyCode: String
     ) throws {
         guard LedgerCurrency.validatedCode(ledgerCurrencyCode) != nil else {
             throw ExpenseCSVError.invalidCurrency(ledgerCurrencyCode)
@@ -205,9 +204,6 @@ nonisolated enum ExpenseCSVCodec {
         }
         if let code = codes.first, code != ledgerCurrencyCode {
             throw ExpenseCSVError.currencyMismatch(expected: ledgerCurrencyCode, actual: code)
-        }
-        if hasLegacy && !allowLegacy {
-            throw ExpenseCSVError.legacyCurrencyConfirmationRequired
         }
         for (index, expense) in expenses.enumerated() {
             guard RecurringExpenseOccurrence.safeMilliseconds(expense.date) != nil else {

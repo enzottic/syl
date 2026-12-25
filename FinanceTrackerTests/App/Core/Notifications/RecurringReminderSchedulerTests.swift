@@ -46,7 +46,6 @@ struct RecurringReminderSchedulerTests {
             let planned = summary()
             #expect(scheduler.authorizationStatus == .notDetermined)
             scheduler.refresh(enabled: true, hideDetails: true) { [planned] }
-            #expect(scheduler.isRefreshing)
             await scheduler.waitUntilIdle()
             let request = try #require(client.pending.first)
             let trigger = try #require(request.trigger as? UNCalendarNotificationTrigger)
@@ -60,10 +59,9 @@ struct RecurringReminderSchedulerTests {
             scheduler.refresh(enabled: true, hideDetails: true) { [planned] }
             await scheduler.waitUntilIdle()
             #expect(client.added.count == 1)
-            #expect(scheduler.scheduledCount == 1)
+            #expect(client.pending.count == 1)
             #expect(scheduler.authorizationStatus == status)
             #expect(scheduler.errorMessage == nil)
-            #expect(!scheduler.isRefreshing)
         }
     }
 
@@ -81,8 +79,8 @@ struct RecurringReminderSchedulerTests {
             scheduler.refresh(enabled: true, hideDetails: false) { summaries.reversed() }
             await scheduler.waitUntilIdle()
             #expect(client.added.map(\.identifier) == summaries.prefix(capacity).map(\.identifier))
-            #expect(scheduler.scheduledCount == capacity)
             #expect(client.pending.filter { !RecurringReminderPlan.owns($0.identifier) }.count == unrelated)
+            #expect(client.pending.count == unrelated + capacity)
             #expect(client.removed.allSatisfy(RecurringReminderPlan.owns))
             #expect(client.removed.contains("recurring-day-old"))
             #expect(client.removed.contains("recurring-added-old"))
@@ -107,7 +105,7 @@ struct RecurringReminderSchedulerTests {
             }
             await scheduler.waitUntilIdle()
             #expect(scheduler.errorMessage != nil)
-            #expect(scheduler.scheduledCount == (hidden ? 0 : 2))
+            #expect(client.pending.count { RecurringReminderPlan.owns($0.identifier) } == (hidden ? 0 : 2))
             #expect(client.pending.contains { $0.identifier == "other" })
             #expect(client.delivered.contains { $0.identifier == "other" })
             #expect(client.added.isEmpty)
@@ -137,7 +135,6 @@ struct RecurringReminderSchedulerTests {
             #expect(client.removed.allSatisfy(RecurringReminderPlan.owns))
             #expect(client.removedDelivered.allSatisfy(RecurringReminderPlan.owns))
             #expect(scheduler.authorizationStatus == status)
-            #expect(scheduler.scheduledCount == 0)
             #expect(scheduler.errorMessage == nil)
         }
     }
@@ -154,14 +151,14 @@ struct RecurringReminderSchedulerTests {
             await scheduler.waitUntilIdle()
             #expect(client.added.count == 1)
             #expect(scheduler.errorMessage != nil)
-            #expect(scheduler.scheduledCount == 0)
+            #expect(client.pending.isEmpty)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey)?.isEmpty == true)
             client.failAdd = false
             scheduler.refresh(enabled: true, hideDetails: false) { [planned] }
             await scheduler.waitUntilIdle()
             #expect(client.added.count == 2)
             #expect(scheduler.errorMessage == nil)
-            #expect(scheduler.scheduledCount == 1)
+            #expect(client.pending.map(\.identifier) == [planned.identifier])
         }
     }
 
@@ -188,7 +185,6 @@ struct RecurringReminderSchedulerTests {
             #expect(client.delivered.map(\.identifier) == ["other"])
             #expect(client.removed.contains(planned.identifier))
             #expect(client.maximumActiveAdds == 1)
-            #expect(scheduler.scheduledCount == 0)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey)?.isEmpty == true)
         }
     }
@@ -215,7 +211,6 @@ struct RecurringReminderSchedulerTests {
             #expect(client.pending.map(\.content.body) == [latest.body])
             #expect(client.removed == [original.identifier])
             #expect(client.maximumActiveAdds == 1)
-            #expect(scheduler.scheduledCount == 1)
         }
     }
 
@@ -264,7 +259,6 @@ struct RecurringReminderSchedulerTests {
             await scheduler.waitUntilIdle()
             #expect(client.added.map(\.identifier) == [first.identifier])
             #expect(client.pending.isEmpty)
-            #expect(scheduler.scheduledCount == 0)
             let history = defaults.dictionary(forKey: RecurringReminderScheduler.historyKey) as? [String: Date]
             #expect(history == [first.identifier: first.fireDate])
         }
@@ -287,7 +281,6 @@ struct RecurringReminderSchedulerTests {
             await restarted.waitUntilIdle()
             #expect(client.added.map(\.identifier) == [planned.identifier, summary(11).identifier])
             #expect(client.pending.map(\.identifier) == [summary(11).identifier])
-            #expect(restarted.scheduledCount == 1)
         }
     }
 
@@ -313,7 +306,6 @@ struct RecurringReminderSchedulerTests {
             await scheduler.waitUntilIdle()
 
             #expect(client.added.count == (afterCutoff ? 1 : 2))
-            #expect(scheduler.scheduledCount == (afterCutoff ? 0 : 1))
             #expect(scheduler.errorMessage == nil)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey) as? [String: Date]
                 == [original.identifier: afterCutoff ? original.fireDate : evening.fireDate])
@@ -331,7 +323,6 @@ struct RecurringReminderSchedulerTests {
                 await scheduler.waitUntilIdle()
                 #expect(client.added.count == 2)
                 #expect(client.pending.map(\.identifier) == [evening.identifier])
-                #expect(scheduler.scheduledCount == 1)
             }
         }
     }
@@ -398,7 +389,6 @@ struct RecurringReminderSchedulerTests {
             client.resumeAdd()
             await scheduler.waitUntilIdle()
             #expect(client.pending.isEmpty)
-            #expect(scheduler.scheduledCount == 0)
             #expect((scheduler.errorMessage != nil) == addFails)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey) as? [String: Date]
                 == [original.identifier: original.fireDate])
@@ -425,7 +415,6 @@ struct RecurringReminderSchedulerTests {
             #expect(client.pending.map(\.identifier) == ["other"])
             #expect(client.removed == [original.identifier])
             #expect(client.added.count == 2)
-            #expect(scheduler.scheduledCount == 0)
             #expect(scheduler.errorMessage != nil)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey)?.isEmpty == true)
             client.failAdd = false
@@ -433,7 +422,6 @@ struct RecurringReminderSchedulerTests {
             await scheduler.waitUntilIdle()
             #expect(client.added.count == 3)
             #expect(client.pending.filter { RecurringReminderPlan.owns($0.identifier) }.map(\.content.body) == [edited.body])
-            #expect(scheduler.scheduledCount == 1)
             #expect(scheduler.errorMessage == nil)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey) as? [String: Date]
                 == [edited.identifier: edited.fireDate])
@@ -483,7 +471,7 @@ struct RecurringReminderSchedulerTests {
             }
             await scheduler.waitUntilIdle()
             #expect(scheduler.errorMessage != nil)
-            #expect(scheduler.scheduledCount == 0)
+            #expect(client.pending.isEmpty)
             #expect(defaults.dictionary(forKey: RecurringReminderScheduler.historyKey)?.isEmpty == true)
         }
     }

@@ -152,7 +152,6 @@ struct AppConfigurationTests {
         config.dailyExpenseReminderEnabled = true
         config.dailyExpenseReminderTimeMinutes = 1260
         config.markSetupComplete()
-        config.resetRemoteSetup()
         config.recheckPreferences()
         config.ledgerCurrencyCode = "USD"
         fixture.post(reason: NSUbiquitousKeyValueStoreAccountChange)
@@ -825,7 +824,7 @@ struct AppConfigurationTests {
         init(supportsCloudSync: Bool = false, currency: String? = nil) throws {
             defaults = try #require(UserDefaults(suiteName: localSuite))
             self.supportsCloudSync = supportsCloudSync
-            if let currency { try LedgerCurrency.setCode(currency, defaults: defaults) }
+            if let currency { defaults.set(currency, forKey: LedgerCurrency.storageKey) }
         }
 
         deinit {

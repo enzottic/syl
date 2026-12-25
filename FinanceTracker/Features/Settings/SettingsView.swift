@@ -3,7 +3,6 @@ import SwiftData
 import SageKit
 
 struct SettingsView: View {
-    @Environment(AppConfiguration.self) private var config
     @Environment(AppRouter.self) private var router
     @Environment(\.relativeDateReference) private var referenceDate
 
@@ -57,7 +56,6 @@ struct SettingsView: View {
                 #if DEBUG
                 Section("Debug") {
                     Button(role: .destructive) {
-                        config.resetRemoteSetup()
                         UserDefaults.standard.removeObject(forKey: "hasOpenedAppOnce")
                     } label: {
                         SettingsListItem(text: "Reset Onboarding", icon: "arrow.counterclockwise", color: .orange)

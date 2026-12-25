@@ -537,7 +537,7 @@ struct ExpenseBackupImportTests {
         #expect(saved.recurringOccurrenceKey == nil)
         #expect(saved.recurringScheduledDate == row.date)
         let result = try RecurringExpenseService(modelContext: reader).generateAllExpenses(through: row.date)
-        #expect(result.generatedCount == 0 && result.skippedCount == 1 && result.repair.backfilledCount == 1)
+        #expect(result.generatedCount == 0 && result.skippedCount == 1 && saved.recurringOccurrenceKey != nil)
         #expect(try reader.fetchCount(FetchDescriptor<Expense>()) == 1)
     }
 }

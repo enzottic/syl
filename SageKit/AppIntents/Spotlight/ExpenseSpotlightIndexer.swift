@@ -18,7 +18,6 @@ public final class ExpenseSpotlightIndexer {
         )
     }()
 
-    nonisolated static let indexVersion = ExpenseIndexState.currentVersion
     static let batchSize = 200
 
     private let planner: ExpenseIndexPlanner

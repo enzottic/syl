@@ -8,7 +8,6 @@ final class DailyExpenseReminderScheduler {
     static let identifier = "sage.daily-expense-entry.v1"
 
     private(set) var errorMessage: String?
-    private(set) var isRefreshing = false
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
 
     private struct Inputs: Equatable {
@@ -30,7 +29,6 @@ final class DailyExpenseReminderScheduler {
         inputs = Inputs(enabled: enabled, timeMinutes: (0..<1440).contains(timeMinutes) ? timeMinutes : 1200)
         revision &+= 1
         guard worker == nil else { return }
-        isRefreshing = true
         worker = Task { await run() }
     }
 
@@ -46,7 +44,6 @@ final class DailyExpenseReminderScheduler {
             if currentRevision == revision { break }
         }
         inputs = nil
-        isRefreshing = false
         worker = nil
     }
 

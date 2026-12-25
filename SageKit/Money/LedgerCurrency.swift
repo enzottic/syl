@@ -11,15 +11,11 @@ public enum LedgerCurrency {
     public static let supportedCodes = Locale.commonISOCurrencyCodes.sorted()
 
     public enum Error: LocalizedError, Equatable {
-        case invalidCode(String)
         case notEstablished
-        case storageUnavailable
 
         public var errorDescription: String? {
             switch self {
-            case .invalidCode(let code): "Choose a supported ISO currency code instead of '\(code)'."
             case .notEstablished: "Open Syl and confirm the currency for your expenses and budgets first."
-            case .storageUnavailable: "Syl could not access the shared currency setting. Try opening the app again."
             }
         }
     }
@@ -47,15 +43,6 @@ public enum LedgerCurrency {
     public static func requireCode() throws -> String {
         guard let code = currentCode else { throw Error.notEstablished }
         return code
-    }
-
-    public static func setCode(
-        _ code: String,
-        defaults: UserDefaults? = SagePreferences.defaults
-    ) throws {
-        guard validatedCode(code) != nil else { throw Error.invalidCode(code) }
-        guard let defaults else { throw Error.storageUnavailable }
-        defaults.set(code, forKey: storageKey)
     }
 
     /// Remove the saved denomination so future reads use the locale suggestion.

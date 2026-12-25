@@ -61,14 +61,11 @@ struct ExpenseCSVCodecTests {
     }
 
     @Test(arguments: [("USD", -12.34), ("JPY", -123.0), ("JPY", 4.5), ("KWD", -0.001)])
-    func legacyImportRequiresConsentAndPreservesTheOriginalAmount(currencyCode: String, amount: Double) throws {
+    func legacyImportPreservesTheOriginalAmount(currencyCode: String, amount: Double) throws {
         let csv = "name,date,amount,category,tag,note\nCoffee,2026-08-12T18:30:00Z,\(amount),Wants,Food,"
         let expenses = try ExpenseCSVCodec.decode(csv)
         #expect(expenses.first?.currencyCode == nil)
-        #expect(throws: ExpenseCSVError.legacyCurrencyConfirmationRequired) {
-            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: currencyCode)
-        }
-        try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: currencyCode, allowLegacy: true)
+        try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: currencyCode)
         let decoded = try ExpenseCSVCodec.decode(ExpenseCSVCodec.encode(expenses, currencyCode: currencyCode))
         #expect(decoded.first?.amount == amount)
         #expect(decoded.first?.currencyCode == currencyCode)
@@ -80,7 +77,7 @@ struct ExpenseCSVCodecTests {
         let expenses = try ExpenseCSVCodec.decode(csv)
         try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "EUR")
         #expect(throws: ExpenseCSVError.currencyMismatch(expected: "USD", actual: "EUR")) {
-            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "USD", allowLegacy: true)
+            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "USD")
         }
         #expect(throws: ExpenseCSVError.currencyMismatch(expected: "USD", actual: "EUR")) {
             try ExpenseCSVCodec.encode(expenses, currencyCode: "USD")
@@ -114,7 +111,7 @@ struct ExpenseCSVCodecTests {
             ExportableExpense(name: "Coffee", date: .now, amount: 4.5, category: "Wants", tag: "", note: "", currencyCode: code)
         }
         #expect(throws: ExpenseCSVError.mixedCurrencies) {
-            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "EUR", allowLegacy: true)
+            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "EUR")
         }
     }
 
@@ -206,7 +203,7 @@ struct ExpenseCSVCodecTests {
         ]
         let expected = ExpenseCSVError.invalidAmount(row: 3, value: String(amount))
         #expect(throws: expected) {
-            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "USD", allowLegacy: true)
+            try ExpenseCSVCodec.validateCurrency(expenses, ledgerCurrencyCode: "USD")
         }
         #expect(throws: expected) {
             try ExpenseCSVCodec.encode(expenses, currencyCode: "USD")

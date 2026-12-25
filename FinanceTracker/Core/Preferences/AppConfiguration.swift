@@ -273,11 +273,6 @@ final class AppConfiguration {
     func recheckPreferences() { preferenceSync.recheck() }
     func markSetupComplete() { preferenceSync.markSetupComplete() }
 
-    func resetRemoteSetup() {
-        preferenceSync.publish([.hasCompletedSetup: false])
-        hasCompletedSetupOnAnotherDevice = false
-    }
-
     @discardableResult
     func resetAllSettings() -> Bool {
         let queued = preferenceSync.reset()

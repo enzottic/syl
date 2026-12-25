@@ -8,8 +8,7 @@ let package = Package(
         .macOS(.v15)
     ],
     products: [
-        .executable(name: "syl-mcp", targets: ["syl-mcp"]),
-        .library(name: "SylMCPProxyCore", targets: ["SylMCPProxyCore"])
+        .executable(name: "syl-mcp", targets: ["syl-mcp"])
     ],
     targets: [
         .target(

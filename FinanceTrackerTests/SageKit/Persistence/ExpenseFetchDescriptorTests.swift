@@ -31,9 +31,10 @@ struct ExpenseFetchDescriptorTests {
         try context.save()
 
         let reader = ModelContext(container)
-        let matches = try reader.fetch(ExpenseFetchDescriptors.recurringScheduled(in: selected, calendar: calendar))
+        let matches = try reader.fetch(ExpenseFetchDescriptors.recurringScheduled(in: interval))
         #expect(Set(matches.map(\.name)) == ["Moved start", "Moved end"])
-        let nextMonth = try reader.fetch(ExpenseFetchDescriptors.recurringScheduled(in: interval.end, calendar: calendar))
+        let following = try #require(calendar.dateInterval(of: .month, for: interval.end))
+        let nextMonth = try reader.fetch(ExpenseFetchDescriptors.recurringScheduled(in: following))
         #expect(nextMonth.map(\.name) == ["Next month"])
         let week = try #require(calendar.dateInterval(of: .weekOfYear, for: interval.end))
         let visible = DateInterval(start: interval.start, end: week.end)
