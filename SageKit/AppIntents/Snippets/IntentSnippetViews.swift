@@ -96,16 +96,25 @@ struct AmountSummarySnippetView: View {
     let title: String
     let amount: Double
     let detail: String?
-    /// Above 1 means over budget.
+    /// Above 1 means over budget, or past a savings target.
     let progress: Double?
+    let goal: BudgetStatus.Goal
     let tint: Color
 
-    init(title: String, amount: Double, detail: String? = nil, progress: Double? = nil, tint: Color = .accentColor) {
+    init(title: String, amount: Double, detail: String? = nil, progress: Double? = nil,
+         goal: BudgetStatus.Goal = .limit, tint: Color = .accentColor) {
         self.title = title
         self.amount = amount
         self.detail = detail
         self.progress = progress
+        self.goal = goal
         self.tint = tint
+    }
+
+    var isOverBudget: Bool { goal == .limit && (progress ?? 0) > 1 }
+
+    var progressLabel: String? {
+        progress.map { "\(Int(($0 * 100).rounded())) percent of \(goal == .target ? "savings target reached" : "budget used")" }
     }
 
     var body: some View {
@@ -118,8 +127,8 @@ struct AmountSummarySnippetView: View {
                 .monospacedDigit()
             if let progress {
                 ProgressView(value: min(max(progress, 0), 1))
-                    .tint(progress > 1 ? .red : tint)
-                    .accessibilityLabel("\(Int((progress * 100).rounded())) percent of budget used")
+                    .tint(isOverBudget ? .red : tint)
+                    .accessibilityLabel(progressLabel ?? "")
             }
             if let detail {
                 Text(detail)
