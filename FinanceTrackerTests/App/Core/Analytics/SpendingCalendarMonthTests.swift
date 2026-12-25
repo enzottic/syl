@@ -104,6 +104,23 @@ struct SpendingCalendarMonthTests {
 
 extension SpendingCalendarMonthTests {
     @Test @MainActor
+    func keepsAnOverdueBillUntilTheAppRecordsIt() throws {
+        let due = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10, hour: 9)))
+        let twoDaysLater = try #require(calendar.date(byAdding: .day, value: 2, to: due))
+        let rule = RecurringExpenseRule(name: "Rent", amount: 1_400, note: "", category: .needs, frequency: .monthly, startDate: due,
+                                        recurrenceTimeZoneIdentifier: calendar.timeZone.identifier)
+        func result(_ expenses: [Expense]) -> SpendingCalendarMonth {
+            SpendingCalendarMonth(month: twoDaysLater, expenses: expenses, recurringRules: [rule], now: twoDaysLater, calendar: calendar)
+        }
+        let pending = result([])
+        #expect(pending.days[9].upcomingExpenses.map(\.name) == ["Rent"])
+        #expect(pending.week.first?.upcomingAmount == 1_400)
+        let recorded = result([rule.expense(on: due)])
+        #expect(recorded.days[9].upcomingExpenses.isEmpty)
+        #expect(recorded.days[9].amount == 1_400)
+    }
+
+    @Test @MainActor
     func showsABillDueLaterTodayUntilItIsRecorded() throws {
         let due = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10, hour: 18)))
         let morning = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10, hour: 9)))
