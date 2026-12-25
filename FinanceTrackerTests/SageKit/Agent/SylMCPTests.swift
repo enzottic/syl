@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import SwiftData
 import SwiftUI
 import Testing
@@ -507,9 +508,11 @@ struct SylMCPTests {
     // MARK: - Listener lifecycle
 
     @MainActor
-    private func makeServer(onHealth: @escaping @Sendable @MainActor () -> Void = {}) throws -> SylMCPHTTPServer {
+    private func makeServer(
+        readTimeout: TimeInterval = 10, onHealth: @escaping @Sendable @MainActor () -> Void = {}
+    ) throws -> SylMCPHTTPServer {
         let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
-        return SylMCPHTTPServer(handler: makeHandler(store), tokenProvider: { "token" }, healthProvider: {
+        return SylMCPHTTPServer(handler: makeHandler(store), tokenProvider: { "token" }, readTimeout: readTimeout, healthProvider: {
             onHealth()
             return SylMCPHealthSnapshot(readOnly: false, paused: false, cloudSyncStatus: "Local test", currencyCode: "USD")
         })
@@ -528,6 +531,23 @@ struct SylMCPTests {
             try await Task.sleep(for: .milliseconds(5))
             #expect(second.boundPort == port)
         }
+    }
+
+    @Test @MainActor
+    func closesConnectionsThatNeverFinishTheirRequest() async throws {
+        let server = try makeServer(readTimeout: 0.2)
+        let port = try await server.start(port: 0)
+        defer { server.stop() }
+        let connection = NWConnection(host: "127.0.0.1", port: try #require(NWEndpoint.Port(rawValue: port)), using: .tcp)
+        defer { connection.cancel() }
+        connection.start(queue: .global())
+        connection.send(content: Data("POST /mcp HTTP/1.1\r\nContent-Length: 100\r\n\r\n".utf8), completion: .idempotent)
+        let closed = await withCheckedContinuation { continuation in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, isComplete, error in
+                continuation.resume(returning: data == nil && (isComplete || error != nil))
+            }
+        }
+        #expect(closed)
     }
 
     @Test @MainActor
