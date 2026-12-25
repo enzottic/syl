@@ -40,6 +40,8 @@ enum WatchSnapshotBuilder {
         let scheduled = try reader.fetch(ExpenseFetchDescriptors.recurringScheduled(in: week))
         
         let summary = SpendingMonthSummary(month: month.start, expenses: expenses, now: generatedAt, calendar: calendar)
+        // Like the iPhone's totals, these include expenses dated later this month. The chart stops at today.
+        let totals = SpendingTotals(expenses.filter { $0.date >= month.start && $0.date < month.end })
         let dailyTotals = Dictionary(grouping: expenses.filter { $0.date <= generatedAt }) {
             calendar.startOfDay(for: $0.date)
         }.mapValues { $0.reduce(0) { $0 + $1.amount } }
@@ -61,7 +63,7 @@ enum WatchSnapshotBuilder {
             
             return WatchCategorySnapshot(
                 categoryName: category.rawValue,
-                totalSpent: points.last?.cumulativeSpent ?? 0,
+                totalSpent: totals[category],
                 monthlyBudget: budget.amount(for: category),
                 color: SnapshotColor(
                     colors.color(for: category),
@@ -110,7 +112,7 @@ enum WatchSnapshotBuilder {
             monthEnd: month.end,
             timeZoneIdentifier: calendar.timeZone.identifier,
             currencyCode: currencyCode,
-            totalSpent: summary.total,
+            totalSpent: totals.total,
             monthlyBudget: Double(budget.income),
             categories: categories,
             daysInMonth: daysInMonth.count,

@@ -53,6 +53,17 @@ struct WatchSnapshotBuilderTests {
     }
 
     @Test
+    func totalsIncludeExpensesDatedLaterThisMonth() throws {
+        container.mainContext.insert(Expense(name: "Lunch", amount: 12, category: .wants, date: date(30)))
+        container.mainContext.insert(Expense(name: "Concert", amount: 80, category: .wants, date: date(30, hour: 20)))
+        container.mainContext.insert(Expense(name: "Next month", amount: 5, category: .wants, date: date(1, month: 10)))
+        let snapshot = try makeSnapshot()
+        #expect(snapshot.totalSpent == 92)
+        #expect(snapshot.categories.first { $0.categoryName == "Wants" }?.totalSpent == 92)
+        #expect(snapshot.spendingPoints.last?.cumulativeSpent == 12)
+    }
+
+    @Test
     func busyDaySendsItsLatestExpensesAndCountsTheRest() throws {
         for index in 0..<11 {
             container.mainContext.insert(Expense(name: "\(index)", amount: 1, date: date(29).addingTimeInterval(Double(index))))
