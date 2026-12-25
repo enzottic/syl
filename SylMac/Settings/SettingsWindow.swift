@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SettingsWindow: View {
+    // The main window's router would show and announce every message in both windows.
+    @State private var router = AppRouter()
     @State private var activeDataOperation: DataDeletion?
 
     var body: some View {
@@ -16,6 +18,7 @@ struct SettingsWindow: View {
             }
         }
         .toastOverlay()
+        .environment(router)
         .tint(.sageTint)
         .frame(width: 560, height: 600)
     }
