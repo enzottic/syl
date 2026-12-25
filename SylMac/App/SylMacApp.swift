@@ -28,6 +28,22 @@ struct SylMacApp: App {
         }
     }
 
+    @ViewBuilder private var settings: some View {
+        if hasOpenedAppOnce {
+            AppRoot(services: services) { SettingsWindow() }
+        } else {
+            // AppRoot would start a second onboarding here.
+            ContentUnavailableView {
+                Label("Finish Setting Up Syl", systemImage: "gearshape")
+            } description: {
+                Text("Settings are available after setup.")
+            } actions: {
+                Button("Continue Setup") { openWindow(id: Self.mainWindow) }
+            }
+            .frame(width: 560, height: 600)
+        }
+    }
+
     var body: some Scene {
         Window("Syl", id: Self.mainWindow) {
             AppRoot(services: services) { MainWindow() }
@@ -53,7 +69,7 @@ struct SylMacApp: App {
         }
 
         Settings {
-            AppRoot(services: services) { SettingsWindow() }
+            settings
                 .environment(router)
                 .environment(agentServer)
         }
