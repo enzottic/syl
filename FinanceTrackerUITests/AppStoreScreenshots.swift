@@ -36,20 +36,6 @@ final class AppStoreScreenshots: XCTestCase {
         tagsRow.tap()
         XCTAssertTrue(app.navigationBars["Tags"].waitForExistence(timeout: 5))
         snapshot("06-Tags")
-
-        app.selectTab("Home")
-        app.buttons["add-expense-button"].firstMatch.tap()
-        let nameField = app.textFields["expense-name-field"]
-        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
-        nameField.tap()
-        nameField.typeText("Farmers market")
-        app.buttons["expense-next-button"].tap()
-
-        XCTAssertTrue(app.buttons["2"].firstMatch.waitForExistence(timeout: 5))
-        for digit in ["2", "4", "5", "0"] {
-            app.buttons[digit].firstMatch.tap()
-        }
-        snapshot("07-AddExpense")
     }
 
     func testCaptureOnboardingBudget() {
