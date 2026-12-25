@@ -1,5 +1,7 @@
 scheme("FinanceTracker-Screenshots")
 project("./FinanceTracker.xcodeproj")
+# The scheme also contains the functional UI tests.
+only_testing(["FinanceTrackerUITests/AppStoreScreenshots"])
 
 # Required App Store sizes: 6.9" iPhone, iPhone Duo, and 13" iPad.
 # Apple Watch screenshots come from capture_watch.sh, since snapshot can't drive watchOS.
