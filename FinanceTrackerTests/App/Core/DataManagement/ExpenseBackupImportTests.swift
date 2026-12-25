@@ -268,6 +268,16 @@ struct ExpenseBackupImportTests {
         #expect(try service.plan(.backup(backup), ledgerCurrencyCode: "USD").result.skipped == 2)
     }
 
+    @Test
+    func reviewNamesBothCurrenciesWhenTheyDiffer() throws {
+        let service = ExpenseImportService(modelContainer: try SageModelContainer.make(for: .test))
+        let error = ExpenseImportError.currencyMismatch(expected: "USD", actual: "EUR")
+        #expect(throws: error) {
+            try service.plan(.backup(.init(currency: "EUR", tags: [], expenses: [])), ledgerCurrencyCode: "USD")
+        }
+        #expect(error.localizedDescription.contains("uses EUR, but your ledger uses USD"))
+    }
+
     @Test(arguments: ["crossed", "uuidDuplicate", "keyDuplicate", "matchedOtherUUIDGroup", "matchedOtherKeyGroup", "differentRule", "recurringVsManual", "differentExplicitKey"])
     func relevantConflictsBlock(kind: String) throws {
         let container = try SageModelContainer.make(for: .test)
