@@ -200,20 +200,13 @@ public final class ExpenseStore {
         return try context.fetch(ExpenseFetchDescriptors.recurringScheduled(in: interval))
     }
 
-    public func earliestExpenseDate() throws -> Date? {
-        try requireAvailable()
-        return try context.fetch(StatsExpenseFetchDescriptors.earliest(category: nil, tagID: nil)).first?.date
-    }
-
     public struct MonthlySnapshot {
         public let spent: SpendingTotals
         public let budget: MonthlyBudget
-        public let recentExpenses: [ExpenseSnapshot]
 
-        public init(spent: SpendingTotals, budget: MonthlyBudget, recentExpenses: [ExpenseSnapshot] = []) {
+        public init(spent: SpendingTotals, budget: MonthlyBudget) {
             self.spent = spent
             self.budget = budget
-            self.recentExpenses = recentExpenses
         }
 
         public func status(for category: ExpenseCategory?) -> BudgetStatus {
@@ -224,15 +217,7 @@ public final class ExpenseStore {
     public func monthlySnapshot(for month: Date = .now, calendar: Calendar = .current) throws -> MonthlySnapshot {
         try requireAvailable()
         let expenses = try context.fetch(ExpenseFetchDescriptors.month(month, calendar: calendar))
-        let recentExpenses = expenses.prefix(5).map {
-            ExpenseSnapshot(id: $0.id, name: $0.name, amount: $0.amount, category: $0.category, date: $0.date)
-        }
-        return MonthlySnapshot(spent: SpendingTotals(expenses), budget: MonthlyBudget(defaults: preferences),
-                               recentExpenses: recentExpenses)
-    }
-
-    public func deleteExpense(_ expense: Expense) {
-        context.delete(expense)
+        return MonthlySnapshot(spent: SpendingTotals(expenses), budget: MonthlyBudget(defaults: preferences))
     }
 
     /// Keeps a recurring expense's rule; deleting the rule is a separate, in-app decision.

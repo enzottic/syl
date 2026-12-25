@@ -105,7 +105,6 @@ struct TagEditorSheet: View {
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel", action: requestDismissal)
-                    .accessibilityIdentifier("cancel-tag-button")
             }
             ToolbarItem(placement: .confirmationAction) {
                 Button(isEditing ? "Save Tag" : "Add Tag", action: save)
@@ -119,7 +118,6 @@ struct TagEditorSheet: View {
             HStack {
                 Button("Cancel") { requestDismissal() }
                     .foregroundStyle(.primary)
-                    .accessibilityIdentifier("cancel-tag-button")
                 Spacer()
             }
             .padding(.horizontal)

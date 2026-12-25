@@ -60,7 +60,6 @@ struct TagPicker: View {
                     )
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("expense-tag-\(option.id)")
                 .accessibilityAddTraits(selected ? .isSelected : [])
                 .accessibilityValue(selected ? "Selected" : "Not selected")
             }
