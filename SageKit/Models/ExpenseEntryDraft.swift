@@ -15,7 +15,9 @@ public struct ExpenseEntryDraft {
     public var date: Date
     public var tags: [ExpenseTag] {
         didSet {
-            if !tags.contains(where: { $0.id == suggestedTagID }) { suggestedTagID = nil }
+            guard let suggestedTagID, !tags.contains(where: { $0.id == suggestedTagID }) else { return }
+            self.suggestedTagID = nil
+            declinedSuggestionName = name
         }
     }
     public var note: String
@@ -24,6 +26,7 @@ public struct ExpenseEntryDraft {
 
     /// A tag chosen from the current name. It doesn't describe the expense once the name changes.
     private var suggestedTagID: UUID?
+    private var declinedSuggestionName: String?
     private let baseline: Snapshot
 
     public init(expense: Expense? = nil, now: Date = .now) {
@@ -61,6 +64,9 @@ public struct ExpenseEntryDraft {
             recurrenceFrequency: recurrenceFrequency
         ) != baseline
     }
+
+    /// Removing a suggested tag is an answer, until the name changes.
+    public var acceptsTagSuggestion: Bool { tags.isEmpty && name != declinedSuggestionName }
 
     public mutating func applySuggestedTag(_ tag: ExpenseTag) {
         tags = [tag]
