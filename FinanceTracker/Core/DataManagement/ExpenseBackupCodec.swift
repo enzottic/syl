@@ -358,7 +358,7 @@ nonisolated enum ExpenseBackupCodec {
         context.autosaveEnabled = false
         // Two devices can restore the same UUID before they sync. Export it only once.
         var expenseIDs = Set<UUID>()
-        let expenses = try context.fetch(FetchDescriptor<Expense>()).filter { expenseIDs.insert($0.id).inserted }
+        let expenses = latestCopies(of: try context.fetch(FetchDescriptor<Expense>()).filter { expenseIDs.insert($0.id).inserted })
         var tags: [UUID: ExpenseBackup.Tag] = [:]
         let records = try expenses.map { expense in
             let selected = uniqueByID((expense.tags?.isEmpty == false ? expense.tags : expense.tag.map { [$0] }) ?? [])
@@ -398,6 +398,29 @@ nonisolated enum ExpenseBackupCodec {
         let backup = ExpenseBackup(currency: currency, tags: Array(tags.values), expenses: records, recurringRules: rules)
         try validate(backup)
         return backup
+    }
+
+    /// Two devices can also record the same bill. Until repair merges the copies, export the one it would keep.
+    private static func latestCopies(of expenses: [Expense]) -> [Expense] {
+        var latest: [String: Expense] = [:]
+        func key(_ expense: Expense) -> String? {
+            guard let ruleID = expense.recurringExpenseId else { return nil }
+            return expense.recurringOccurrenceKey
+                ?? RecurringExpenseOccurrence.safeKey(ruleID: ruleID, scheduledDate: expense.recurringScheduledDate ?? expense.date)
+        }
+        for expense in expenses {
+            guard let key = key(expense) else { continue }
+            guard let other = latest[key] else {
+                latest[key] = expense
+                continue
+            }
+            let edited = expense.userEditedAt ?? .distantPast
+            let otherEdited = other.userEditedAt ?? .distantPast
+            if edited > otherEdited || (edited == otherEdited && expense.id.uuidString < other.id.uuidString) {
+                latest[key] = expense
+            }
+        }
+        return expenses.filter { expense in key(expense).map { latest[$0] === expense } ?? true }
     }
 
     private static func uniqueByID(_ tags: [ExpenseTag]) -> [ExpenseTag] {
