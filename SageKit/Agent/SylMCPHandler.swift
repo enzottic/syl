@@ -79,6 +79,7 @@ public final class SylMCPHandler {
 
     private let expenseStore: ExpenseStore
     private let configuration: SylMCPConfiguration
+    private var runningCalls: [UUID: (requestID: AnyHashable, task: Task<ToolOutcome, Never>)] = [:]
 
     public init(expenseStore: ExpenseStore, configuration: SylMCPConfiguration = SylMCPConfiguration()) {
         self.expenseStore = expenseStore
@@ -103,6 +104,7 @@ public final class SylMCPHandler {
 
         // Notifications omit `id` and never produce a JSON-RPC response body.
         if !hasID {
+            if method == "notifications/cancelled" { cancelCall(params["requestId"]) }
             return .accepted
         }
 
@@ -140,13 +142,18 @@ public final class SylMCPHandler {
                 return .json(Self.jsonRPCError(id: idValue, code: -32602, message: "Missing required parameter 'name'."))
             }
             let arguments = (params["arguments"] as? [String: Any]) ?? [:]
-            let outcome = await executeTool(name: toolName, arguments: arguments)
+            let call = Task { await executeTool(name: toolName, arguments: arguments) }
+            let callID = UUID()
+            if let requestID = idValue as? AnyHashable { runningCalls[callID] = (requestID, call) }
+            let outcome = await call.value
+            runningCalls[callID] = nil
             configuration.onActivity(SylMCPActivityEvent(
                 method: method,
                 toolName: toolName,
                 summary: outcome.auditSummary,
                 succeeded: !outcome.isError
             ))
+            if call.isCancelled && outcome.isError { return .accepted }
             return .json(Self.jsonRPCResult(id: idValue, result: outcome.mcpPayload))
 
         default:
@@ -155,6 +162,13 @@ public final class SylMCPHandler {
     }
 
     // MARK: - Tool Dispatch
+
+    /// Every agent shares this server, so a request ID that two of them are using is ambiguous and cancels neither.
+    private func cancelCall(_ requestID: Any?) {
+        guard let requestID = requestID as? AnyHashable else { return }
+        let matches = runningCalls.values.filter { $0.requestID == requestID }
+        if matches.count == 1 { matches[0].task.cancel() }
+    }
 
     private struct ToolOutcome {
         let text: String
@@ -199,6 +213,13 @@ public final class SylMCPHandler {
                     auditSummary: "Rejected unknown tool '\(name)'"
                 )
             }
+        } catch is CancellationError {
+            return ToolOutcome(
+                text: "Cancelled. Nothing was saved.",
+                structured: nil,
+                isError: true,
+                auditSummary: "\(name) was cancelled"
+            )
         } catch {
             return ToolOutcome(
                 text: error.localizedDescription,

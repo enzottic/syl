@@ -406,6 +406,33 @@ struct SylMCPTests {
     }
 
     @Test @MainActor
+    func cancellingACallBeforeItSavesKeepsTheLedgerUnchanged() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        var summaries: [String] = []
+        let cancellation = try rpcRequest(id: nil, method: "notifications/cancelled", params: ["requestId": 7])
+        var handler: SylMCPHandler?
+        var cancelling: Task<Void, Never>?
+        handler = SylMCPHandler(expenseStore: store, configuration: SylMCPConfiguration(
+            currencyCodeProvider: { "USD" },
+            smartTaggingModeProvider: {
+                // Runs while the batch is being prepared, before anything is saved.
+                cancelling = Task.immediate { _ = await handler?.handle(requestData: cancellation) }
+                return .none
+            },
+            onActivity: { summaries.append($0.summary) }
+        ))
+        let item: [String: Any] = ["name": "Coffee", "amount": 4, "category": "Wants"]
+        let request = try rpcRequest(id: 7, method: "tools/call", params: [
+            "name": "add_expenses", "arguments": ["expenses": [item]]
+        ])
+        let response = await handler?.handle(requestData: request)
+        await cancelling?.value
+        #expect(response == .accepted)
+        #expect(summaries == ["add_expenses was cancelled"])
+        #expect(try store.fetchExpenses().isEmpty)
+    }
+
+    @Test @MainActor
     func upcomingCoversTheWholeWindow() async throws {
         let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         store.context.insert(RecurringExpenseRule(
