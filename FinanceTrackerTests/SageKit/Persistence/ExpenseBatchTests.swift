@@ -5,7 +5,7 @@ import Testing
 import UIKit
 @testable import SageKit
 
-@Suite("Expense batch operations", .serialized)
+@Suite("Expense batch operations", .sharedExpenseStore)
 struct ExpenseBatchTests {
     @Test
     func resultDialogAgreesInNumber() {

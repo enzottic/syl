@@ -6,7 +6,7 @@ import Testing
 import UIKit
 @testable import SageKit
 
-@Suite("Expense and tag entities")
+@Suite("Expense and tag entities", .sharedExpenseStore)
 struct EntityQueryTests {
     @Test @MainActor
     func tagQueryMatchesNameInsensitivelyAndEmojiExactly() async throws {
