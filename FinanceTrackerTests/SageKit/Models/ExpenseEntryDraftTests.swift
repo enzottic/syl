@@ -6,6 +6,23 @@ import Testing
 @MainActor
 struct ExpenseEntryDraftTests {
     @Test
+    func removingASuggestedTagDeclinesItForThatName() {
+        var draft = ExpenseEntryDraft()
+        draft.name = "Gas"
+        #expect(draft.acceptsTagSuggestion)
+        draft.applySuggestedTag(.billsAndUtils)
+        draft.tags = []
+        #expect(!draft.acceptsTagSuggestion)
+
+        draft.name = "Dinner"
+        #expect(draft.acceptsTagSuggestion)
+        draft.applySuggestedTag(.dining)
+        draft.name = "Lunch"
+        #expect(draft.tags.isEmpty)
+        #expect(draft.acceptsTagSuggestion)
+    }
+
+    @Test
     func renamingRemovesOnlyAnUntouchedSuggestedTag() {
         let dining = ExpenseTag.dining
         let bills = ExpenseTag.billsAndUtils

@@ -138,10 +138,10 @@ struct AddExpenseSheet: View {
             }
         }
         .task(id: suggestionName) {
-            guard let name = suggestionName, draft.tags.isEmpty,
+            guard let name = suggestionName, draft.acceptsTagSuggestion,
                   let suggestion = await TagSuggestionService().suggestTag(
                     forExpenseNamed: name, tags: allTags, in: modelContext, mode: config.smartTaggingMode
-                  ), !Task.isCancelled, suggestionName == name, draft.tags.isEmpty else { return }
+                  ), !Task.isCancelled, suggestionName == name, draft.acceptsTagSuggestion else { return }
             draft.applySuggestedTag(suggestion.tag)
             aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
