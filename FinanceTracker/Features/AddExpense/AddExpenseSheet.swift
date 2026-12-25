@@ -148,6 +148,9 @@ struct AddExpenseSheet: View {
         .onChange(of: draft.amount) {
             if let amount = draft.amount, amount < 0 { draft.isRecurring = false }
         }
+        .onChange(of: draft.tags) { _, tags in
+            if !tags.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
+        }
         .onDisappear { attachment.tearDown() }
     }
 
