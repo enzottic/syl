@@ -7,6 +7,18 @@ import UIKit
 
 @Suite("Expense batch operations", .serialized)
 struct ExpenseBatchTests {
+    @Test
+    func resultDialogAgreesInNumber() {
+        func dialog(skipped count: Int) -> String {
+            BatchAddExpensesIntent.summaryDialog(for: ExpenseBatchResult(
+                dryRun: false, currencyCode: "USD", added: [],
+                skipped: (0..<count).map { _ in .init(id: UUID(), name: "Coffee") }, createdTags: []
+            ))
+        }
+        #expect(dialog(skipped: 1) == "That expense was already in Syl. Nothing new was added.")
+        #expect(dialog(skipped: 2) == "All 2 expenses were already in Syl. Nothing new was added.")
+    }
+
     @Test @MainActor
     func addsMultipleExpensesAtomicallyWithTagsAndRefunds() async throws {
         let container = try SageModelContainer.make(for: .test)
