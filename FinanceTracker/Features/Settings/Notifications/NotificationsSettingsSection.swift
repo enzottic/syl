@@ -11,11 +11,21 @@ struct NotificationsSettingsSection: View {
         updates?.billReminders.authorizationStatus == .denied || updates?.dailyReminder.authorizationStatus == .denied
     }
 
+    private var needsPermission: Bool {
+        (config.billRemindersEnabled || config.dailyExpenseReminderEnabled)
+            && updates?.dailyReminder.authorizationStatus == .notDetermined
+    }
+
     var body: some View {
         @Bindable var config = config
         SageList {
             if denied {
                 Section { NotificationPermissionNotice() }
+            } else if needsPermission {
+                Section {
+                    NotificationPermissionNotice { requestPermission() }
+                        .disabled(requestingPermission)
+                }
             }
             Section {
                 reminderToggle("Bill Reminders", isOn: $config.billRemindersEnabled)
@@ -72,18 +82,25 @@ struct NotificationsSettingsSection: View {
                     isOn.wrappedValue = enabled
                     return
                 }
-                requestingPermission = true
-                Task {
-                    defer { requestingPermission = false }
-                    do {
-                        _ = try await UNNotificationClient().requestPermissionIfNeeded()
-                        isOn.wrappedValue = true
-                    } catch {
-                        permissionError = error.localizedDescription
-                    }
-                }
+                requestPermission { isOn.wrappedValue = true }
             }
         ))
         .disabled(requestingPermission || denied)
+    }
+
+    private func requestPermission(then enable: @escaping () -> Void = {}) {
+        requestingPermission = true
+        Task {
+            defer { requestingPermission = false }
+            do {
+                _ = try await UNNotificationClient().requestPermissionIfNeeded()
+                updates?.refreshReminders()
+                // The notice reads the refreshed status, so wait for it before turning a reminder on.
+                await updates?.dailyReminder.waitUntilIdle()
+                enable()
+            } catch {
+                permissionError = error.localizedDescription
+            }
+        }
     }
 }
