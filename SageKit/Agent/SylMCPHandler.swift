@@ -138,6 +138,10 @@ public final class SylMCPHandler {
             return .json(Self.jsonRPCResult(id: idValue, result: ["tools": Self.toolDefinitions]))
 
         case "tools/call":
+            let rawArguments = params["arguments"] ?? NSNull()
+            guard rawArguments is NSNull || rawArguments is [String: Any] else {
+                return .json(Self.jsonRPCError(id: idValue, code: -32602, message: "'arguments' must be an object."))
+            }
             guard let toolName = params["name"] as? String else {
                 return .json(Self.jsonRPCError(id: idValue, code: -32602, message: "Missing required parameter 'name'."))
             }
@@ -190,6 +194,7 @@ public final class SylMCPHandler {
 
     private func executeTool(name: String, arguments: [String: Any]) async -> ToolOutcome {
         do {
+            try Self.rejectUnknownArguments(arguments, for: name)
             switch name {
             case "get_ledger_context":
                 return try handleGetLedgerContext(arguments)
@@ -670,6 +675,7 @@ public final class SylMCPHandler {
         var issues: [ExpenseBatchIssue] = []
         for (index, object) in raw.enumerated() {
             do {
+                try rejectUnknownKeys(in: object, allowed: batchItemProperties)
                 items.append(try parseBatchItem(object))
             } catch {
                 issues.append(ExpenseBatchIssue(
@@ -712,6 +718,24 @@ public final class SylMCPHandler {
             return id
         }
         return item
+    }
+
+    private static func rejectUnknownArguments(_ arguments: [String: Any], for tool: String) throws {
+        guard let definition = toolDefinitions.first(where: { $0["name"] as? String == tool }),
+              let schema = definition["inputSchema"] as? [String: Any],
+              let properties = schema["properties"] as? [String: Any] else { return }
+        try rejectUnknownKeys(in: arguments, allowed: properties)
+    }
+
+    /// Ignoring a misspelled `dry_run` would save a batch the caller only meant to preview.
+    private static func rejectUnknownKeys(in object: [String: Any], allowed: [String: Any]) throws {
+        let unknown = object.keys.filter { allowed[$0] == nil }.sorted()
+        guard unknown.isEmpty else {
+            let names = unknown.map { "'\($0)'" }.joined(separator: ", ")
+            throw MCPToolError.invalidArguments(
+                "Unknown argument \(names). Supported: \(allowed.keys.sorted().joined(separator: ", "))."
+            )
+        }
     }
 
     /// Null counts as absent. Any other mistyped value is an error: ignoring `"dryRun": "true"` would save a preview.
@@ -842,6 +866,45 @@ public final class SylMCPHandler {
     5. For destructive deletions, `delete_expense` previews first and requires `confirm: true`.
     """
 
+    private static let batchItemProperties: [String: Any] = [
+        "id": [
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional UUID for idempotent retries. If an expense with this ID already exists in Syl, it is skipped instead of duplicated."
+        ],
+        "name": [
+            "type": "string",
+            "description": "What the money was spent on (store, service, or item)."
+        ],
+        "amount": [
+            "type": "number",
+            "description": "Amount in Syl's ledger currency (never converted). Use a negative number for refunds."
+        ],
+        "category": [
+            "type": "string",
+            "enum": ["Needs", "Wants", "Savings"],
+            "description": "Optional if Syl has prior history for the expense name or tag; otherwise required."
+        ],
+        "date": [
+            "type": "string",
+            "description": "When the expense occurred (YYYY-MM-DD or ISO-8601). Defaults to now."
+        ],
+        "tags": [
+            "type": "array",
+            "items": ["type": "string"],
+            "description": "Existing tag names to attach (matched case-insensitively)."
+        ],
+        "tagIds": [
+            "type": "array",
+            "items": ["type": "string", "format": "uuid"],
+            "description": "Existing tag UUIDs to attach."
+        ],
+        "note": [
+            "type": "string",
+            "description": "Optional note."
+        ]
+    ]
+
     private static let toolDefinitions: [[String: Any]] = [
         [
             "name": "get_ledger_context",
@@ -880,44 +943,7 @@ public final class SylMCPHandler {
                         "items": [
                             "type": "object",
                             "required": ["name", "amount"],
-                            "properties": [
-                                "id": [
-                                    "type": "string",
-                                    "format": "uuid",
-                                    "description": "Optional UUID for idempotent retries. If an expense with this ID already exists in Syl, it is skipped instead of duplicated."
-                                ],
-                                "name": [
-                                    "type": "string",
-                                    "description": "What the money was spent on (store, service, or item)."
-                                ],
-                                "amount": [
-                                    "type": "number",
-                                    "description": "Amount in Syl's ledger currency (never converted). Use a negative number for refunds."
-                                ],
-                                "category": [
-                                    "type": "string",
-                                    "enum": ["Needs", "Wants", "Savings"],
-                                    "description": "Optional if Syl has prior history for the expense name or tag; otherwise required."
-                                ],
-                                "date": [
-                                    "type": "string",
-                                    "description": "When the expense occurred (YYYY-MM-DD or ISO-8601). Defaults to now."
-                                ],
-                                "tags": [
-                                    "type": "array",
-                                    "items": ["type": "string"],
-                                    "description": "Existing tag names to attach (matched case-insensitively)."
-                                ],
-                                "tagIds": [
-                                    "type": "array",
-                                    "items": ["type": "string", "format": "uuid"],
-                                    "description": "Existing tag UUIDs to attach."
-                                ],
-                                "note": [
-                                    "type": "string",
-                                    "description": "Optional note."
-                                ]
-                            ],
+                            "properties": batchItemProperties,
                             "additionalProperties": false
                         ]
                     ],

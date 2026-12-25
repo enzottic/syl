@@ -369,6 +369,29 @@ struct SylMCPTests {
     }
 
     @Test @MainActor
+    func misspelledArgumentsAreRejectedInsteadOfIgnored() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let handler = makeHandler(store)
+        let item: [String: Any] = ["name": "Coffee", "amount": 4, "category": "Wants"]
+        #expect(try await call("add_expenses", ["dry_run": true, "expenses": [item]], on: handler).isError)
+        let misspelledItem = item.merging(["notes": "Oat milk"]) { old, _ in old }
+        #expect(try await call("add_expenses", ["expenses": [misspelledItem]], on: handler).isError)
+        #expect(try store.fetchExpenses().isEmpty)
+        #expect(try await call("search_expenses", ["query": "coffee"], on: handler).isError)
+    }
+
+    @Test @MainActor
+    func nonObjectArgumentsAreAnInvalidParamsError() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let request = try rpcRequest(method: "tools/call", params: ["name": "search_expenses", "arguments": ["coffee"]])
+        guard case .json(let data) = await makeHandler(store).handle(requestData: request) else {
+            Issue.record("Expected a JSON response")
+            return
+        }
+        #expect((try jsonObject(from: data)["error"] as? [String: Any])?["code"] as? Int == -32602)
+    }
+
+    @Test @MainActor
     func updateKeepsTagsUnlessGivenAList() async throws {
         let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
         let tag = ExpenseTag(name: "Dining", uiColor: .orange, emoji: "🍜")
