@@ -75,7 +75,7 @@ public struct SylMCPConfiguration: Sendable {
 @MainActor
 public final class SylMCPHandler {
     private static let supportedProtocolVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
-    private static let defaultProtocolVersion = "2025-03-26"
+    private static let latestProtocolVersion = supportedProtocolVersions[0]
 
     private let expenseStore: ExpenseStore
     private let configuration: SylMCPConfiguration
@@ -86,7 +86,9 @@ public final class SylMCPHandler {
     }
 
     public func handle(requestData: Data) async -> SylMCPResponse {
-        guard let object = try? JSONSerialization.jsonObject(with: requestData) as? [String: Any] else {
+        let message = try? JSONSerialization.jsonObject(with: requestData)
+        if let batch = message as? [Any], !batch.isEmpty { return await handleBatch(batch) }
+        guard let object = message as? [String: Any] else {
             return .json(Self.jsonRPCError(id: NSNull(), code: -32700, message: "Parse error: expected a JSON object."))
         }
 
@@ -110,7 +112,7 @@ public final class SylMCPHandler {
         case "initialize":
             let requested = params["protocolVersion"] as? String
             let negotiated = requested.flatMap { Self.supportedProtocolVersions.contains($0) ? $0 : nil }
-                ?? Self.defaultProtocolVersion
+                ?? Self.latestProtocolVersion
             let result: [String: Any] = [
                 "protocolVersion": negotiated,
                 "capabilities": [
@@ -152,6 +154,20 @@ public final class SylMCPHandler {
         default:
             return .json(Self.jsonRPCError(id: idValue, code: -32601, message: "Method not found: '\(method)'."))
         }
+    }
+
+    /// Protocol version 2025-03-26 requires servers to accept JSON-RPC batches.
+    private func handleBatch(_ batch: [Any]) async -> SylMCPResponse {
+        var replies: [Data] = []
+        for entry in batch {
+            guard let object = entry as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: object) else {
+                replies.append(Self.jsonRPCError(id: NSNull(), code: -32600, message: "Invalid JSON-RPC 2.0 request."))
+                continue
+            }
+            if case .json(let reply) = await handle(requestData: data) { replies.append(reply) }
+        }
+        guard !replies.isEmpty else { return .accepted }
+        return .json(Data("[".utf8) + Data(replies.joined(separator: Data(",".utf8))) + Data("]".utf8))
     }
 
     // MARK: - Tool Dispatch
