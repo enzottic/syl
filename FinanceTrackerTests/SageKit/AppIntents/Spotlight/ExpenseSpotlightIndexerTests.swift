@@ -11,8 +11,12 @@ private final class RecordingIndex: SpotlightEntityIndexing {
     var deleteAllExpensesCount = 0
     var indexedTags: [ExpenseTagEntity] = []
     var deleteAllTagsCount = 0
+    var indexingFails = false
 
-    func indexExpenses(_ expenses: [ExpenseEntity]) async throws { indexedExpenses += expenses.map(\.id) }
+    func indexExpenses(_ expenses: [ExpenseEntity]) async throws {
+        if indexingFails { throw CocoaError(.featureUnsupported) }
+        indexedExpenses += expenses.map(\.id)
+    }
     func deleteExpenses(withIDs ids: [UUID]) async throws { deletedExpenses += ids }
     func deleteAllExpenses() async throws { deleteAllExpensesCount += 1 }
     func indexTags(_ tags: [ExpenseTagEntity]) async throws { indexedTags += tags }
@@ -216,6 +220,26 @@ struct ExpenseSpotlightIndexerTests {
 
         #expect(harness.index.deleteAllExpensesCount == 1)
         #expect(harness.index.indexedExpenses == [expense.id])
+    }
+
+    @Test @MainActor
+    func updateAfterAFailedRebuildIndexesEveryExpense() async throws {
+        let harness = try Harness()
+        defer { harness.cleanUp() }
+        let expenses = (0..<3).map { Expense(name: "Item \($0)", amount: 1) }
+        expenses.forEach(harness.context.insert)
+        try harness.context.save()
+        try await harness.indexer.update()
+        harness.index.reset()
+
+        harness.index.indexingFails = true
+        await #expect(throws: CocoaError.self) { try await harness.indexer.rebuild() }
+        #expect(harness.index.deleteAllExpensesCount == 1)
+        harness.index.indexingFails = false
+        try await harness.indexer.update()
+
+        #expect(Set(harness.index.indexedExpenses) == Set(expenses.map(\.id)))
+        #expect(harness.indexer.loadState()?.expenseIDs == Set(expenses.map(\.id)))
     }
 
     @Test @MainActor
