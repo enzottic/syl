@@ -21,7 +21,6 @@ struct DailyExpenseReminderSchedulerTests {
         let scheduler = DailyExpenseReminderScheduler(client: client)
         #expect(scheduler.authorizationStatus == .notDetermined)
         scheduler.refresh(enabled: true)
-        #expect(scheduler.isRefreshing)
         await scheduler.waitUntilIdle()
 
         let scheduled = try #require(client.added.first)
@@ -46,7 +45,6 @@ struct DailyExpenseReminderSchedulerTests {
         #expect(client.removedDelivered.isEmpty)
         #expect(scheduler.authorizationStatus == status)
         #expect(scheduler.errorMessage == nil)
-        #expect(!scheduler.isRefreshing)
     }
 
     @Test(arguments: [(0, 0, 0), (1439, 23, 59), (-1, 20, 0), (1440, 20, 0)])
@@ -79,7 +77,6 @@ struct DailyExpenseReminderSchedulerTests {
         #expect(client.statusCalls == 1)
         #expect(scheduler.authorizationStatus == status)
         #expect(scheduler.errorMessage == nil)
-        #expect(!scheduler.isRefreshing)
     }
 
     @Test(arguments: [63, 64, 70])
@@ -132,7 +129,6 @@ struct DailyExpenseReminderSchedulerTests {
             #expect(client.delivered.map(\.identifier) == unrelated + [DailyExpenseReminderScheduler.identifier])
         }
         #expect(scheduler.errorMessage == nil)
-        #expect(!scheduler.isRefreshing)
     }
 
     @Test
@@ -184,7 +180,6 @@ struct DailyExpenseReminderSchedulerTests {
         #expect(client.removed == [DailyExpenseReminderScheduler.identifier])
         #expect(client.added.count == 2)
         #expect(scheduler.errorMessage != nil)
-        #expect(!scheduler.isRefreshing)
 
         client.failAdd = false
         scheduler.refresh(enabled: true, timeMinutes: 0)

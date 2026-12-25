@@ -25,8 +25,6 @@ final class RecurringReminderScheduler {
 
     private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
     private(set) var errorMessage: String?
-    private(set) var scheduledCount: Int = 0
-    private(set) var isRefreshing: Bool = false
 
     init(
         defaults: UserDefaults,
@@ -50,7 +48,6 @@ final class RecurringReminderScheduler {
         
         guard worker == nil else { return }
         
-        isRefreshing = true
         worker = Task { await run() }
     }
 
@@ -65,18 +62,9 @@ final class RecurringReminderScheduler {
             persistHistory()
             
             await reconcile(inputs, revision: currentRevision)
-            guard currentRevision == revision else { continue }
-            
-            let pending = await notifications.pendingRequests()
-            
-            guard currentRevision == revision else { continue }
-            
-            scheduledCount = pending.filter { RecurringReminderPlan.owns($0.identifier) }.count
-            
-            break
+            if currentRevision == revision { break }
         }
         inputs = nil
-        isRefreshing = false
         worker = nil
     }
 
