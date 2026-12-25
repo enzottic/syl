@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import SageKit
 
@@ -117,6 +118,31 @@ struct ExpenseEntryDraftTests {
         #expect(draft.hasChanges)
         draft.tags = [first, second]
         #expect(!draft.hasChanges)
+    }
+
+    @Test
+    func deletedTagsLeaveAnOpenDraftWithoutCountingAsAnEdit() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let context = container.mainContext
+        let dining = ExpenseTag.dining
+        let bills = ExpenseTag.billsAndUtils
+        let expense = Expense(name: "Dinner", amount: 20, tags: [dining])
+        context.insert(expense)
+        context.insert(bills)
+        try context.save()
+        var draft = ExpenseEntryDraft(expense: expense)
+
+        context.delete(dining)
+        try context.save()
+        draft.dropDeletedTags(keeping: [bills])
+        #expect(draft.tags.isEmpty)
+        #expect(!draft.hasChanges)
+
+        draft.tags.append(bills)
+        #expect(draft.hasChanges)
+        try ExpenseStore(modelContainer: container).saveEdits(draft, to: expense, updatingRule: false, currencyCode: "USD")
+        let saved = try #require(ModelContext(container).fetch(FetchDescriptor<Expense>()).first)
+        #expect(saved.tags?.map(\.id) == [bills.id])
     }
 
     @Test

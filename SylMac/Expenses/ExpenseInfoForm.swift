@@ -77,6 +77,7 @@ struct ExpenseInfoForm: View {
         // The edit screens supply their own scroll view.
         .scrollDisabled(!isNewExpense)
         .fixedSize(horizontal: false, vertical: !isNewExpense)
+        .onChange(of: expenseTags.map(\.id), initial: true) { draft.dropDeletedTags(keeping: expenseTags) }
         .onAppear { if isNewExpense { focusedField = .name } }
         .onChange(of: draft.amount, initial: true) { _, amount in
             if amount != AmountInput.parse(amountText) { amountText = amount.map { AmountInput.text(for: $0) } ?? "" }
