@@ -66,7 +66,6 @@ public struct FindExpensesIntent: AppIntent {
     public static var description = IntentDescription(
         "Adds up what was spent in a time period, optionally only for one tag, one category, or expenses whose name contains some text. Returns the total in the ledger's currency."
     )
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(

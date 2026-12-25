@@ -21,7 +21,13 @@ struct ExpenseInfoForm: View {
             CentsFirstCurrencyField(amount: $draft.amount, focus: $focusedField, focusValue: .amount, layout: .header)
                 .padding(.horizontal)
             detailsCard
-            sectionHeader(title: "Category") {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Category")
+                    .font(.headline)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(DashboardCardStyle.label)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal)
                 inlineCategoryPicker
             }
             tagPicker.padding(.horizontal)
@@ -230,22 +236,6 @@ struct ExpenseInfoForm: View {
             if selected { ExpenseSelectionMark(color: color).padding(8) }
         }
         .contentShape(shape)
-    }
-
-    @ViewBuilder
-    private func sectionHeader<Content: View>(
-        title: LocalizedStringKey,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.headline)
-                .fontWeight(.semibold)
-                .foregroundStyle(DashboardCardStyle.label)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal)
-            content()
-        }
     }
 }
 

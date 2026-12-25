@@ -261,15 +261,7 @@ struct TagEditorSheet: View {
 
     private func save() {
         guard canSave else { return }
-        let currencyCode = config.ledgerCurrencyCode
-        let resolvedBudget = parsedBudget
-        if hasBudget {
-            guard let resolvedBudget,
-                  resolvedBudget == tagToEdit?.budget || MonetaryAmount.isValid(resolvedBudget, currencyCode: currencyCode, requiresPositive: true) else {
-                saveErrorMessage = budgetValidationMessage
-                return
-            }
-        }
+        let budget = parsedBudget
         let stored = storedGlyphFields
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
@@ -278,10 +270,10 @@ struct TagEditorSheet: View {
                 tag.uiColor = UIColor(color)
                 tag.emoji = stored.emoji
                 tag.symbolName = stored.symbolName
-                tag.budget = resolvedBudget
+                tag.budget = budget
                 try modelContext.save()
             } else {
-                let newExpenseTag = ExpenseTag(name: name, uiColor: UIColor(color), emoji: stored.emoji, symbolName: stored.symbolName, budget: resolvedBudget)
+                let newExpenseTag = ExpenseTag(name: name, uiColor: UIColor(color), emoji: stored.emoji, symbolName: stored.symbolName, budget: budget)
                 modelContext.insert(newExpenseTag)
                 try modelContext.save()
                 onTagAdded?(newExpenseTag)
@@ -313,11 +305,6 @@ private struct TagDraft: Equatable {
     let glyph: TagGlyph
     let hasBudget: Bool
     let budgetText: String
-
-    static func == (lhs: TagDraft, rhs: TagDraft) -> Bool {
-        lhs.name == rhs.name && lhs.color.isEqual(rhs.color) && lhs.glyph == rhs.glyph
-            && lhs.hasBudget == rhs.hasBudget && lhs.budgetText == rhs.budgetText
-    }
 }
 
 #Preview {

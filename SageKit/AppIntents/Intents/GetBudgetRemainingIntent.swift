@@ -85,7 +85,9 @@ struct BudgetSummary: Equatable {
     let amount: Double
     let detail: String?
     let progress: Double?
+}
 
+extension BudgetSummary {
     init(status: BudgetStatus, category: ExpenseCategory?, spent: Double, budget: Double) {
         let name = category.map { "\($0.rawValue) budget" } ?? "total budget"
         let used = budget > 0 ? spent / budget : nil
@@ -104,13 +106,6 @@ struct BudgetSummary: Equatable {
         case .noTarget:
             self.init(title: "Saved this month", amount: spent, detail: "No savings target set", progress: nil)
         }
-    }
-
-    private init(title: String, amount: Double, detail: String?, progress: Double?) {
-        self.title = title
-        self.amount = amount
-        self.detail = detail
-        self.progress = progress
     }
 }
 

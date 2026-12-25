@@ -6,7 +6,6 @@ public struct GetLedgerContextIntent: AppIntent {
     public static var description = IntentDescription(
         "Returns Syl's active currency, categories, budget totals, available tags, and recent expenses as JSON so an assistant can classify and deduplicate new expenses accurately."
     )
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(

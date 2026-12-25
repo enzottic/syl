@@ -31,16 +31,14 @@ struct SageDashboardView: View {
                 selection = .budget
                 focusedCategory = nil
             }
-            #if DEBUG
+            #if DEBUG && targetEnvironment(simulator)
             .onAppear {
-                #if targetEnvironment(simulator)
                 let arguments = ProcessInfo.processInfo.arguments
                 if let index = arguments.firstIndex(of: "-watch-page"), arguments.indices.contains(index + 1) {
                     let name = arguments[index + 1]
                     selection = Page(rawValue: name) ?? .budget
                     focusedCategory = snapshot.categories.first { $0.id == name }?.id
                 }
-                #endif
             }
             #endif
         } else {

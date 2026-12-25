@@ -115,12 +115,7 @@ extension ExpenseStore {
     public func searchExpenses(_ criteria: ExpenseSearchCriteria, calendar: Calendar = .current) throws -> ExpenseSearchResult {
         try requireAvailable()
         let (start, end) = criteria.dateInterval(calendar: calendar)
-        let descriptor: FetchDescriptor<Expense> = switch (start, end) {
-        case let (start?, end?): ExpenseFetchDescriptors.range(start: start, end: end)
-        case let (start?, nil): FetchDescriptor(predicate: #Predicate { $0.date >= start })
-        case let (nil, end?): FetchDescriptor(predicate: #Predicate { $0.date < end })
-        case (nil, nil): FetchDescriptor()
-        }
+        let descriptor = ExpenseFetchDescriptors.range(start: start ?? .distantPast, end: end ?? .distantFuture)
         let matches = try context.fetch(descriptor).filter(criteria.matches)
         return ExpenseSearchResult(
             expenses: Array(criteria.sorted(matches).prefix(criteria.limit)),

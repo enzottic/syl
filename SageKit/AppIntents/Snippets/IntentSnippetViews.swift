@@ -9,14 +9,7 @@ struct ExpenseListSnippetView: View {
     /// Includes matches beyond those in `expenses`.
     let matchCount: Int
     let total: Double
-    let colors: CategoryColors
-
-    init(expenses: [ExpenseEntity], matchCount: Int, total: Double, colors: CategoryColors = .load()) {
-        self.expenses = expenses
-        self.matchCount = matchCount
-        self.total = total
-        self.colors = colors
-    }
+    var colors: CategoryColors = .load()
 
     var hiddenCount: Int { matchCount - min(expenses.count, Self.visibleRowLimit) }
 
@@ -49,13 +42,7 @@ struct ExpenseListSnippetView: View {
 struct UpcomingExpensesSnippetView: View {
     let upcoming: [UpcomingRecurringExpense]
     let days: Int
-    let colors: CategoryColors
-
-    init(upcoming: [UpcomingRecurringExpense], days: Int, colors: CategoryColors = .load()) {
-        self.upcoming = upcoming
-        self.days = days
-        self.colors = colors
-    }
+    var colors: CategoryColors = .load()
 
     var body: some View {
         if !upcoming.isEmpty {
@@ -95,21 +82,11 @@ struct UpcomingExpensesSnippetView: View {
 struct AmountSummarySnippetView: View {
     let title: String
     let amount: Double
-    let detail: String?
+    var detail: String? = nil
     /// Above 1 means over budget, or past a savings target.
-    let progress: Double?
-    let goal: BudgetStatus.Goal
-    let tint: Color
-
-    init(title: String, amount: Double, detail: String? = nil, progress: Double? = nil,
-         goal: BudgetStatus.Goal = .limit, tint: Color = .accentColor) {
-        self.title = title
-        self.amount = amount
-        self.detail = detail
-        self.progress = progress
-        self.goal = goal
-        self.tint = tint
-    }
+    var progress: Double? = nil
+    var goal: BudgetStatus.Goal = .limit
+    var tint: Color = .accentColor
 
     var isOverBudget: Bool { goal == .limit && (progress ?? 0) > 1 }
 

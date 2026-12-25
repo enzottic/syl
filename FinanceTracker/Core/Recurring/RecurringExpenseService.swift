@@ -6,16 +6,6 @@ nonisolated struct RecurringExpenseMaintenanceResult: Equatable, Sendable {
     let generatedCount: Int
     let skippedCount: Int
     let repair: RecurringExpenseRepairResult
-
-    init(
-        generatedCount: Int = 0,
-        skippedCount: Int = 0,
-        repair: RecurringExpenseRepairResult = RecurringExpenseRepairResult()
-    ) {
-        self.generatedCount = generatedCount
-        self.skippedCount = skippedCount
-        self.repair = repair
-    }
 }
 
 @MainActor

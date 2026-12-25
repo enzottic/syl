@@ -31,7 +31,6 @@ final class AgentServer {
 
     private(set) var state: State = .stopped
     private(set) var activity: [SylMCPActivityEvent] = []
-    private(set) var token: String
 
     var isAllowed: Bool {
         didSet {
@@ -55,7 +54,6 @@ final class AgentServer {
         let savedToken = defaults.string(forKey: Keys.token) ?? SylMCPAuth.generateToken()
         let allowed = defaults.bool(forKey: Keys.isAllowed)
         defaults.set(savedToken, forKey: Keys.token)
-        token = savedToken
         isAllowed = allowed
         isReadOnly = defaults.bool(forKey: Keys.isReadOnly)
         access = OSAllocatedUnfairLock(initialState: Access(token: savedToken, isAllowed: allowed))
@@ -111,7 +109,6 @@ final class AgentServer {
     func replaceToken() {
         let newToken = SylMCPAuth.generateToken()
         defaults.set(newToken, forKey: Keys.token)
-        token = newToken
         access.withLock { $0.token = newToken }
         guard case .running(let port) = state else { return }
         do {
@@ -162,7 +159,7 @@ final class AgentServer {
             url: "http://127.0.0.1:\(port)/mcp",
             healthURL: "http://127.0.0.1:\(port)/health",
             port: port,
-            token: token,
+            token: access.withLock { $0.token },
             pid: ProcessInfo.processInfo.processIdentifier,
             updatedAt: .now
         ))

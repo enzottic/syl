@@ -1,6 +1,5 @@
 import SwiftData
 import Foundation
-import SwiftUI
 
 public class SageSchemaMigrationPlan: SchemaMigrationPlan {
     public static var schemas: [any VersionedSchema.Type] = [SageSchemaV1.self, SageSchemaV2.self, SageSchemaV3.self, SageSchemaV4.self, SageSchemaV5.self, SageSchemaV6.self, SageSchemaV7.self, SageSchemaV8.self, SageSchemaV9.self, SageSchemaV10.self]

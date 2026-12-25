@@ -9,7 +9,6 @@ public struct UpdateExpenseIntent: AppIntent {
     public static var description = IntentDescription(
         "Changes details of an existing expense in Syl. Only the values provided are changed; everything else stays as it was."
     )
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Expense", description: "The expense to change.")

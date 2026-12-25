@@ -1,11 +1,9 @@
 import Photos
 
 @Observable
-@MainActor
 final class ReceiptPhotoLibrary {
     private(set) var status: PHAuthorizationStatus = .notDetermined
     private var assets: PHFetchResult<PHAsset>?
-    let imageManager = PHCachingImageManager()
 
     var count: Int { assets?.count ?? 0 }
     var hasAccess: Bool { status == .authorized || status == .limited }

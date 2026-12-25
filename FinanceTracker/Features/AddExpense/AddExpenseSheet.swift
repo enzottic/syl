@@ -49,7 +49,6 @@ struct AddExpenseSheet: View {
             .background {
                 Button("Cancel", action: requestDismissal)
                     .keyboardShortcut(.cancelAction)
-                    .disabled(isSaving)
                     .hidden()
                     .accessibilityHidden(true)
             }
@@ -152,7 +151,7 @@ struct AddExpenseSheet: View {
         .onChange(of: draft.tags) { _, tags in
             if !tags.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
         }
-        .onDisappear { attachment.tearDown() }
+        .onDisappear { attachment.cameraSession.stop() }
     }
 
     private var pageAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
@@ -253,7 +252,6 @@ struct AddExpenseSheet: View {
     }
 
     private func saveExpense() {
-        guard !isSaving else { return }
         do {
             isSaving = true
             try ExpenseStore(modelContainer: modelContext.container).save(draft, currencyCode: config.ledgerCurrencyCode)

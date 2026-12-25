@@ -12,10 +12,6 @@ class SnapshotManager {
         self.snapshot = snapshot
     }
     
-    func updateSnapshot(to snapshot: WatchSnapshot) {
-        self.snapshot = snapshot
-    }
-
     static var preview: SnapshotManager {
         let manager = SnapshotManager()
         manager.showPreview()

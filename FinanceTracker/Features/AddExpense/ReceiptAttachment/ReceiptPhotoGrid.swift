@@ -92,7 +92,7 @@ struct ReceiptPhotoGrid: View {
                 ForEach(0..<library.count, id: \.self) { index in
                     if let asset = library.asset(at: index) {
                         Button { onSelect(asset) } label: {
-                            ReceiptPhotoThumbnail(asset: asset, manager: library.imageManager)
+                            ReceiptPhotoThumbnail(asset: asset)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(accessibilityLabel(for: asset))
@@ -124,7 +124,6 @@ struct ReceiptPhotoGrid: View {
 
 private struct ReceiptPhotoThumbnail: View {
     let asset: PHAsset
-    let manager: PHCachingImageManager
 
     @Environment(\.displayScale) private var displayScale
     @State private var image: UIImage?
@@ -146,7 +145,7 @@ private struct ReceiptPhotoThumbnail: View {
                 requestImage(side: width)
             }
             .onDisappear {
-                if let requestID { manager.cancelImageRequest(requestID) }
+                if let requestID { PHImageManager.default().cancelImageRequest(requestID) }
                 requestID = nil
             }
     }
@@ -158,7 +157,7 @@ private struct ReceiptPhotoThumbnail: View {
         options.resizeMode = .fast
         options.isNetworkAccessAllowed = true
         let pixels = side * displayScale
-        requestID = manager.requestImage(
+        requestID = PHImageManager.default().requestImage(
             for: asset,
             targetSize: CGSize(width: pixels, height: pixels),
             contentMode: .aspectFill,

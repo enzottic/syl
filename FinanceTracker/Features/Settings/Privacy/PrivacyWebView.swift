@@ -6,45 +6,39 @@ struct PrivacyWebView: View {
     @State private var isLoading = true
     @State private var loadError: String?
     @State private var reloadID = UUID()
-    private let privacyURL = URL(string: "https://getsyl.app/privacy")
+    private let privacyURL = URL(string: "https://getsyl.app/privacy")!
 
     var body: some View {
-        Group {
-            if let privacyURL {
-                ZStack {
-                    WebView(
-                        url: privacyURL,
-                        isReaderMode: isReaderMode,
-                        reloadID: reloadID,
-                        isLoading: $isLoading,
-                        loadError: $loadError
-                    )
-                    .ignoresSafeArea()
+        ZStack {
+            WebView(
+                url: privacyURL,
+                isReaderMode: isReaderMode,
+                reloadID: reloadID,
+                isLoading: $isLoading,
+                loadError: $loadError
+            )
+            .ignoresSafeArea()
 
-                    if isLoading {
-                        ProgressView("Loading privacy policy")
-                            .padding()
-                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                    }
+            if isLoading {
+                ProgressView("Loading privacy policy")
+                    .padding()
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+            }
 
-                    if let loadError {
-                        ContentUnavailableView {
-                            Label("Privacy policy unavailable", systemImage: "wifi.exclamationmark")
-                        } description: {
-                            Text(loadError)
-                        } actions: {
-                            Button("Try Again") {
-                                self.loadError = nil
-                                isLoading = true
-                                reloadID = UUID()
-                            }
-                            Link("Open in Browser", destination: privacyURL)
-                        }
-                        .background(.background)
+            if let loadError {
+                ContentUnavailableView {
+                    Label("Privacy policy unavailable", systemImage: "wifi.exclamationmark")
+                } description: {
+                    Text(loadError)
+                } actions: {
+                    Button("Try Again") {
+                        self.loadError = nil
+                        isLoading = true
+                        reloadID = UUID()
                     }
+                    Link("Open in Browser", destination: privacyURL)
                 }
-            } else {
-                ContentUnavailableView("Privacy policy unavailable", systemImage: "exclamationmark.triangle")
+                .background(.background)
             }
         }
         .navigationTitle("Privacy")

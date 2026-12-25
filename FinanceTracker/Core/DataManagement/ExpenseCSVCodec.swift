@@ -10,7 +10,7 @@ nonisolated struct ExportableExpense: Sendable, Equatable {
     let tag: String
     let note: String
     /// Nil only for rows from legacy six-column exports or newly prepared export data.
-    let currencyCode: String?
+    var currencyCode: String? = nil
 
     var tagNames: [String] {
         var names = [""]
@@ -31,16 +31,6 @@ nonisolated struct ExportableExpense: Sendable, Equatable {
     static func joinedTagNames(_ names: [String]) -> String {
         names.map { $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "|", with: "\\|") }
             .joined(separator: "|")
-    }
-
-    init(name: String, date: Date, amount: Double, category: String, tag: String, note: String, currencyCode: String? = nil) {
-        self.name = name
-        self.date = date
-        self.amount = amount
-        self.category = category
-        self.tag = tag
-        self.note = note
-        self.currencyCode = currencyCode
     }
 }
 
@@ -138,7 +128,6 @@ nonisolated enum ExpenseCSVCodec {
 
         var expenses: [ExportableExpense] = []
         var fileCurrency: String?
-        expenses.reserveCapacity(max(0, records.count - 1))
 
         for record in records.dropFirst() {
             guard record.fields.count == actualHeader.count else {
@@ -263,7 +252,6 @@ nonisolated enum ExpenseCSVCodec {
         var index = 0
         var physicalRow = 1
         var recordRow = 1
-        var recordStarted = false
         var isQuoted = false
         var closedQuote = false
 
@@ -283,7 +271,6 @@ nonisolated enum ExpenseCSVCodec {
             records.append(CSVRecord(fields: fields, row: recordRow))
             fields.removeAll(keepingCapacity: true)
             field.removeAll(keepingCapacity: true)
-            recordStarted = false
             closedQuote = false
         }
 
@@ -327,13 +314,11 @@ nonisolated enum ExpenseCSVCodec {
                     )
                 }
                 isQuoted = true
-                recordStarted = true
                 index += 1
             } else if scalar == "," {
                 fields.append(field)
                 field.removeAll(keepingCapacity: true)
                 closedQuote = false
-                recordStarted = true
                 index += 1
             } else if isNewline(scalar) {
                 let length = newlineLength(at: index)
@@ -343,7 +328,6 @@ nonisolated enum ExpenseCSVCodec {
                 index += length
             } else {
                 field.unicodeScalars.append(scalar)
-                recordStarted = true
                 index += 1
             }
         }
@@ -351,7 +335,7 @@ nonisolated enum ExpenseCSVCodec {
         if isQuoted {
             throw ExpenseCSVError.malformedCSV(row: recordRow, reason: "quoted field is not closed.")
         }
-        if closedQuote || recordStarted || !fields.isEmpty || !field.isEmpty {
+        if closedQuote || !fields.isEmpty || !field.isEmpty {
             appendRecord()
         }
 

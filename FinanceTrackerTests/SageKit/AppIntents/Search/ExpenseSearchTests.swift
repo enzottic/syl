@@ -156,16 +156,16 @@ struct UpcomingRecurringExpensesTests {
     }
 
     @Test @MainActor
-    func skipsEndedRulesAndCapsTheCount() throws {
+    func skipsEndedRules() throws {
         let store = try makeStore()
         let now = day(2026, 11, 4, hour: 9)
         store.context.insert(rule("Ended", frequency: .weekly, start: day(2026, 1, 1), end: day(2026, 10, 1)))
         store.context.insert(rule("Daily", frequency: .daily, start: day(2026, 11, 5)))
         try store.save()
 
-        let upcoming = try store.upcomingRecurringExpenses(within: 365, from: now, calendar: calendar, limit: 10)
+        let upcoming = try store.upcomingRecurringExpenses(within: 10, from: now, calendar: calendar)
 
-        #expect(upcoming.count == 10)
+        #expect(upcoming.count == 9)
         #expect(upcoming.allSatisfy { $0.name == "Daily" })
     }
 

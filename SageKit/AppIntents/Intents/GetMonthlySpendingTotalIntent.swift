@@ -3,7 +3,6 @@ import SwiftUI
 
 public struct GetMonthlySpendingTotalIntent: AppIntent {
     public static var title: LocalizedStringResource = "Monthly Spending Total"
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Category") public var category: ExpenseCategory?

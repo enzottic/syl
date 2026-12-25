@@ -8,7 +8,6 @@ extension RecurrenceFrequency {
         case .weekly:   return calendar.date(byAdding: .weekOfYear, value: 1, to: date)
         case .biweekly: return calendar.date(byAdding: .weekOfYear, value: 2, to: date)
         case .monthly:  return calendar.date(byAdding: .month, value: 1, to: date)
-        @unknown default: return nil
         }
     }
 }
@@ -85,8 +84,6 @@ public nonisolated struct RecurringExpenseSchedule {
         case .daily, .weekly, .biweekly:
             let days = rule.frequency == .daily ? 1 : (rule.frequency == .weekly ? 7 : 14)
             targetDay = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: date))
-        @unknown default:
-            return nil
         }
         guard let targetDay else { return nil }
         let time = calendar.dateComponents([.hour, .minute, .second], from: rule.startDate)

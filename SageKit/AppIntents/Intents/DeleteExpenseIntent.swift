@@ -7,7 +7,6 @@ public struct DeleteExpenseIntent: AppIntent {
     public static var description = IntentDescription(
         "Deletes one expense from Syl after confirming. For a recurring expense, only this occurrence is deleted; future ones still arrive."
     )
-    public static var openAppWhenRun: Bool = false
     public static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Expense", description: "The expense to delete.")

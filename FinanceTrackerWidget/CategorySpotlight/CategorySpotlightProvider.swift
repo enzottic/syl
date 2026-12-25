@@ -17,15 +17,10 @@ struct CategorySpotlightProvider: AppIntentTimelineProvider {
     @MainActor
     private func loadEntry(category: ExpenseCategory) -> CategorySpotlightEntry {
         let date = Date.now
-        guard let store = ExpenseStore.shared else {
+        guard let month = try? ExpenseStore.shared?.monthlySnapshot(for: date) else {
             return CategorySpotlightEntry(date: date, category: category, spent: 0, budget: 0, isUnavailable: true)
         }
-        do {
-            let month = try store.monthlySnapshot(for: date)
-            return CategorySpotlightEntry(date: date, category: category, spent: month.spent[category],
-                                          budget: month.budget.amount(for: category))
-        } catch {
-            return CategorySpotlightEntry(date: date, category: category, spent: 0, budget: 0, isUnavailable: true)
-        }
+        return CategorySpotlightEntry(date: date, category: category, spent: month.spent[category],
+                                      budget: month.budget.amount(for: category))
     }
 }

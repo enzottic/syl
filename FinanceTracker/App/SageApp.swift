@@ -8,7 +8,6 @@ struct SageApp: App {
     private let services: AppServices
     private var ledgerUpdates: LedgerUpdates? { services.ledgerUpdates }
 
-    @MainActor
     init() {
         Self.configureNavigationBarAppearance()
         services = AppServices()

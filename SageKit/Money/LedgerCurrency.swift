@@ -50,7 +50,6 @@ public enum LedgerCurrency {
         defaults: UserDefaults? = SagePreferences.defaults
     ) {
         defaults?.removeObject(forKey: storageKey)
-        defaults?.removeObject(forKey: storageKey + ".conflict")
     }
 
     public static func fractionDigits(for code: String) -> Int {
