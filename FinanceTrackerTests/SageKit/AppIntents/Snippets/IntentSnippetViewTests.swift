@@ -32,6 +32,10 @@ struct IntentSnippetViewTests {
         #expect(unset.title == "Spent this month")
         #expect(unset.progress == nil)
         #expect(unset.detail == "No budget set")
+
+        let noTarget = BudgetSummary(status: .noTarget, category: .savings, spent: 80, budget: 0)
+        #expect(noTarget.title == "Saved this month")
+        #expect(noTarget.detail == "No savings target set")
     }
 
     @Test
