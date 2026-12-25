@@ -271,6 +271,7 @@ struct TagEditorSheet: View {
             }
         }
         let stored = storedGlyphFields
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             if let tag = tagToEdit {
                 tag.name = name
