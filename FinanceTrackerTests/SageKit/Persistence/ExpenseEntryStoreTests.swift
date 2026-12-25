@@ -146,6 +146,57 @@ struct ExpenseEntryStoreTests {
         #expect(try reader.fetchCount(FetchDescriptor<RecurringExpenseRule>()) == 0)
     }
 
+    @Test(arguments: [false, true])
+    func savingAnEditKeepsChangesMadeElsewhereWhileTheFormWasOpen(updatingRule: Bool) throws {
+        let container = try SageModelContainer.make(for: .test)
+        let rule = RecurringExpenseRule(name: "Coffee", amount: 4, note: "", category: .wants, frequency: .monthly, startDate: .now)
+        let expense = rule.expense(on: .now)
+        container.mainContext.insert(rule)
+        container.mainContext.insert(expense)
+        try container.mainContext.save()
+        let store = ExpenseStore(modelContainer: container)
+        var draft = ExpenseEntryDraft(expense: expense)
+
+        let tag = ExpenseTag.dining
+        container.mainContext.insert(tag)
+        try container.mainContext.save()
+        _ = try store.updateExpenseAndSave(id: expense.id) { expense, context in
+            expense.amount = 14
+            expense.tags = try ExpenseStore.tags(withIDs: [tag.id], in: context)
+        }
+        draft.name = "Espresso "
+        draft.note = "With Sam"
+        try store.saveEdits(draft, to: expense, updatingRule: updatingRule, currencyCode: "USD")
+
+        let reader = ModelContext(container)
+        let saved = try #require(reader.fetch(FetchDescriptor<Expense>()).first)
+        #expect(saved.name == "Espresso" && saved.note == "With Sam")
+        #expect(saved.amount == 14 && saved.tags?.map(\.id) == [tag.id])
+        let savedRule = try #require(reader.fetch(FetchDescriptor<RecurringExpenseRule>()).first)
+        #expect(savedRule.name == (updatingRule ? "Espresso" : "Coffee"))
+        #expect(savedRule.amount == (updatingRule ? 14 : 4))
+        #expect(savedRule.tags?.map(\.id) ?? [] == (updatingRule ? [tag.id] : []))
+    }
+
+    @Test
+    func updatingARuleRejectsARefundWithoutSavingTheExpense() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let rule = RecurringExpenseRule(name: "Coffee", amount: 4, note: "", category: .wants, frequency: .monthly, startDate: .now)
+        let expense = rule.expense(on: .now)
+        container.mainContext.insert(rule)
+        container.mainContext.insert(expense)
+        try container.mainContext.save()
+        let store = ExpenseStore(modelContainer: container)
+        var draft = ExpenseEntryDraft(expense: expense)
+        draft.amount = -4
+        #expect(throws: ExpenseEntryDraft.ValidationError.invalidAmount) {
+            try store.saveEdits(draft, to: expense, updatingRule: true, currencyCode: "USD")
+        }
+        #expect(try ModelContext(container).fetch(FetchDescriptor<Expense>()).first?.amount == 4)
+        try store.saveEdits(draft, to: expense, updatingRule: false, currencyCode: "USD")
+        #expect(try ModelContext(container).fetch(FetchDescriptor<Expense>()).first?.amount == -4)
+    }
+
     @Test
     func validationFailuresNeverReachCommitOrWriteModels() throws {
         let container = try SageModelContainer.make(for: .test)

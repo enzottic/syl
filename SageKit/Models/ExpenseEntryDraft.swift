@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 
 /// Copying an expense never carries over its identity or recurrence linkage.
 @MainActor
@@ -54,6 +55,18 @@ public struct ExpenseEntryDraft {
         baseline = Snapshot(name: name, amount: amount, category: category, date: date,
                             tagIDs: Set(tags.map(\.id)), note: note, isRecurring: isRecurring,
                             recurrenceFrequency: recurrenceFrequency)
+    }
+
+    /// Writes only the edited fields, so changes made elsewhere since this draft was created survive.
+    func applyEdits(to expense: Expense, amount: Double, in context: ModelContext) throws {
+        if name != baseline.name { expense.name = name.trimmingCharacters(in: .whitespacesAndNewlines) }
+        if amount != baseline.amount { expense.amount = amount }
+        if category != baseline.category { expense.category = category }
+        if date != baseline.date { expense.date = date }
+        if note != baseline.note { expense.note = note }
+        if Set(tags.map(\.id)) != baseline.tagIDs {
+            expense.tags = try ExpenseStore.tags(withIDs: tags.map(\.id), in: context)
+        }
     }
 
     /// Reordering or renaming tags isn't an expense edit; changing the selected IDs is.

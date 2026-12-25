@@ -94,12 +94,14 @@ public final class ExpenseStore {
 
     public enum WriteError: LocalizedError, Equatable {
         case expenseNotFound
+        case recurringRuleNotFound
         case missingTag(UUID)
         case ambiguousTag(UUID)
 
         public var errorDescription: String? {
             switch self {
             case .expenseNotFound: "That expense no longer exists in Syl."
+            case .recurringRuleNotFound: "The recurring rule no longer exists. Save again to update just this expense."
             case .missingTag: "A selected tag is no longer available. Review your tags and try again."
             case .ambiguousTag: "More than one saved tag has the same identity. Review your tags and try again."
             }

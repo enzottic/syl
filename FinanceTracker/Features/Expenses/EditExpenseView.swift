@@ -139,60 +139,23 @@ struct EditExpenseView: View {
     }
 
     private func saveItem(updateRecurringRule: Bool? = nil) {
-        let currencyCode = config.ledgerCurrencyCode
-        let amount: Double
-        let recurringRule: RecurringExpenseRule?
         do {
             guard try modelContext.stillContains(expense) else { throw ExpenseStore.WriteError.expenseNotFound }
-            amount = try draft.validate(currencyCode: currencyCode, preserving: expense.amount)
-            recurringRule = updateRecurringRule == false ? nil
-                : try RecurringExpenseService(modelContext: modelContext).rule(for: expense)
-        } catch {
-            saveErrorMessage = error.localizedDescription
-            return
-        }
-
-        if updateRecurringRule == nil, recurringRule != nil {
-            showingRecurringRuleConfirmation = true
-            return
-        }
-
-        if updateRecurringRule == true && recurringRule == nil {
-            saveErrorMessage = "The recurring rule no longer exists. Save again to update just this expense."
-            return
-        }
-        if let recurringRule, amount != recurringRule.amount,
-           !MonetaryAmount.isValid(amount, currencyCode: currencyCode, requiresPositive: true) {
-            saveErrorMessage = MonetaryAmount.validationMessage
-            return
-        }
-
-        let trimmedName = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        expense.name = trimmedName
-        expense.amount = amount
-        expense.date = draft.date
-        expense.category = draft.category
-        expense.tags = draft.tags
-        expense.note = draft.note
-        expense.markUserEdited()
-        
-        if let rule = recurringRule {
-            rule.name = trimmedName
-            rule.amount = amount
-            rule.category = draft.category
-            rule.tags = draft.tags
-            rule.note = draft.note
-        }
-        do {
-            try modelContext.save()
+            try draft.validate(currencyCode: config.ledgerCurrencyCode, preserving: expense.amount)
+            if updateRecurringRule == nil, try RecurringExpenseService(modelContext: modelContext).rule(for: expense) != nil {
+                showingRecurringRuleConfirmation = true
+                return
+            }
+            let updatingRule = updateRecurringRule == true
+            try ExpenseStore(modelContainer: modelContext.container)
+                .saveEdits(draft, to: expense, updatingRule: updatingRule, currencyCode: config.ledgerCurrencyCode)
             dismiss()
             appRouter.showToast(SageToast(
-                message: recurringRule == nil ? "Expense updated" : "Expense and recurring rule updated",
+                message: updatingRule ? "Expense and recurring rule updated" : "Expense updated",
                 kind: .success
             ))
         } catch {
-            modelContext.rollback()
-            saveErrorMessage = "Syl could not save this expense. Check available storage and try again."
+            saveErrorMessage = ExpenseEntryDraft.saveErrorMessage(for: error)
         }
     }
 }

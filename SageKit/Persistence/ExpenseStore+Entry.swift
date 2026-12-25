@@ -30,4 +30,37 @@ extension ExpenseStore {
             return expense.id
         }
     }
+
+    /// The recurring rule, when included, takes every resulting value so future expenses match this one.
+    public func saveEdits(
+        _ draft: ExpenseEntryDraft,
+        to expense: Expense,
+        updatingRule: Bool,
+        currencyCode: String,
+        save: (ModelContext) throws -> Void = { try $0.save() }
+    ) throws {
+        let amount = try draft.validate(currencyCode: currencyCode, preserving: expense.amount)
+        let modelID = expense.persistentModelID
+        try isolatedWrite(save: save) { context in
+            guard let expense = try context.fetch(FetchDescriptor<Expense>(
+                predicate: #Predicate { $0.persistentModelID == modelID }
+            )).first else { throw WriteError.expenseNotFound }
+            try draft.applyEdits(to: expense, amount: amount, in: context)
+            expense.markUserEdited()
+            guard updatingRule else { return }
+
+            guard let ruleID = expense.recurringExpenseId, let rule = try context.fetch(FetchDescriptor<RecurringExpenseRule>(
+                predicate: #Predicate { $0.id == ruleID }
+            )).first else { throw WriteError.recurringRuleNotFound }
+            guard expense.amount == rule.amount
+                    || MonetaryAmount.isValid(expense.amount, currencyCode: currencyCode, requiresPositive: true) else {
+                throw ExpenseEntryDraft.ValidationError.invalidAmount
+            }
+            rule.name = expense.name
+            rule.amount = expense.amount
+            rule.category = expense.category
+            rule.tags = expense.tags
+            rule.note = expense.note
+        }
+    }
 }
