@@ -120,6 +120,11 @@ extension WatchSnapshot {
             .month(.wide).year())
     }
 
+    /// Newer data wins, except over a snapshot from an iPhone whose clock was ahead.
+    public func shouldYield(to other: WatchSnapshot, at now: Date = .now) -> Bool {
+        other.generatedAt >= generatedAt || generatedAt > now
+    }
+
     public func isStale(at date: Date) -> Bool {
         date >= monthEnd || date.timeIntervalSince(generatedAt) >= 86_400
     }

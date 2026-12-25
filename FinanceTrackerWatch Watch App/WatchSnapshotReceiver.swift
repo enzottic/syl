@@ -49,7 +49,7 @@ class WatchSnapshotReceiver: NSObject, WCSessionDelegate {
     private func applySnapshot(_ data: Data) {
         do {
             let snapshot = try JSONDecoder().decode(WatchSnapshot.self, from: data)
-            if let current = SnapshotManager.shared.snapshot, current.generatedAt > snapshot.generatedAt { return }
+            if let current = SnapshotManager.shared.snapshot, !current.shouldYield(to: snapshot) { return }
             try WatchSnapshotCache.save(snapshot)
             SnapshotManager.shared.updateSnapshot(to: snapshot)
             WidgetCenter.shared.reloadTimelines(ofKind: WatchSnapshotCache.widgetKind)
