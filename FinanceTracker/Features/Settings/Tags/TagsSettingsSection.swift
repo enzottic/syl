@@ -43,10 +43,13 @@ struct TagsSettingsSection: View {
         }
     }
 
-    private var availableTaggingModes: [SmartTaggingMode] {
-        SmartTaggingMode.allCases.filter { mode in
-            mode == .ai || mode == .both ? TagSuggestionService.isAIAvailable : true
-        }
+    private func isAvailable(_ mode: SmartTaggingMode) -> Bool {
+        mode == .ai || mode == .both ? TagSuggestionService.isAIAvailable : true
+    }
+
+    /// Another device may have chosen a mode that this one can't run.
+    private var taggingModes: [SmartTaggingMode] {
+        SmartTaggingMode.allCases.filter { isAvailable($0) || $0 == config.smartTaggingMode }
     }
 
     var body: some View {
@@ -57,8 +60,8 @@ struct TagsSettingsSection: View {
         SageList {
             Section {
                 Picker("Smart Tagging Mode", selection: $config.smartTaggingMode) {
-                    ForEach(availableTaggingModes, id: \.self) {
-                        Text($0.rawValue)
+                    ForEach(taggingModes, id: \.self) { mode in
+                        Text(isAvailable(mode) ? mode.rawValue : "\(mode.rawValue) (Unavailable)")
                     }
                 }
                 .pickerStyle(.menu)
@@ -67,6 +70,9 @@ struct TagsSettingsSection: View {
             } footer: {
                 VStack(alignment: .leading) {
                     Text("Automatically suggests tags when creating a new expense.")
+                    if !isAvailable(config.smartTaggingMode) {
+                        Text("AI tagging was chosen on another device, but Apple Intelligence isn't available on this one.")
+                    }
                     if TagSuggestionService.isAIAvailable {
                         Text("AI mode uses an on-device AI model to determine a tag. History + AI starts by searching for a matching expense, then uses AI if no match is found.")
                     }
