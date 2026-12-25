@@ -56,7 +56,7 @@ public struct ExpenseSearchCriteria: Equatable, Sendable {
         var end = endDate
         if let s = start, let e = end, s > e { swap(&start, &end) }
         let lower = start.map { calendar.startOfDay(for: $0) }
-        let upper = end.flatMap { calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: $0)) }
+        let upper = end.flatMap { calendar.dateInterval(of: .day, for: $0)?.end }
         return (lower, upper)
     }
 

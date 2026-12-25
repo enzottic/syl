@@ -61,7 +61,7 @@ struct GetMonthlySpendingTotalIntentTests {
     @Test @MainActor
     func expenseTotalUsesRequestedTimePeriod() async throws {
         let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
-        let yesterday = ExpenseTimePeriod.yesterday.dateRange
+        let yesterday = ExpenseTimePeriod.yesterday.dateInterval()
         store.addExpense(Expense(name: "Yesterday", amount: 25, date: yesterday.start))
         store.addExpense(Expense(name: "Today", amount: 50, date: yesterday.end))
         store.addExpense(Expense(name: "Earlier", amount: 100, date: yesterday.start.addingTimeInterval(-1)))

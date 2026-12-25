@@ -21,31 +21,18 @@ public enum ExpenseTimePeriod: String, AppEnum {
         .lastMonth: "Last Month",
     ]
 
-    public var dateRange: (start: Date, end: Date) {
-        let calendar = Calendar.current
-        let now = Date.now
-        switch self {
-        case .today:
-            let start = calendar.startOfDay(for: now)
-            return (start, calendar.date(byAdding: .day, value: 1, to: start) ?? now)
-        case .yesterday:
-            let today = calendar.startOfDay(for: now)
-            return (calendar.date(byAdding: .day, value: -1, to: today) ?? today, today)
-        case .thisWeek:
-            let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-            return (start, calendar.date(byAdding: .weekOfYear, value: 1, to: start) ?? now)
-        case .lastWeek:
-            let thisWeekStart = calendar.dateInterval(of: .weekOfYear, for: now)?.start ?? now
-            let start = calendar.date(byAdding: .weekOfYear, value: -1, to: thisWeekStart) ?? thisWeekStart
-            return (start, thisWeekStart)
-        case .thisMonth:
-            let start = calendar.dateInterval(of: .month, for: now)?.start ?? now
-            return (start, calendar.date(byAdding: .month, value: 1, to: start) ?? now)
-        case .lastMonth:
-            let thisMonthStart = calendar.dateInterval(of: .month, for: now)?.start ?? now
-            let start = calendar.date(byAdding: .month, value: -1, to: thisMonthStart) ?? thisMonthStart
-            return (start, thisMonthStart)
+    public func dateInterval(for now: Date = .now, calendar: Calendar = .current) -> DateInterval {
+        let (unit, isPrevious): (Calendar.Component, Bool) = switch self {
+        case .today: (.day, false)
+        case .yesterday: (.day, true)
+        case .thisWeek: (.weekOfYear, false)
+        case .lastWeek: (.weekOfYear, true)
+        case .thisMonth: (.month, false)
+        case .lastMonth: (.month, true)
         }
+        let current = calendar.dateInterval(of: unit, for: now)!
+        // Where clocks change at midnight, adding or subtracting a day can miss the day's real start.
+        return isPrevious ? calendar.dateInterval(of: unit, for: current.start - 1)! : current
     }
 
     var dialogDescription: String {
@@ -99,8 +86,8 @@ public struct FindExpensesIntent: AppIntent {
     
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog & ReturnsValue<Double> & ShowsSnippetView {
-        let (start, end) = timePeriod.dateRange
-        var expenses = try expenseStore.fetchExpenses(from: start, to: end)
+        let interval = timePeriod.dateInterval()
+        var expenses = try expenseStore.fetchExpenses(from: interval.start, to: interval.end)
 
         if let tag {
             expenses = expenses.filter { ($0.tags ?? []).contains { $0.id == tag.id } }
