@@ -35,6 +35,16 @@ struct IntentSnippetViewTests {
     }
 
     @Test
+    func passingASavingsTargetIsNotOverBudget() {
+        let savings = AmountSummarySnippetView(title: "", amount: 450, progress: 1.125, goal: .target)
+        #expect(!savings.isOverBudget)
+        #expect(savings.progressLabel == "113 percent of savings target reached")
+        let spending = AmountSummarySnippetView(title: "", amount: 450, progress: 1.125)
+        #expect(spending.isOverBudget)
+        #expect(spending.progressLabel == "113 percent of budget used")
+    }
+
+    @Test
     func spendingDetailListsCountThenFilters() {
         #expect(SpendingSummary.detail(count: 1, filters: [nil, nil]) == "1 expense")
         #expect(SpendingSummary.detail(count: 4, filters: ["Coffee", nil, "Wants"]) == "4 expenses · Coffee · Wants")

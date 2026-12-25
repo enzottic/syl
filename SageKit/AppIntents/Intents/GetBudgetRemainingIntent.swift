@@ -39,6 +39,7 @@ public struct GetBudgetRemainingIntent: AppIntent {
                 amount: summary.amount,
                 detail: summary.detail,
                 progress: summary.progress,
+                goal: category?.budgetGoal ?? .limit,
                 tint: category.map { CategoryColors.load().color(for: $0) } ?? .accentColor
             )
         )
