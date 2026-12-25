@@ -76,9 +76,7 @@ public struct ExpenseTagEntityQuery: EntityStringQuery {
     }
 
     public func suggestedEntities() async throws -> [ExpenseTagEntity] {
-        try expenseStore.requireAvailable()
-        let all = try expenseStore.context.fetch(FetchDescriptor<ExpenseTag>(sortBy: [SortDescriptor(\.name)]))
-        return all.map(\.entity)
+        try expenseStore.fetchAllTags().map(\.entity)
     }
 
     public nonisolated init() { }

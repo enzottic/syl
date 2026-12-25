@@ -221,6 +221,14 @@ enum VerticalAnchor {
     case top(CGFloat)
     case bottom(CGFloat)
     case center(CGFloat)
+
+    func centerFromTop(height: CGFloat) -> CGFloat {
+        switch self {
+        case .top(let top): top + height / 2
+        case .bottom(let bottom): bottom - height / 2
+        case .center(let center): center
+        }
+    }
 }
 
 func isPhoneShaped(_ image: CGImage) -> Bool {
@@ -306,12 +314,7 @@ struct DeviceRenderer {
         let body = CGSize(width: screen.width + bezel * 2, height: screen.height + bezel * 2)
         let onCanvasHeight = isLandscape ? body.width : body.height
 
-        let centerFromTop: CGFloat
-        switch anchor {
-        case .top(let top): centerFromTop = top + onCanvasHeight / 2
-        case .bottom(let bottom): centerFromTop = bottom - onCanvasHeight / 2
-        case .center(let center): centerFromTop = center
-        }
+        let centerFromTop = anchor.centerFromTop(height: onCanvasHeight)
 
         // Shadows are cast in canvas space, so they stay below the device whatever its rotation.
         context.saveGState()
@@ -338,12 +341,7 @@ struct DeviceRenderer {
             width: bezel.opening.width * scale, height: bezel.opening.height * scale
         )
 
-        let centerFromTop: CGFloat
-        switch anchor {
-        case .top(let top): centerFromTop = top + body.height / 2
-        case .bottom(let bottom): centerFromTop = bottom - body.height / 2
-        case .center(let center): centerFromTop = center
-        }
+        let centerFromTop = anchor.centerFromTop(height: body.height)
 
         context.saveGState()
         context.translateBy(x: canvas.width / 2, y: canvas.height - centerFromTop)

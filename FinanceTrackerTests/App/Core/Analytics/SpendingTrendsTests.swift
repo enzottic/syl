@@ -6,8 +6,7 @@ import Testing
 @MainActor
 struct SpendingTrendsTests {
     private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Denver")!
+        var calendar = Calendar.gregorian(in: "America/Denver")
         calendar.firstWeekday = 2
         return calendar
     }

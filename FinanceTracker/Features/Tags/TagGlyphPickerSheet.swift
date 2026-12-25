@@ -65,7 +65,7 @@ struct TagGlyphPickerSheet: View {
                     Section {
                         LazyVGrid(columns: columns, spacing: 12) {
                             ForEach(section.entries) { entry in
-                                symbolCell(entry.symbol)
+                                symbolCell(entry.value)
                             }
                         }
                     } header: {
@@ -110,7 +110,7 @@ struct TagGlyphPickerSheet: View {
                     Section {
                         LazyVGrid(columns: columns, spacing: 12) {
                             ForEach(section.entries) { entry in
-                                emojiCell(entry.emoji)
+                                emojiCell(entry.value)
                             }
                         }
                     } header: {

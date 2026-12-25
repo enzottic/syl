@@ -4,11 +4,7 @@ import Testing
 
 @Suite("Relative expense dates")
 struct RelativeDateTests {
-    private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Denver")!
-        return calendar
-    }
+    private let calendar = Calendar.gregorian(in: "America/Denver")
 
     private func date(_ day: Int, hour: Int = 0, minute: Int = 0) -> Date {
         calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour, minute: minute))!

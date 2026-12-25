@@ -6,8 +6,7 @@ import Testing
 @Suite("Spending calendar month")
 struct SpendingCalendarMonthTests {
     private var calendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        var calendar = Calendar.gregorian(in: "America/Los_Angeles")
         calendar.firstWeekday = 2
         return calendar
     }

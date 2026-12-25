@@ -84,8 +84,7 @@ struct WatchSpendingChart: View {
     }
 
     private func dateLabel(_ date: Date) -> String {
-        date.formatted(Date.FormatStyle(calendar: snapshot.reportingCalendar, timeZone: snapshot.reportingCalendar.timeZone)
-            .month(.abbreviated).day())
+        date.formatted(snapshot.dateStyle().month(.abbreviated).day())
     }
 }
 
