@@ -14,8 +14,8 @@ public struct SpendingTotals: Sendable {
             categories[expense.category, default: 0] += expense.amount
             total += expense.amount
         }
-        self.categories = categories
-        self.total = total
+        self.categories = categories.mapValues(\.withoutSummingError)
+        self.total = total.withoutSummingError
     }
 
     public init(categories: [ExpenseCategory: Double]) {
@@ -31,8 +31,14 @@ public struct SpendingTotals: Sendable {
 
 public extension [Expense] {
     var total: Double {
-        self.reduce(0) { $0 + $1.amount }
+        self.reduce(0) { $0 + $1.amount }.withoutSummingError
     }
+}
+
+extension Double {
+    /// Binary fractions don't cancel exactly: 0.3 - 0.1 - 0.2 would display as "-$0.00".
+    /// Four digits cover every currency's minor unit, and adding zero clears a negative zero.
+    var withoutSummingError: Double { (self * 10_000).rounded() / 10_000 + 0 }
 }
 
 public struct TagSpending: Identifiable {
@@ -55,7 +61,11 @@ public struct TagSpending: Identifiable {
                 totals[nil, default: Self(id: nil, label: "Untagged", glyph: nil, tintColor: nil)].amount += expense.amount
             }
         }
-        return totals
+        return totals.mapValues { spending in
+            var spending = spending
+            spending.amount = spending.amount.withoutSummingError
+            return spending
+        }
     }
 
     public static func ranked(in expenses: [Expense], limit: Int = 5, includeUntagged: Bool = false) -> [Self] {
