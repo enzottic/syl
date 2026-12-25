@@ -106,7 +106,7 @@ private struct BudgetCategoryRow: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(category.rawValue)
-        .accessibilityValue("\(spent.currencyString(code: code)) spent, budget \(budget.currencyString(code: code)), \(status.compactSummary(currencyCode: code))")
+        .accessibilityValue("\(spent.currencyString(code: code)) \(category == .savings ? "saved" : "spent"), budget \(budget.currencyString(code: code)), \(status.compactSummary(currencyCode: code))")
     }
 
     private func amounts(spent: Double, budget: Double, status: BudgetStatus) -> Text {
