@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import SageKit
 
-@Suite("Add expense shortcut", .serialized)
+@Suite("Add expense shortcut", .sharedExpenseStore)
 struct AddExpenseIntentTests {
     @Test(arguments: ExpenseCategory.allCases) @MainActor
     func savesTrimmedNameAmountAndSelectedCategoryAndDate(category: ExpenseCategory) async throws {

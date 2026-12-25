@@ -5,7 +5,7 @@ import Testing
 import UIKit
 @testable import SageKit
 
-@Suite("Monthly spending shortcut")
+@Suite("Monthly spending shortcut", .sharedExpenseStore)
 struct GetMonthlySpendingTotalIntentTests {
     @Test(arguments: [(false, false, 68.0), (true, false, 30.0), (false, true, 50.0), (true, true, 20.0)]) @MainActor
     func totalsCurrentMonthWithOptionalCategoryAndTag(useCategory: Bool, useTag: Bool, expected: Double) async throws {

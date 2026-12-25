@@ -32,7 +32,7 @@ private func persisted(_ id: UUID, in container: ModelContainer) throws -> Expen
     try ModelContext(container).fetch(FetchDescriptor<Expense>(predicate: #Predicate { $0.id == id })).first
 }
 
-@Suite("Add expense tool", .serialized)
+@Suite("Add expense tool", .sharedExpenseStore)
 struct AddExpenseToolTests {
     @Test @MainActor
     func savesEveryTagAndTheNote() async throws {
@@ -168,7 +168,7 @@ struct AddExpenseToolTests {
     }
 }
 
-@Suite("Update expense tool", .serialized)
+@Suite("Update expense tool", .sharedExpenseStore)
 struct UpdateExpenseToolTests {
     #if canImport(AppIntents, _version: 301.2)
     @available(iOS 27.3, *)
@@ -323,7 +323,7 @@ struct UpdateExpenseToolTests {
     }
 }
 
-@Suite("Delete and open expense tools", .serialized)
+@Suite("Delete and open expense tools", .sharedExpenseStore)
 struct DeleteAndOpenExpenseToolTests {
     @Test @MainActor
     func deletesOnlyTheExpenseAndKeepsItsRecurringRule() throws {
