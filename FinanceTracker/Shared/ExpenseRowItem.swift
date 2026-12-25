@@ -67,9 +67,14 @@ struct ExpenseRowItem: View {
 }
 
 #Preview {
-    List {
-        ExpenseRowItem(expense: Expense.example)
-        ExpenseRowItem(expense: Expense.recurringExample)
-    }
-    .environment(AppConfiguration.preview)
+    // A row stays empty unless its expense belongs to a context.
+    @Previewable @State var fixture = {
+        let container = try! SageModelContainer.make(for: .previewEmpty)
+        let expenses = [Expense.example, .recurringExample]
+        expenses.forEach(container.mainContext.insert)
+        return (container: container, expenses: expenses)
+    }()
+
+    List(fixture.expenses) { ExpenseRowItem(expense: $0) }
+        .environmentInjection(container: fixture.container)
 }
