@@ -227,6 +227,22 @@ struct ExpenseBackupImportTests {
         #expect(unchanged.tags?.isEmpty == true)
     }
 
+    @Test
+    func exportKeepsTheLatestCopyOfABillRecordedOnTwoDevices() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let ruleID = UUID()
+        let scheduled = Date(timeIntervalSince1970: 1_786_368_000)
+        for (amount, editedAt) in [(900.0, nil), (950, scheduled.addingTimeInterval(60)), (925, scheduled)] {
+            let copy = Expense(name: "Rent", amount: amount, date: scheduled, tags: [.dining], recurringExpenseId: ruleID,
+                               recurringOccurrenceKey: RecurringExpenseOccurrence.key(ruleID: ruleID, scheduledDate: scheduled))
+            copy.userEditedAt = editedAt
+            container.mainContext.insert(copy)
+        }
+        try container.mainContext.save()
+        let backup = try ExpenseBackupCodec.snapshot(modelContainer: container, currency: "USD")
+        #expect(backup.expenses.map(\.amount) == ["950.0"])
+    }
+
     @Test(arguments: [false, true])
     func legacyRecurrenceAfterDateEditAndRepairAddsOnlyMissing(repair: Bool) async throws {
         let container = try SageModelContainer.make(for: .test)
