@@ -228,6 +228,8 @@ struct ExpenseImportService {
                     tag.emoji = appearance.emoji
                     tag.symbolName = appearance.symbolName
                 }
+                tag.budget = backupTags[key]?.budget
+                tag.isHiddenFromExpenseEntry = backupTags[key]?.isHiddenFromExpenseEntry ?? false
                 context.insert(tag)
                 resolvedTags[key] = tag
             }

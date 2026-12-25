@@ -6,6 +6,15 @@ import UIKit
 
 @Suite("Expense JSON backup codec")
 struct ExpenseBackupCodecTests {
+    @Test(arguments: [-1, .infinity, .nan])
+    func rejectsInvalidTagBudgets(budget: Double) {
+        let id = UUID().uuidString
+        let row = ExpenseBackup.Record(id: UUID().uuidString, name: "Test", dateSecondsSince2001: 123, amount: "5", category: "Needs", note: "", tagIDs: [id])
+        #expect(throws: ExpenseBackupError.self) {
+            try ExpenseBackupCodec.validate(.init(currency: "USD", tags: [.init(id: id, name: "Tag", budget: budget)], expenses: [row]))
+        }
+    }
+
     @Test(arguments: ["nan", "inf", "1000000000.1", "-1000000000.1"])
     func invalidAmountIdentifiesTheRecordOnExport(amount: String) throws {
         let id = UUID().uuidString
