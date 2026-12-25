@@ -219,6 +219,7 @@ nonisolated enum ExpenseBackupCodec {
         guard [1, 2].contains(header.version) else { throw ExpenseBackupError.unsupportedVersion(header.version) }
         let backup = try JSONDecoder().decode(ExpenseBackup.self, from: data)
         try validate(backup)
+        try rejectRunawayRules(in: backup)
         return backup
     }
 
@@ -244,6 +245,25 @@ nonisolated enum ExpenseBackupCodec {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(canonical)
+    }
+
+    /// Recording overdue bills blocks the app, so a damaged start date could freeze it at every launch.
+    private static func rejectRunawayRules(in backup: ExpenseBackup, now: Date = .now) throws {
+        let maximumOverdueOccurrences = 10_000.0
+        for rule in backup.recurringRules {
+            let start = [rule.startDateSecondsSince2001, rule.lastGeneratedDateSecondsSince2001,
+                         rule.recurrenceEffectiveDateSecondsSince2001].compactMap(\.self).max()!
+            let end = min(rule.endDateSecondsSince2001 ?? .infinity, now.timeIntervalSinceReferenceDate)
+            let days: Double = switch RecurrenceFrequency(rawValue: rule.frequency) {
+            case .weekly: 7
+            case .biweekly: 14
+            case .monthly: 28
+            default: 1
+            }
+            guard (end - start) / 86_400 / days <= maximumOverdueOccurrences else {
+                throw ExpenseBackupError.invalid("recurring rule '\(rule.name)' (ID: \(rule.id)) starts too far in the past.")
+            }
+        }
     }
 
     static func validate(_ backup: ExpenseBackup) throws {

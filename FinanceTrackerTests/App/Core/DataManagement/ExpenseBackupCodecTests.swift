@@ -38,6 +38,23 @@ struct ExpenseBackupCodecTests {
     }
 
     @Test
+    func importRejectsRulesThatWouldRecordDecadesOfOverdueExpenses() throws {
+        func decode(startingYearsAgo years: Double, configure: (inout ExpenseBackup.Rule) -> Void = { _ in }) throws {
+            let start = Date.now.timeIntervalSinceReferenceDate - years * 365 * 86_400
+            var rule = ExpenseBackup.Rule(id: UUID().uuidString, name: "Coffee", amount: "5", category: "Wants", note: "",
+                                          tagIDs: [], frequency: "Daily", startDateSecondsSince2001: start)
+            configure(&rule)
+            _ = try ExpenseBackupCodec.decode(ExpenseBackupCodec.encode(
+                .init(currency: "USD", tags: [], expenses: [], recurringRules: [rule])
+            ))
+        }
+        #expect(throws: ExpenseBackupError.self) { try decode(startingYearsAgo: 1_000) }
+        try decode(startingYearsAgo: 10)
+        try decode(startingYearsAgo: 1_000) { $0.lastGeneratedDateSecondsSince2001 = Date.now.timeIntervalSinceReferenceDate }
+        try decode(startingYearsAgo: 1_000) { $0.endDateSecondsSince2001 = $0.startDateSecondsSince2001 + 86_400 }
+    }
+
+    @Test
     func versionOneRemainsReadableAndVersionTwoRequiresRules() throws {
         let data = Data("{\"format\":\"sage.expense-backup\",\"version\":1,\"currency\":\"USD\",\"tags\":[],\"expenses\":[]}".utf8)
         #expect(try ExpenseBackupCodec.decode(data).recurringRules.isEmpty)
