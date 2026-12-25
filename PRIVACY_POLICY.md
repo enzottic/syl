@@ -1,6 +1,6 @@
 # Syl Privacy Policy
 
-Last updated: November 5, 2026
+Last updated: December 24, 2026
 
 Syl stores your financial data on your devices and automatically syncs it with
 your private iCloud storage when available. Your expenses are never sent to the developer. Syl does not
@@ -31,6 +31,18 @@ budget. Apple stores this search index on your device and handles requests under
 its own [privacy policy](https://www.apple.com/legal/privacy/). Syl updates the
 index when you edit or delete expenses, and removes entries when you delete data.
 Actions that show or change financial data require your device to be unlocked.
+
+## Agents on the Mac
+
+Syl for Mac can let AI agents and other tools on your Mac, such as Claude Code, read
+your expenses, tags, budgets, and recurring expenses, and add, change, or delete
+expenses. This is off until you turn it on in Syl's Agents settings, where you can also
+limit it to reading or turn it off again. Syl accepts these connections only from your
+Mac and only with an access token, which it saves in a file in your home folder so that
+your tools can use it.
+
+An agent may send what it reads to its own provider. That provider's privacy policy
+applies to it, not this one, so give access only to tools you trust.
 
 ## iCloud Sync
 
