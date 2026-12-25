@@ -89,6 +89,7 @@ public final class SylMCPHTTPServer: @unchecked Sendable {
     private let tokenProvider: @Sendable () -> String
     private let isPausedProvider: @Sendable () -> Bool
     private let healthProvider: @Sendable @MainActor () -> SylMCPHealthSnapshot
+    private let readTimeout: TimeInterval
     private let queue = DispatchQueue(label: "me.enzottic.SylMCPHTTPServer")
 
     private var listener: NWListener?
@@ -103,11 +104,13 @@ public final class SylMCPHTTPServer: @unchecked Sendable {
         handler: SylMCPHandler,
         tokenProvider: @escaping @Sendable () -> String,
         isPausedProvider: @escaping @Sendable () -> Bool = { false },
+        readTimeout: TimeInterval = 10,
         healthProvider: @escaping @Sendable @MainActor () -> SylMCPHealthSnapshot
     ) {
         self.handler = handler
         self.tokenProvider = tokenProvider
         self.isPausedProvider = isPausedProvider
+        self.readTimeout = readTimeout
         self.healthProvider = healthProvider
     }
 
@@ -201,10 +204,13 @@ public final class SylMCPHTTPServer: @unchecked Sendable {
 
     private func handleConnection(_ connection: NWConnection) {
         connection.start(queue: queue)
-        readLoop(connection: connection, buffer: Data())
+        // Covers receiving the request, not handling it: tagging a large batch can take minutes.
+        let timeout = DispatchWorkItem { connection.cancel() }
+        queue.asyncAfter(deadline: .now() + readTimeout, execute: timeout)
+        readLoop(connection: connection, buffer: Data(), timeout: timeout)
     }
 
-    private func readLoop(connection: NWConnection, buffer: Data) {
+    private func readLoop(connection: NWConnection, buffer: Data, timeout: DispatchWorkItem) {
         connection.receive(minimumIncompleteLength: 1, maximumLength: 65_536) { [weak self] data, _, isComplete, error in
             guard let self else {
                 connection.cancel()
@@ -226,7 +232,7 @@ public final class SylMCPHTTPServer: @unchecked Sendable {
                     self.send(response: HTTPResponse(status: 400, reason: "Bad Request", body: Data("{\"error\":\"Malformed HTTP request\"}".utf8)), on: connection)
                     return
                 }
-                self.readLoop(connection: connection, buffer: accumulated)
+                self.readLoop(connection: connection, buffer: accumulated, timeout: timeout)
 
             case .tooLarge:
                 self.send(response: HTTPResponse(status: 413, reason: "Payload Too Large", body: Data("{\"error\":\"Request exceeds 2 MB limit\"}".utf8)), on: connection)
@@ -236,6 +242,7 @@ public final class SylMCPHTTPServer: @unchecked Sendable {
                 self.send(response: HTTPResponse(status: 400, reason: "Bad Request", body: body), on: connection)
 
             case .complete(let request):
+                timeout.cancel()
                 let portSnapshot = self.activePort
                 Task { [weak self] in
                     guard let self else {
