@@ -330,6 +330,35 @@ struct SylMCPTests {
 
     // MARK: - Arguments and access
 
+    @Test @MainActor
+    func offersTheLatestVersionWhenTheRequestedOneIsUnknown() async throws {
+        let store = ExpenseStore(modelContainer: try SageModelContainer.make(for: .test))
+        let request = try rpcRequest(method: "initialize", params: ["protocolVersion": "2099-01-01"])
+        guard case .json(let data) = await makeHandler(store).handle(requestData: request) else {
+            Issue.record("Expected a JSON response")
+            return
+        }
+        let result = try #require(try jsonObject(from: data)["result"] as? [String: Any])
+        #expect(result["protocolVersion"] as? String == "2025-06-18")
+    }
+
+    @Test @MainActor
+    func answersEachRequestInABatch() async throws {
+        let handler = makeHandler(ExpenseStore(modelContainer: try SageModelContainer.make(for: .test)))
+        let ping = #"{"jsonrpc":"2.0","id":1,"method":"ping"}"#
+        let notification = #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#
+        let mixed = await handler.handle(requestData: Data("[\(ping),\(notification),5]".utf8))
+        guard case .json(let data) = mixed else {
+            Issue.record("Expected a JSON response")
+            return
+        }
+        let replies = try #require(try JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        #expect(replies.count == 2)
+        #expect(replies.first?["id"] as? Int == 1)
+        #expect((replies.last?["error"] as? [String: Any])?["code"] as? Int == -32600)
+        #expect(await handler.handle(requestData: Data("[\(notification)]".utf8)) == .accepted)
+    }
+
     @MainActor
     private func call(
         _ tool: String, _ arguments: [String: Any], on handler: SylMCPHandler
