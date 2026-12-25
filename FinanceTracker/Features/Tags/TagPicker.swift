@@ -44,7 +44,7 @@ struct TagPicker: View {
         let selectedIDs = Set(selectedTags.map(\.id))
         // A hidden tag must still be removable from an older expense.
         let visible = tags.filter { !$0.isDeleted && (!$0.isHiddenFromExpenseEntry || selectedIDs.contains($0.id)) }
-        return FlowLayout(spacing: 8, alignment: .leading) {
+        return FlowLayout(spacing: 8) {
             ForEach(visible, id: \.self) { option in
                 let selected = selectedIDs.contains(option.id)
                 Button {
