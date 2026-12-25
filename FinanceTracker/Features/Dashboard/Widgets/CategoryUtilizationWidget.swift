@@ -6,7 +6,6 @@ struct CategoryUtilizationWidget: View {
     @Environment(AppConfiguration.self) private var config
     @Environment(\.categoryColors) private var colors
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-//    @State private var expandedCategory: ExpenseCategory?
     let month: Date
     let totals: SpendingTotals
 
@@ -18,7 +17,6 @@ struct CategoryUtilizationWidget: View {
             }
         }
         .buttonStyle(.plain)
-//        .onChange(of: month) { expandedCategory = nil }
     }
 
     private var budgetSummary: Text {

@@ -18,7 +18,6 @@ extension View {
 extension ToolbarItemPlacement {
     static var topBarLeading: ToolbarItemPlacement { .navigation }
     static var topBarTrailing: ToolbarItemPlacement { .primaryAction }
-    static var bottomBar: ToolbarItemPlacement { .automatic }
     static var title: ToolbarItemPlacement { .principal }
 }
 

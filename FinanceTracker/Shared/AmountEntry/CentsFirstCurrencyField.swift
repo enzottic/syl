@@ -2,14 +2,13 @@ import SwiftUI
 import SageKit
 
 struct CentsFirstCurrencyField<Field: Hashable>: View {
-    enum Layout { case form, header, keypad }
+    enum Layout { case header, keypad }
 
     @Environment(AppConfiguration.self) private var config
     @Environment(\.colorScheme) private var colorScheme
     @Binding var amount: Double?
     var focus: FocusState<Field?>.Binding
     var focusValue: Field
-    var accessibilityIdentifier: String = "expense-amount-field"
     let layout: Layout
 
     @ScaledMetric private var amountFontSize: CGFloat
@@ -22,13 +21,11 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
         amount: Binding<Double?>,
         focus: FocusState<Field?>.Binding,
         focusValue: Field,
-        accessibilityIdentifier: String = "expense-amount-field",
-        layout: Layout = .form
+        layout: Layout
     ) {
         self._amount = amount
         self.focus = focus
         self.focusValue = focusValue
-        self.accessibilityIdentifier = accessibilityIdentifier
         self.layout = layout
         _amountFontSize = ScaledMetric(wrappedValue: layout == .header ? 52 : 48, relativeTo: .largeTitle)
         // Recreating the page must preserve the refund sign before the first keystroke.
@@ -76,10 +73,8 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
             Picker("Transaction type", selection: $isRefund) {
                 Text("Expense")
                     .tag(false)
-                    .accessibilityIdentifier("expense-amount-type-expense")
                 Text("Refund")
                     .tag(true)
-                    .accessibilityIdentifier("expense-amount-type-refund")
             }
             if amount != nil || !digits.isEmpty {
                 Button("Clear Amount", systemImage: "delete.left") {
@@ -135,7 +130,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
                     .accessibilityHidden(true)
             } else {
                 HStack {
-                    Text(layout == .keypad ? "Transaction type" : "Amount")
+                    Text("Transaction type")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -148,7 +143,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
                 formattedAmount
                     .frame(maxWidth: .infinity, minHeight: 60)
                     .padding(.vertical, 12)
-                    .accessibilityIdentifier(accessibilityIdentifier)
+                    .accessibilityIdentifier("expense-amount-field")
                     .accessibilityLabel("Amount")
                     .accessibilityValue(displayValue)
 
@@ -163,7 +158,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
                     .autocorrectionDisabled()
                     .focused(focus, equals: focusValue)
                     .frame(minHeight: 60)
-                    .overlay(alignment: layout == .header ? .center : .leading) {
+                    .overlay {
                         HStack(spacing: 8) {
                             formattedAmount
                             if isFocused {
@@ -175,13 +170,11 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                     }
-                    .accessibilityIdentifier(accessibilityIdentifier)
+                    .accessibilityIdentifier("expense-amount-field")
                     .accessibilityLabel("Amount")
                     .accessibilityValue(displayValue)
                     .accessibilityHint(fractionDigits == 0 ? "Enter the amount using number keys" : "Enter digits; the decimal separator is added automatically")
-                if layout == .header {
-                    transactionMenu
-                }
+                transactionMenu
             }
 
             if rejectedNonDigitInput || hasInvalidAmount {
@@ -226,7 +219,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
 #Preview {
     @Previewable @State var amount: Double? = nil
     @Previewable @FocusState var focus: Bool?
-    CentsFirstCurrencyField(amount: $amount, focus: $focus, focusValue: true)
+    CentsFirstCurrencyField(amount: $amount, focus: $focus, focusValue: true, layout: .header)
         .padding()
         .environment(AppConfiguration.preview)
 }

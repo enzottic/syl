@@ -67,7 +67,6 @@ struct MonthPicker: View {
                     .font(DashboardCardStyle.title)
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("month-picker-year")
                 yearButton("Next Year", systemImage: "chevron.forward", offset: 1)
                     .disabled(!allowsFutureMonths && calendar.compare(year, to: referenceDate, toGranularity: .year) != .orderedAscending)
             }
@@ -78,7 +77,6 @@ struct MonthPicker: View {
             DashboardHeaderButton(title: "This Month") {
                 select(calendar.dateInterval(of: .month, for: referenceDate)?.start ?? referenceDate)
             }
-            .accessibilityIdentifier("month-picker-this-month")
         }
         .padding(DashboardCardStyle.inset)
         .frame(width: 340)
@@ -184,7 +182,6 @@ private struct MonthTiles: View {
         .accessibilityLabel(month.formatted(.dateTime.month(.wide).year()))
         .accessibilityValue(total.map { "\($0.currencyString(code: code)) spent" } ?? "No expenses")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityIdentifier("month-picker-month-\(calendar.component(.month, from: month))")
     }
 }
 

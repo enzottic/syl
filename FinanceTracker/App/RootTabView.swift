@@ -64,14 +64,9 @@ struct RootTabView: View {
         .tint(.sageTint)
         #if DEBUG
         .task {
-            // Lets fastlane/capture_duo_open.sh open a tab without UI automation, which folds the iPhone Duo simulator.
-            let arguments = ProcessInfo.processInfo.arguments
-            if let index = arguments.firstIndex(of: "-screenshot-tab"), arguments.indices.contains(index + 1) {
-                let tabs: [String: SageTab] = ["home": .home, "expenses": .expenses, "settings": .settings]
-                appRouter.selectedTab = tabs[arguments[index + 1]] ?? .home
-                if arguments[index + 1] == "stats" {
-                    appRouter.homePath = [.comparison(Calendar.current.dateInterval(of: .month, for: .now)!.start)]
-                }
+            // Lets fastlane/capture_duo_open.sh open Stats without UI automation, which folds the iPhone Duo simulator.
+            if UserDefaults.standard.string(forKey: "screenshot-tab") == "stats" {
+                appRouter.homePath = [.comparison(Calendar.current.dateInterval(of: .month, for: .now)!.start)]
             }
         }
         #endif
