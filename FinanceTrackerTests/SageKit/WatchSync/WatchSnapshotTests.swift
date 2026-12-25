@@ -5,6 +5,22 @@ import Testing
 @Suite("Watch snapshot")
 struct WatchSnapshotTests {
     @Test
+    func olderSnapshotReplacesOnlyOneFromTheFuture() {
+        func snapshot(_ offset: TimeInterval) -> WatchSnapshot {
+            let base = WatchSnapshot.preview
+            return WatchSnapshot(
+                generatedAt: base.generatedAt.addingTimeInterval(offset), monthStart: base.monthStart, monthEnd: base.monthEnd,
+                timeZoneIdentifier: base.timeZoneIdentifier, currencyCode: base.currencyCode, totalSpent: 0, monthlyBudget: 0,
+                categories: [], daysInMonth: base.daysInMonth, spendingPoints: []
+            )
+        }
+        let now = WatchSnapshot.preview.generatedAt
+        #expect(snapshot(-60).shouldYield(to: snapshot(0), at: now))
+        #expect(!snapshot(0).shouldYield(to: snapshot(-60), at: now))
+        #expect(snapshot(7 * 86_400).shouldYield(to: snapshot(0), at: now))
+    }
+
+    @Test
     func olderPayloadWithoutRecentDaysStillDecodes() throws {
         let original = WatchSnapshot.preview
         let data = try JSONEncoder().encode(original)
