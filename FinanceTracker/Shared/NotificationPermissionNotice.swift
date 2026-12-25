@@ -2,6 +2,8 @@ import SwiftUI
 
 struct NotificationPermissionNotice: View {
     @Environment(\.openURL) private var openURL
+    /// Set when the system can still ask, so there's no need to visit Settings.
+    var requestPermission: (() -> Void)?
 
     private static var settingsURL: URL? {
         #if os(macOS)
@@ -17,11 +19,18 @@ struct NotificationPermissionNotice: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.yellow)
                     .accessibilityHidden(true)
-                Text("Notifications are off for Syl. Reminders can’t be delivered until you allow notifications in Settings.")
+                if requestPermission == nil {
+                    Text("Notifications are off for Syl. Reminders can’t be delivered until you allow notifications in Settings.")
+                } else {
+                    Text("Syl doesn’t have permission to send notifications yet. Reminders can’t be delivered until you allow them.")
+                }
             }
-            Button("Open Settings") {
-                guard let url = Self.settingsURL else { return }
-                openURL(url)
+            Button(requestPermission == nil ? "Open Settings" : "Allow Notifications") {
+                if let requestPermission {
+                    requestPermission()
+                } else if let url = Self.settingsURL {
+                    openURL(url)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .center)
         }
@@ -30,4 +39,5 @@ struct NotificationPermissionNotice: View {
 
 #Preview {
     NotificationPermissionNotice()
+    NotificationPermissionNotice {}
 }
