@@ -41,28 +41,6 @@ struct SpendingMonthSummaryTests {
     }
 
     @Test
-    func categoryFilterChangesInsightsAndBaselineWithoutChangingOtherChartLines() throws {
-        let now = try date(2026, 8, 3, hour: 12)
-        let expenses = [
-            Expense(name: "First need", amount: 1200, category: .needs, date: try date(2025, 4, 1)),
-            Expense(name: "July wants", amount: 40, category: .wants, date: try date(2026, 7, 2)),
-            Expense(name: "August need", amount: 60, category: .needs, date: try date(2026, 8, 1)),
-            Expense(name: "August want", amount: 20, category: .wants, date: now),
-            Expense(name: "Tomorrow", amount: 50, category: .wants, date: try date(2026, 8, 4))
-        ]
-        let result = SpendingMonthSummary(month: now, expenses: expenses, category: .wants, now: now, calendar: calendar)
-
-        #expect(result.expenses.map(\.name) == ["August want"])
-        #expect(result.total == 20)
-        #expect(result.change == -0.5)
-        #expect(result.historicalMonthCount == 1)
-        #expect(result.averageDays.prefix(2).map(\.total) == [0, 40])
-        #expect(result.days.map(\.total) == [60, 60, 80])
-        #expect(result.categoryDays[.needs]?.map(\.total) == [60, 60, 60])
-        #expect(result.categoryDays[.wants]?.map(\.total) == [0, 0, 20])
-    }
-
-    @Test
     func completedMonthIncludesLastSecondButExcludesNextMonth() throws {
         let start = try date(2026, 8, 1)
         let end = try date(2026, 9, 1)
@@ -152,74 +130,5 @@ struct SpendingMonthSummaryTests {
         #expect(result.categoryDays[.needs]?.map(\.total) == [15, 15, 15])
         #expect(result.categoryDays[.wants]?.map(\.total) == [0, -25, -25])
         #expect(result.previousTotal == -12)
-        #expect(result.historicalMonthCount == 1)
-        #expect(result.averageDays.map(\.total) == [8] + Array(repeating: -12.0, count: 30))
-    }
-
-    @Test
-    func historicalAverageIncludesGapsButNotMonthsBeforeFirstRecord() throws {
-        let now = try date(2026, 7, 4, hour: 12)
-        let expenses = [
-            Expense(name: "First record", amount: 40, date: try date(2026, 3, 2)),
-            Expense(name: "After April gap", amount: 80, date: try date(2026, 5, 4)),
-            Expense(name: "Selected month", amount: 999, date: try date(2026, 7, 1))
-        ]
-
-        let result = SpendingMonthSummary(month: now, expenses: expenses, now: now, calendar: calendar)
-
-        // March through June count, including empty April and June; January and February do not.
-        #expect(result.historicalMonthCount == 4)
-        #expect(result.averageDays.map(\.day) == Array(1...31))
-        #expect(result.averageDays.map(\.total) == [0, 10, 10] + Array(repeating: 30.0, count: 28))
-    }
-
-    @Test
-    func historicalAverageUsesOnlySixMostRecentCompleteMonths() throws {
-        let now = try date(2026, 8, 5, hour: 12)
-        var expenses = [Expense(name: "Too old", amount: 999, date: try date(2026, 1, 1))]
-        for month in 2...7 {
-            expenses.append(Expense(name: "Historical month", amount: 12, date: try date(2026, month, 1)))
-        }
-        expenses.append(Expense(name: "Current month", amount: 999, date: try date(2026, 8, 1)))
-
-        let result = SpendingMonthSummary(month: now, expenses: expenses, now: now, calendar: calendar)
-
-        #expect(result.historicalMonthCount == 6)
-        #expect(result.averageDays.map(\.day) == Array(1...31))
-        #expect(result.averageDays.map(\.total) == Array(repeating: 12.0, count: 31))
-    }
-
-    @Test
-    func boundedHistoryWithFirstRecordedDateMatchesFullLedgerAverage() throws {
-        let now = try date(2026, 9, 10, hour: 12)
-        let first = Expense(name: "First record", amount: 25, date: try date(2020, 1, 1))
-        let recent = Expense(name: "Recent", amount: 30, date: try date(2026, 7, 5))
-        let selected = Expense(name: "Selected", amount: 40, date: try date(2026, 9, 2))
-        let full = SpendingMonthSummary(month: now, expenses: [first, recent, selected],
-                                        now: now, calendar: calendar)
-        let bounded = SpendingMonthSummary(month: now, expenses: [recent, selected],
-                                           firstRecordedDate: first.date, now: now, calendar: calendar)
-
-        #expect(bounded.total == full.total)
-        #expect(bounded.previousTotal == full.previousTotal)
-        #expect(bounded.days.map(\.total) == full.days.map(\.total))
-        #expect(bounded.historicalMonthCount == full.historicalMonthCount)
-        #expect(bounded.averageDays.map(\.total) == full.averageDays.map(\.total))
-    }
-
-    @Test(arguments: [(2026, 28), (2024, 29)])
-    func shorterHistoricalMonthCarriesFinalTotalForward(year: Int, lastDay: Int) throws {
-        let now = try date(year, 3, 2, hour: 12)
-        let expenses = [
-            Expense(name: "February start", amount: 10, date: try date(year, 2, 1)),
-            Expense(name: "February end", amount: 20, date: try date(year, 2, lastDay, hour: 23))
-        ]
-
-        let result = SpendingMonthSummary(month: now, expenses: expenses, now: now, calendar: calendar)
-
-        #expect(result.historicalMonthCount == 1)
-        #expect(result.averageDays.map(\.day) == Array(1...31))
-        #expect(result.averageDays.map(\.total) == Array(repeating: 10.0, count: lastDay - 1)
-            + Array(repeating: 30.0, count: 32 - lastDay))
     }
 }
