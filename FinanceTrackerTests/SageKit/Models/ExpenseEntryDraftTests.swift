@@ -6,6 +6,26 @@ import Testing
 @MainActor
 struct ExpenseEntryDraftTests {
     @Test
+    func renamingRemovesOnlyAnUntouchedSuggestedTag() {
+        let dining = ExpenseTag.dining
+        let bills = ExpenseTag.billsAndUtils
+        var draft = ExpenseEntryDraft()
+        draft.name = "Gas"
+        draft.applySuggestedTag(bills)
+        draft.name = "Dinner"
+        #expect(draft.tags.isEmpty)
+
+        draft.applySuggestedTag(dining)
+        draft.tags.append(bills)
+        draft.name = "Dinner downtown"
+        #expect(draft.tags.count == 2)
+
+        draft.tags = [dining]
+        draft.name = "Lunch"
+        #expect(draft.tags.map(\.id) == [dining.id])
+    }
+
+    @Test
     func newDraftUsesOneStableDateAndTracksRevertedEdits() {
         let date = Date(timeIntervalSince1970: 1_800_000_000)
         var draft = ExpenseEntryDraft(now: date)

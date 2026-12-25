@@ -102,7 +102,7 @@ struct ExpenseInfoForm: View {
                   let suggestion = await TagSuggestionService().suggestTag(
                     forExpenseNamed: name, tags: expenseTags, in: modelContext, mode: config.smartTaggingMode
                   ), !Task.isCancelled, draft.name == name, draft.tags.isEmpty else { return }
-            draft.tags = [suggestion.tag]
+            draft.applySuggestedTag(suggestion.tag)
             aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
     }
