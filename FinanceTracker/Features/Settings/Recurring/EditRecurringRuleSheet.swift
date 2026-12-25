@@ -137,7 +137,7 @@ struct EditRecurringRuleSheet: View {
             return
         }
 
-        rule.name = draft.name
+        rule.name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         rule.amount = expenseAmount
         rule.note = draft.note
         rule.category = draft.category
