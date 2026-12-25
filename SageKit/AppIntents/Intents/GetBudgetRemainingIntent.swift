@@ -75,7 +75,7 @@ public struct GetBudgetRemainingIntent: AppIntent {
 }
 
 #if canImport(AppIntents, _version: 301.2)
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 extension GetBudgetRemainingIntent: ToolIntent { }
 #endif
 

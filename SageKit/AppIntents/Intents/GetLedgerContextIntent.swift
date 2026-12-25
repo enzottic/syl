@@ -100,6 +100,6 @@ extension ExpenseStore {
 }
 
 #if canImport(AppIntents, _version: 301.2)
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 extension GetLedgerContextIntent: ToolIntent { }
 #endif

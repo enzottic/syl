@@ -4,7 +4,7 @@ import AppIntents
 import Foundation
 import SwiftUI
 
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 @AppEntity(.generable)
 public struct ExpenseSearch: TransientAppEntity {
     public static var typeDisplayRepresentation: TypeDisplayRepresentation = "Expense Search"
@@ -55,7 +55,7 @@ public struct ExpenseSearch: TransientAppEntity {
     }
 }
 
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 @AppIntent(.tool)
 public struct SearchExpensesIntent: AppIntent {
     public static var title: LocalizedStringResource = "Search Expenses"
@@ -86,7 +86,7 @@ public struct SearchExpensesIntent: AppIntent {
     }
 }
 
-@available(iOS 27.3, *)
+@available(iOS 27.3, macOS 27.3, *)
 extension ExpenseEntity: SnippetRepresentableEntity {
     public static var snippet: some EntitySnippetContent<ExpenseEntity> {
         CardSnippet(supportedFamilies: [.standard]) { expense, _ in

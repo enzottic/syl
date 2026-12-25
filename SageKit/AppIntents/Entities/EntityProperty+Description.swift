@@ -13,7 +13,7 @@ private extension VersionedEntityProperty {
         legacy: (LocalizedStringResource) -> Self
     ) where Self == EntityProperty<Value> {
         #if canImport(AppIntents, _version: 301.2)
-        if #available(iOS 27.3, *) {
+        if #available(iOS 27.3, macOS 27.3, *) {
             self = EntityProperty(title: title, description: description, authenticationPolicy: nil)
             return
         }
