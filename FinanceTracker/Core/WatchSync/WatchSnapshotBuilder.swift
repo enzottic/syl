@@ -27,9 +27,10 @@ enum WatchSnapshotBuilder {
         guard let month = calendar.dateInterval(of: .month, for: generatedAt),
               let daysInMonth = calendar.range(of: .day, in: .month, for: generatedAt),
               let week = calendar.dateInterval(of: .weekOfYear, for: generatedAt),
-              let recentStart = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: generatedAt)) else {
+              let sixDaysAgo = calendar.date(byAdding: .day, value: -6, to: generatedAt) else {
             return nil
         }
+        let recentStart = calendar.startOfDay(for: sixDaysAgo)
         
         // Only send committed data, including writes made outside the main context.
         let reader = ModelContext(container)
@@ -46,7 +47,9 @@ enum WatchSnapshotBuilder {
             calendar.startOfDay(for: $0.date)
         }.mapValues { $0.reduce(0) { $0 + $1.amount } }
         let recentDays = (0..<7).compactMap { offset -> WatchDailySpending? in
-            guard let date = calendar.date(byAdding: .day, value: offset, to: recentStart) else { return nil }
+            guard let day = calendar.date(byAdding: .day, value: offset, to: recentStart) else { return nil }
+            // Where clocks change at midnight, a day can start at 1 AM.
+            let date = calendar.startOfDay(for: day)
             return WatchDailySpending(date: date, amount: dailyTotals[date] ?? 0)
         }
         

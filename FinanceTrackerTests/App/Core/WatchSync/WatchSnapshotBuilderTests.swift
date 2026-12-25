@@ -98,4 +98,23 @@ struct WatchSnapshotBuilderTests {
         #expect(snapshot.upcoming?.map(\.name) == ["2", "3", "4", "5", "6"])
         #expect(snapshot.upcoming(at: date(4, month: 10, hour: 23)).map(\.name) == ["4", "5", "6"])
     }
+
+    /// In Havana, 8 March 2026 starts at 1 AM.
+    @Test(arguments: [7, 8, 9, 14, 15])
+    func recentDaysKeepTheirTotalsWhenClocksChangeAtMidnight(today: Int) throws {
+        let calendar = Calendar.gregorian(in: "America/Havana")
+        func date(_ day: Int, hour: Int) -> Date {
+            calendar.date(from: DateComponents(year: 2026, month: 3, day: day, hour: hour))!
+        }
+        for day in 1...today {
+            container.mainContext.insert(Expense(name: "Lunch", amount: Double(day), category: .wants, date: date(day, hour: 9)))
+        }
+        try container.mainContext.save()
+        let snapshot = try #require(try WatchSnapshotBuilder.makeSnapshot(
+            container: container, categoryColors: AppConfiguration.preview.categoryColors, currencyCode: "USD",
+            budget: AppConfiguration.preview.budget, generatedAt: date(today, hour: 12), calendar: calendar
+        ))
+        #expect(snapshot.recentDays.map(\.amount) == (today - 6...today).map(Double.init))
+        #expect(snapshot.recentDays.map(\.date) == (today - 6...today).map { calendar.startOfDay(for: date($0, hour: 12)) })
+    }
 }
