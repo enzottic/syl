@@ -19,9 +19,9 @@ public enum ExpenseSuggestionHistory {
     static func newestMatch(for name: String, requiringTag: Bool = false, in context: ModelContext) throws -> Expense? {
         try matches(for: name, limit: 1, in: context) { expense, query in
             if requiringTag {
-                return expense.name.lowercased() == query.lowercased() && expense.tags?.first != nil
+                return expense.trimmedName.lowercased() == query.lowercased() && expense.tags?.first != nil
             }
-            return expense.name.compare(query, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+            return expense.trimmedName.compare(query, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
         }.first
     }
 
@@ -37,7 +37,7 @@ public enum ExpenseSuggestionHistory {
         while matches.count < limit {
             let page = try context.fetch(descriptor(for: query, offset: offset))
             for expense in page where including(expense, query) {
-                if seenNames.insert(expense.name.lowercased()).inserted {
+                if seenNames.insert(expense.trimmedName.lowercased()).inserted {
                     matches.append(expense)
                     if matches.count == limit { break }
                 }
@@ -57,4 +57,9 @@ public enum ExpenseSuggestionHistory {
         descriptor.fetchOffset = offset
         return descriptor
     }
+}
+
+private extension Expense {
+    /// Earlier versions saved names with the keyboard's trailing space.
+    var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 }

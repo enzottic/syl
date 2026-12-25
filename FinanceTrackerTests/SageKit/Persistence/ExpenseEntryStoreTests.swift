@@ -10,7 +10,7 @@ struct ExpenseEntryStoreTests {
     private enum SaveFailure: Error { case expected }
 
     @Test(arguments: [12.34, -12.34])
-    func savesBasicExpenseOrRefundWithExactTextAndNoRecurrence(amount: Double) throws {
+    func savesBasicExpenseOrRefundWithTrimmedNameAndNoRecurrence(amount: Double) throws {
         let container = try SageModelContainer.make(for: .test)
         var draft = validDraft()
         draft.amount = amount
@@ -21,7 +21,7 @@ struct ExpenseEntryStoreTests {
         let expense = try #require(expenses.first)
         #expect(expenses.count == 1)
         #expect(expense.id == id)
-        #expect(expense.name == draft.name)
+        #expect(expense.name == "Lunch")
         #expect(expense.amount == amount)
         #expect(expense.category == draft.category)
         #expect(expense.date == draft.date)
@@ -93,7 +93,7 @@ struct ExpenseEntryStoreTests {
         let rule = try #require(reader.fetch(FetchDescriptor<RecurringExpenseRule>()).first)
         #expect(commits == 1)
         #expect(expense.id == id)
-        #expect(rule.name == draft.name)
+        #expect(rule.name == "Lunch")
         #expect(rule.amount == draft.amount)
         #expect(rule.note == draft.note)
         #expect(rule.category == draft.category)

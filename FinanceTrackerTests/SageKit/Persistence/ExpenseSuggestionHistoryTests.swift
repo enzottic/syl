@@ -6,6 +6,20 @@ import Testing
 @Suite("Expense suggestion history")
 struct ExpenseSuggestionHistoryTests {
     @Test @MainActor
+    func matchesNamesSavedWithATrailingSpace() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let context = container.mainContext
+        let now = Date.now
+        context.insert(Expense(name: "Coffee ", amount: 4, date: now, tags: [.dining]))
+        context.insert(Expense(name: "Coffee", amount: 5, date: now.addingTimeInterval(-60)))
+        try context.save()
+
+        #expect(try ExpenseSuggestionHistory.newestMatch(for: "coffee", requiringTag: true, in: context)?.amount == 4)
+        #expect(try ExpenseSuggestionHistory.newestMatch(for: "coffee", in: context)?.amount == 4)
+        #expect(try ExpenseSuggestionHistory.recentDistinctMatches(for: "coffee", limit: 3, in: context).count == 1)
+    }
+
+    @Test @MainActor
     func pagesPastRepeatedNamesToFindNewestDistinctMatches() throws {
         let container = try SageModelContainer.make(for: .test)
         let context = container.mainContext
