@@ -122,11 +122,13 @@ struct EditRecurringRuleSheet: View {
         let expenseAmount: Double
         do {
             expenseAmount = try draft.validate(currencyCode: config.ledgerCurrencyCode, preserving: rule.amount)
-            if draft.date != rule.startDate || draft.recurrenceFrequency != rule.frequency {
-                guard scheduleConfirmed else {
-                    showScheduleConfirmation = true
-                    return
-                }
+            let changesSchedule = draft.date != rule.startDate || draft.recurrenceFrequency != rule.frequency
+            guard !changesSchedule || scheduleConfirmed else {
+                showScheduleConfirmation = true
+                return
+            }
+            try RecurringExpenseService(modelContext: modelContext).recordDueExpenses(for: rule)
+            if changesSchedule {
                 let ruleID = rule.id
                 let existingExpenses = try modelContext.fetch(FetchDescriptor<Expense>(
                     predicate: #Predicate { $0.recurringExpenseId == ruleID }
@@ -136,6 +138,7 @@ struct EditRecurringRuleSheet: View {
                                       in: .current, after: .now, existingExpenses: existingExpenses)
             }
         } catch {
+            modelContext.rollback()
             errorMessage = error.localizedDescription
             return
         }

@@ -69,6 +69,17 @@ final class RecurringExpenseService {
         }
     }
 
+    /// Records what a rule already owes before it changes or is deleted. The caller saves.
+    func recordDueExpenses(for rule: RecurringExpenseRule, through date: Date = .now, calendar: Calendar = .current) throws {
+        let ruleID = rule.id
+        let expenses = try modelContext.fetch(FetchDescriptor<Expense>(predicate: #Predicate { $0.recurringExpenseId == ruleID }))
+        var existingKeys = Set(expenses.compactMap {
+            $0.recurringOccurrenceKey
+                ?? RecurringExpenseOccurrence.safeKey(ruleID: ruleID, scheduledDate: $0.recurringScheduledDate ?? $0.date)
+        })
+        _ = generateExpenses(for: rule, through: date, calendar: calendar, existingKeys: &existingKeys)
+    }
+
     private func generateExpenses(
         for rule: RecurringExpenseRule,
         through date: Date,

@@ -61,8 +61,9 @@ struct RecurringExpensesSettingsSection: View {
         .alert("Delete Recurring Rule?", isPresented: $ruleToDelete.isPresent(), presenting: ruleToDelete) { rule in
             Button("Delete Rule", role: .destructive) {
                 ruleToDelete = nil
-                modelContext.delete(rule)
                 do {
+                    try RecurringExpenseService(modelContext: modelContext).recordDueExpenses(for: rule)
+                    modelContext.delete(rule)
                     try modelContext.save()
                     router.showToast(SageToast(message: "Expense Recurrence Rule Deleted", kind: .success))
                 } catch {

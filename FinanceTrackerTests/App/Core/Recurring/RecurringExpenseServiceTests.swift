@@ -5,6 +5,37 @@ import Testing
 
 @Suite("Recurring expense service")
 struct RecurringExpenseServiceTests {
+    @Test(arguments: ["edit", "delete"]) @MainActor
+    func overdueExpensesAreRecordedBeforeARuleChanges(change: String) throws {
+        let container = try SageModelContainer.make(for: .test)
+        let context = container.mainContext
+        let calendar = utcCalendar()
+        let start = try #require(calendar.date(from: DateComponents(year: 2026, month: 8, day: 10, hour: 12)))
+        let now = start.addingTimeInterval(2.5 * 86_400)
+        let rule = RecurringExpenseRule(name: "Coffee", amount: 5, note: "", category: .wants, frequency: .daily,
+                                        startDate: start, lastGeneratedDate: start, recurrenceTimeZoneIdentifier: "GMT")
+        context.insert(rule)
+        // An older version recorded this one without an occurrence key.
+        context.insert(Expense(name: "Coffee", amount: 5, date: start.addingTimeInterval(86_400), recurringExpenseId: rule.id))
+
+        let service = RecurringExpenseService(modelContext: context)
+        try service.recordDueExpenses(for: rule, through: now)
+        if change == "delete" {
+            context.delete(rule)
+        } else {
+            let recorded = try context.fetch(FetchDescriptor<Expense>())
+            try rule.editSchedule(startDate: start.addingTimeInterval(30 * 86_400), frequency: .weekly, endDate: nil,
+                                  in: try #require(TimeZone(identifier: "GMT")), after: now, existingExpenses: recorded)
+            rule.amount = 8
+        }
+        try context.save()
+        try service.generateAllExpenses(through: now)
+
+        let expenses = try context.fetch(FetchDescriptor<Expense>(sortBy: [SortDescriptor(\.date)]))
+        #expect(expenses.map(\.date) == [start.addingTimeInterval(86_400), start.addingTimeInterval(2 * 86_400)])
+        #expect(expenses.allSatisfy { $0.amount == 5 })
+    }
+
     @Test @MainActor
     func ruleRecordsABillDueLaterOnItsEndDay() throws {
         let container = try SageModelContainer.make(for: .test)
