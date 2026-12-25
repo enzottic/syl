@@ -41,14 +41,6 @@ public enum SageSchemaV9: VersionedSchema {
             self.recurringExpenseId = recurringExpenseId
             self.recurringOccurrenceKey = recurringOccurrenceKey
             self.account = account
-            backfillRecurringScheduledDate()
-        }
-
-        public func backfillRecurringScheduledDate() {
-            guard recurringScheduledDate == nil, let ruleID = recurringExpenseId else { return }
-            recurringScheduledDate = recurringOccurrenceKey.flatMap {
-                RecurringExpenseOccurrence.scheduledDate(forKey: $0, ruleID: ruleID)
-            } ?? date
         }
     }
 
@@ -68,14 +60,7 @@ public enum SageSchemaV9: VersionedSchema {
         @Relationship public var taggedExpenses: [Expense]?
         @Relationship public var taggedRecurringRules: [RecurringExpenseRule]?
 
-        public init(id: UUID = UUID(), name: String, uiColor: UIColor, emoji: String, symbolName: String? = nil, budget: Double? = nil) {
-            self.id = id
-            self.name = name
-            self.uiColor = uiColor
-            self.emoji = emoji
-            self.symbolName = symbolName
-            self.budget = budget
-        }
+        init() {}
     }
 
     public enum RecurrenceFrequency: String, Codable, CaseIterable {
@@ -108,19 +93,7 @@ public enum SageSchemaV9: VersionedSchema {
         /// A durable forward-only boundary, independent of a potentially stale CloudKit cursor.
         public var recurrenceEffectiveDate: Date? = nil
 
-        public init(name: String, amount: Double, note: String, category: ExpenseCategory, tag: ExpenseTag? = nil, tags: [ExpenseTag]? = nil, frequency: RecurrenceFrequency, startDate: Date, endDate: Date? = nil, lastGeneratedDate: Date? = nil, recurrenceTimeZoneIdentifier: String? = TimeZone.current.identifier) {
-            self.id = UUID()
-            self.name = name
-            self.amount = amount
-            self.note = note
-            self.category = category
-            self.tags = tags ?? tag.map { [$0] } ?? []
-            self.frequency = frequency
-            self.startDate = startDate
-            self.endDate = endDate
-            self.lastGeneratedDate = lastGeneratedDate
-            self.recurrenceTimeZoneIdentifier = recurrenceTimeZoneIdentifier
-        }
+        init() {}
     }
 
     @Model
@@ -137,10 +110,6 @@ public enum SageSchemaV9: VersionedSchema {
             case other = "Other"
         }
 
-        public init(id: UUID, name: String, type: AccountType) {
-            self.id = id
-            self.name = name
-            self.type = type
-        }
+        init() {}
     }
 }
