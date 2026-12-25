@@ -175,6 +175,22 @@ struct ExpenseBatchTests {
         #expect(try store.fetchExpenses().count == 2)
     }
 
+    @Test(arguments: [
+        ("2026-12-24T10:00:00Z", 0), ("2026-12-24T10:00Z", 0), ("2026-12-24T10:00:00.000Z", 0),
+        ("2026-12-24T10:00-07:00", 7), ("2026-12-24T10:00:00", 7), ("2026-12-24T10:00", 7), ("2026-12-24T10:00:00.000", 7)
+    ])
+    func datesMayOmitSecondsAndUseLocalTimeWithoutAnOffset(raw: String, hoursBehindUTC: Double) throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Denver"))
+        let tenUTC = Date(timeIntervalSince1970: 1_798_106_400)
+        #expect(ExpenseBatchValidation.parseDate(raw, calendar: calendar) == tenUTC + hoursBehindUTC * 3_600)
+    }
+
+    @Test(arguments: ["2026-12-24T", "2026-12-24T25:00", "2026-12-24 at noon", "2026-02-30T10:00"])
+    func malformedDatesAreRejected(raw: String) {
+        #expect(ExpenseBatchValidation.parseDate(raw) == nil)
+    }
+
     @Test @MainActor
     func infersCategoryAndSmartTagFromHistoryInBatch() async throws {
         let container = try SageModelContainer.make(for: .test)
