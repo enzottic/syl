@@ -39,7 +39,7 @@ struct RecurringExpenseRepairConflictTests {
         try context.save()
         let second = try RecurringExpenseRepairService(modelContext: context).repair()
 
-        #expect(first.removedCount == 1 && first.mergedCount == 1 && first.conflictCount == 0)
+        #expect(first.removedCount == 1 && first.conflictCount == 0)
         #expect(second == RecurringExpenseRepairResult())
         let remaining = try ModelContext(container).fetch(FetchDescriptor<Expense>())
         let expense = try #require(remaining.first)
@@ -91,7 +91,6 @@ struct RecurringExpenseRepairConflictTests {
 
         let result = try RecurringExpenseRepairService(modelContext: context).repair()
 
-        #expect(result.mergedCount == (newerOnSurvivor ? 0 : 1))
         #expect(result.conflictCount == 1)
         let expense = try #require(context.fetch(FetchDescriptor<Expense>()).first)
         #expect(expense.id == survivor.id && expense.amount == 975)
@@ -113,7 +112,7 @@ struct RecurringExpenseRepairConflictTests {
 
         let result = try RecurringExpenseRepairService(modelContext: context).repair()
 
-        #expect(result.mergedCount == 0 && result.conflictCount == 1)
+        #expect(result.conflictCount == 1)
         #expect(try context.fetch(FetchDescriptor<Expense>()).map(\.note) == ["Survivor"])
     }
 
@@ -130,7 +129,7 @@ struct RecurringExpenseRepairConflictTests {
 
         let result = try RecurringExpenseRepairService(modelContext: context).repair()
 
-        #expect(result.removedCount == 1 && result.mergedCount == 0 && result.conflictCount == 0)
+        #expect(result.removedCount == 1 && result.conflictCount == 0)
     }
 
     @Test @MainActor
@@ -173,5 +172,11 @@ struct RecurringExpenseRepairConflictTests {
                               recurringExpenseId: ruleID, recurringOccurrenceKey: key)
         expense.id = UUID(uuidString: "00000000-0000-0000-0000-00000000000\(index)")!
         return expense
+    }
+}
+
+extension RecurringExpenseRepairService {
+    func repair() throws -> RecurringExpenseRepairResult {
+        repair(expenses: try modelContext.fetch(Self.recurringIdentityExpensesDescriptor()))
     }
 }

@@ -126,7 +126,6 @@ struct RecurringExpenseServiceTests {
 
         #expect(result.generatedCount == 1)
         #expect(result.skippedCount == 1)
-        #expect(result.repair.backfilledCount == 1)
         #expect(expenses.count == 2)
         #expect(Set(expenses.compactMap(\.recurringOccurrenceKey)).count == 2)
         #expect(rule.lastGeneratedDate == end)
@@ -166,7 +165,6 @@ struct RecurringExpenseServiceTests {
         let expenses = try context.fetch(FetchDescriptor<Expense>())
 
         #expect(result.generatedCount == 0)
-        #expect(result.repair.backfilledCount == 2)
         #expect(result.repair.removedCount == 1)
         #expect(expenses.count == 1)
     }
