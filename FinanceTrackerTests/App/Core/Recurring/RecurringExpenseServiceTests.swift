@@ -553,6 +553,37 @@ struct RecurringExpenseServiceTests {
         #expect(expense.name == "Edited history")
     }
 
+    @Test(arguments: [
+        // Due on the 5th from October, then edited during November.
+        (editedOn: 4, starts: ["10-20"], expected: ["10-05", "11-20", "12-20"]),
+        (editedOn: 4, starts: ["10-31"], expected: ["10-05", "11-30", "12-31"]),
+        (editedOn: 4, starts: ["11-20"], expected: ["10-05", "11-20", "12-20"]),
+        (editedOn: 4, starts: ["10-02", "10-20"], expected: ["10-05", "11-20", "12-20"]),
+        // The new day has already passed, and edits never backfill.
+        (editedOn: 4, starts: ["10-02"], expected: ["10-05", "12-02"]),
+        // November was already recorded.
+        (editedOn: 6, starts: ["10-20"], expected: ["10-05", "11-05", "12-20"]),
+    ]) @MainActor
+    func monthlyScheduleEditRecordsEachMonthOnce(editedOn: Int, starts: [String], expected: [String]) throws {
+        func date(_ monthAndDay: String) throws -> Date { try Date("2026-\(monthAndDay)T12:00:00Z", strategy: .iso8601) }
+        let container = try SageModelContainer.make(for: .test)
+        let context = container.mainContext
+        let rule = RecurringExpenseRule(name: "Rent", amount: 900, note: "", category: .needs, frequency: .monthly,
+                                        startDate: try date("10-05"), recurrenceTimeZoneIdentifier: "GMT")
+        context.insert(rule)
+        let service = RecurringExpenseService(modelContext: context)
+        let today = try date(String(format: "11-%02d", editedOn))
+        try service.generateAllExpenses(through: today)
+
+        for start in starts {
+            try rule.editSchedule(startDate: date(start), frequency: .monthly, endDate: nil, in: utcCalendar().timeZone,
+                                  after: today, existingExpenses: context.fetch(FetchDescriptor<Expense>()))
+        }
+        try service.generateAllExpenses(through: date("12-31"))
+
+        #expect(try context.fetch(FetchDescriptor<Expense>()).map(\.date).sorted() == expected.map(date))
+    }
+
     @Test @MainActor
     func scheduleEditHonorsFutureStartAndRejectsInvalidEndWithoutMutation() throws {
         let now = Date(timeIntervalSince1970: 1_800_000_000)

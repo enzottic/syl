@@ -76,7 +76,7 @@ public nonisolated struct RecurringExpenseSchedule {
         let targetDay: Date?
         switch rule.frequency {
         case .monthly:
-            guard let month = calendar.dateInterval(of: .month, for: date)?.start,
+            guard let month = startOfMonth(containing: date),
                   let nextMonth = calendar.date(byAdding: .month, value: 1, to: month),
                   let days = calendar.range(of: .day, in: .month, for: nextMonth) else { return nil }
             let day = min(calendar.component(.day, from: rule.startDate), days.count)
@@ -113,6 +113,10 @@ public nonisolated struct RecurringExpenseSchedule {
         return bounded(next)
     }
 
+    func startOfMonth(containing date: Date) -> Date? {
+        calendar.dateInterval(of: .month, for: date)?.start
+    }
+
     private func bounded(_ date: Date) -> Date? {
         guard rule.endDate.map({ date <= $0 }) ?? true else { return nil }
         return date
@@ -135,10 +139,12 @@ extension RecurringExpenseRule {
         guard endDate.map({ $0 >= startDate }) ?? true else {
             throw RecurringScheduleEditError.endBeforeStart
         }
+        let lastRecorded = latestRecordedOccurrence(in: existingExpenses)
         enableFixedSchedule(in: timeZone, after: date, existingExpenses: existingExpenses)
         self.startDate = startDate
         self.frequency = frequency
         self.endDate = endDate
+        keepUpcomingOccurrenceInBoundaryMonth(lastRecorded: lastRecorded)
         // The old cursor contributes to the boundary, not the new cadence.
         lastGeneratedDate = nil
     }
@@ -146,8 +152,25 @@ extension RecurringExpenseRule {
     /// Requires confirmation. The boundary can't move behind the old cursor, a previous
     /// conversion, or any recorded occurrence, even if the expense was moved.
     public nonisolated func enableFixedSchedule(in timeZone: TimeZone, after date: Date, existingExpenses: [Expense]) {
-        var boundary = max(date, lastGeneratedDate ?? date)
-        boundary = max(boundary, recurrenceEffectiveDate ?? boundary)
+        recurrenceEffectiveDate = [date, recurrenceEffectiveDate, latestRecordedOccurrence(in: existingExpenses)]
+            .compactMap(\.self).max()
+        recurrenceTimeZoneIdentifier = timeZone.identifier
+    }
+
+    /// A monthly boundary rules out the rest of its month. When nothing was recorded that month
+    /// and the new day is still ahead, end the boundary with the previous month instead.
+    private nonisolated func keepUpcomingOccurrenceInBoundaryMonth(lastRecorded: Date?) {
+        guard frequency == .monthly, let boundary = recurrenceEffectiveDate, startDate <= boundary else { return }
+        let schedule = RecurringExpenseSchedule(rule: self)
+        guard let month = schedule.startOfMonth(containing: boundary),
+              lastRecorded.map({ $0 < month }) ?? true else { return }
+        let previousMonthEnd = month.addingTimeInterval(-1)
+        guard let upcoming = schedule.nextOccurrence(after: previousMonthEnd), upcoming > boundary else { return }
+        recurrenceEffectiveDate = previousMonthEnd
+    }
+
+    private nonisolated func latestRecordedOccurrence(in existingExpenses: [Expense]) -> Date? {
+        var latest = lastGeneratedDate
         let prefix = "v1:\(id.uuidString.lowercased()):"
         for expense in existingExpenses where expense.recurringExpenseId == id {
             let scheduledDate: Date
@@ -157,9 +180,8 @@ extension RecurringExpenseRule {
             } else {
                 scheduledDate = expense.recurringScheduledDate ?? expense.date
             }
-            boundary = max(boundary, scheduledDate)
+            latest = max(latest ?? scheduledDate, scheduledDate)
         }
-        recurrenceEffectiveDate = boundary
-        recurrenceTimeZoneIdentifier = timeZone.identifier
+        return latest
     }
 }
