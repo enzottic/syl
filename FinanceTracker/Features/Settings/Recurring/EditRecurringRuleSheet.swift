@@ -102,6 +102,9 @@ struct EditRecurringRuleSheet: View {
         .interactiveDismissDisabled(hasChanges)
     }
 
+    /// The picker shows only a day, so include every bill due on it.
+    private var lastMoment: Date? { hasEndDate ? Calendar.current.endOfDay(for: endDate) : nil }
+
     private var hasChanges: Bool {
         draft.hasChanges || (hasEndDate ? endDate : nil) != rule.endDate
     }
@@ -111,7 +114,7 @@ struct EditRecurringRuleSheet: View {
     }
 
     private func saveChanges(scheduleConfirmed: Bool = false) {
-        guard !hasEndDate || endDate >= draft.date else {
+        guard lastMoment.map({ $0 >= draft.date }) ?? true else {
             errorMessage = "End date must be on or after the start date."
             return
         }
@@ -129,7 +132,7 @@ struct EditRecurringRuleSheet: View {
                     predicate: #Predicate { $0.recurringExpenseId == ruleID }
                 ))
                 try rule.editSchedule(startDate: draft.date, frequency: draft.recurrenceFrequency,
-                                      endDate: hasEndDate ? endDate : nil,
+                                      endDate: lastMoment,
                                       in: .current, after: .now, existingExpenses: existingExpenses)
             }
         } catch {
@@ -142,7 +145,7 @@ struct EditRecurringRuleSheet: View {
         rule.note = draft.note
         rule.category = draft.category
         rule.tags = draft.tags
-        rule.endDate = hasEndDate ? endDate : nil
+        rule.endDate = lastMoment
 
         do {
             try modelContext.save()
