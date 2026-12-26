@@ -8,16 +8,18 @@ struct AcceptSplitSheet: View {
     let split: ExpenseSplit
 
     var body: some View {
-        AcceptSplitSteps(acceptance: SplitAcceptance(
+        AcceptSplitSteps(
             split: split, ledgerCurrencyCode: config.ledgerCurrencyCode,
-            store: ExpenseStore(modelContainer: modelContext.container)
-        ))
+            draft: ExpenseEntryDraft(split: split, store: ExpenseStore(modelContainer: modelContext.container))
+        )
         // Start over if another device changes the currency, so an entered amount is never read in the new one.
         .id(config.ledgerCurrencyCode)
     }
 }
 
 private struct AcceptSplitSteps: View {
+    private enum Step: Int { case share, amount, confirm }
+
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -25,18 +27,41 @@ private struct AcceptSplitSteps: View {
     @Environment(AppRouter.self) private var appRouter
     @Query(sort: \ExpenseTag.name) private var allTags: [ExpenseTag]
 
-    @State private var acceptance: SplitAcceptance
-    @State private var currentStep: SplitAcceptance.Step
+    let split: ExpenseSplit
+    let ledgerCurrencyCode: String
+
+    @State private var draft: ExpenseEntryDraft
+    @State private var share: ExpenseSplit.Share?
+    @State private var selectedStep: Step?
     @State private var isChangingStep = false
     @State private var isFinished = false
     @State private var errorMessage: String?
     @State private var aiSuggestedTagID: UUID?
     @State private var showDiscardConfirmation = false
 
-    init(acceptance: SplitAcceptance) {
-        _acceptance = State(initialValue: acceptance)
-        _currentStep = State(initialValue: acceptance.steps[0])
+    init(split: ExpenseSplit, ledgerCurrencyCode: String, draft: ExpenseEntryDraft) {
+        self.split = split
+        self.ledgerCurrencyCode = ledgerCurrencyCode
+        _draft = State(initialValue: draft)
+        _share = State(initialValue: split.shares.count == 1 ? split.shares.first : nil)
     }
+
+    private var steps: [Step] {
+        var steps: [Step] = []
+        if split.shares.count > 1 { steps.append(.share) }
+        if needsAmount { steps.append(.amount) }
+        return steps + [.confirm]
+    }
+
+    private var currentStep: Step { selectedStep ?? steps[0] }
+
+    private var ledgerAmount: Double? {
+        share.flatMap { split.ledgerAmount(of: $0, ledgerCurrencyCode: ledgerCurrencyCode) }
+    }
+
+    private var needsAmount: Bool { share != nil && ledgerAmount == nil }
+
+    private var hasChanges: Bool { draft.hasChosenCategoryOrTags || (needsAmount && draft.amount != nil) }
 
     var body: some View {
         SteppedSheet(step: currentStep.rawValue, onDismissAttempt: requestDismissal) {
@@ -54,12 +79,12 @@ private struct AcceptSplitSteps: View {
                 isPrimaryDisabled: !canAdvance,
                 onPrimary: advanceStep,
                 backIdentifier: "expense-back-button",
-                onBack: currentStep == acceptance.steps.first ? nil : { changeStep(by: -1) }
+                onBack: currentStep == steps.first ? nil : { changeStep(by: -1) }
             )
         }
         .disabled(isFinished)
         .allowsHitTesting(!isChangingStep)
-        .interactiveDismissDisabled(acceptance.hasChanges)
+        .interactiveDismissDisabled(hasChanges)
         .confirmationDialog("Discard expense?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
             Button("Discard Expense", role: .destructive) { dismiss() }
                 .accessibilityIdentifier("discard-expense-button")
@@ -69,15 +94,16 @@ private struct AcceptSplitSteps: View {
             Text("The details you've entered will be lost.")
         }
         .errorAlert("Expense", message: $errorMessage)
-        .onChange(of: allTags.map(\.id), initial: true) { acceptance.draft.dropDeletedTags(keeping: allTags) }
-        .onChange(of: acceptance.draft.tags) { _, tags in
+        .onChange(of: share, initial: true) { draft.amount = ledgerAmount }
+        .onChange(of: allTags.map(\.id), initial: true) { draft.dropDeletedTags(keeping: allTags) }
+        .onChange(of: draft.tags) { _, tags in
             if !tags.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
         }
         .task {
             guard let suggestion = await TagSuggestionService().suggestTag(
-                forExpenseNamed: acceptance.draft.name, tags: allTags, in: modelContext, mode: config.smartTaggingMode
-            ), !Task.isCancelled, acceptance.draft.acceptsTagSuggestion else { return }
-            acceptance.draft.applySuggestedTag(suggestion.tag)
+                forExpenseNamed: draft.name, tags: allTags, in: modelContext, mode: config.smartTaggingMode
+            ), !Task.isCancelled, draft.acceptsTagSuggestion else { return }
+            draft.applySuggestedTag(suggestion.tag)
             aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
     }
@@ -85,20 +111,28 @@ private struct AcceptSplitSteps: View {
     @ViewBuilder private var pageContent: some View {
         switch currentStep {
         case .share:
-            SplitSharePage(acceptance: $acceptance)
+            SplitSharePage(split: split, selection: $share)
         case .amount:
-            ExpenseAmountPage(amount: $acceptance.draft.amount, title: acceptance.amountQuestion,
-                              explanation: acceptance.amountExplanation, allowsRefund: false, onSubmit: advanceStep)
+            if let share {
+                ExpenseAmountPage(
+                    amount: $draft.amount, title: ExpenseSplit.amountQuestion(ledgerCurrencyCode: ledgerCurrencyCode),
+                    explanation: split.amountExplanation(for: share, ledgerCurrencyCode: ledgerCurrencyCode),
+                    allowsRefund: false, onSubmit: advanceStep
+                )
+            }
         case .confirm:
-            SplitConfirmationPage(acceptance: $acceptance, allTags: allTags, aiSuggestedTagID: aiSuggestedTagID)
+            if let share {
+                SplitConfirmationPage(draft: $draft, shareDescription: split.description(of: share),
+                                      allTags: allTags, aiSuggestedTagID: aiSuggestedTagID)
+            }
         }
     }
 
     private var canAdvance: Bool {
         switch currentStep {
-        case .share: acceptance.share != nil
-        case .amount: acceptance.isAmountValid
-        case .confirm: true
+        case .share: share != nil
+        case .amount, .confirm:
+            MonetaryAmount.isValid(draft.amount ?? 0, currencyCode: ledgerCurrencyCode, requiresPositive: true)
         }
     }
 
@@ -108,12 +142,11 @@ private struct AcceptSplitSteps: View {
     }
 
     private func changeStep(by offset: Int) {
-        let steps = acceptance.steps
         guard !isChangingStep, let index = steps.firstIndex(of: currentStep),
               steps.indices.contains(index + offset) else { return }
         isChangingStep = true
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
-            currentStep = steps[index + offset]
+            selectedStep = steps[index + offset]
         } completion: {
             isChangingStep = false
         }
@@ -121,13 +154,15 @@ private struct AcceptSplitSteps: View {
 
     private func requestDismissal() {
         guard !isFinished else { return }
-        if acceptance.hasChanges { showDiscardConfirmation = true } else { dismiss() }
+        if hasChanges { showDiscardConfirmation = true } else { dismiss() }
     }
 
     private func save() {
+        guard let share else { return }
         do {
             // Not donated to Siri, which could suggest it again and add a second copy.
-            try acceptance.save(in: ExpenseStore(modelContainer: modelContext.container))
+            try ExpenseStore(modelContainer: modelContext.container)
+                .save(draft, id: share.id, currencyCode: ledgerCurrencyCode)
             finish("Expense saved")
         } catch ExpenseStore.WriteError.expenseAlreadyAdded {
             finish("Already added")

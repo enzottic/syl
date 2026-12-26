@@ -4,7 +4,8 @@ import SwiftUI
 struct SplitSharePage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Binding var acceptance: SplitAcceptance
+    let split: ExpenseSplit
+    @Binding var selection: ExpenseSplit.Share?
 
     var body: some View {
         VStack(spacing: 20) {
@@ -12,7 +13,7 @@ struct SplitSharePage: View {
                 Text("Which share is yours?")
                     .font(.title2.bold())
                     .accessibilityAddTraits(.isHeader)
-                Text(acceptance.summary)
+                Text(split.summary)
                     .font(.subheadline)
                     .foregroundStyle(DashboardCardStyle.secondary)
             }
@@ -20,19 +21,19 @@ struct SplitSharePage: View {
             .frame(maxWidth: .infinity)
 
             VStack(spacing: 10) {
-                ForEach(acceptance.split.shares, content: shareButton)
+                ForEach(split.shares, content: shareButton)
             }
-            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: acceptance.share)
-            .sensoryFeedback(.selection, trigger: acceptance.share)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: selection)
+            .sensoryFeedback(.selection, trigger: selection)
         }
     }
 
     private func shareButton(_ share: ExpenseSplit.Share) -> some View {
-        let isSelected = acceptance.share == share
+        let isSelected = selection == share
         let shape = RoundedRectangle(cornerRadius: 18)
         let name = share.name.plainText
         return Button {
-            acceptance.share = share
+            selection = share
         } label: {
             HStack(spacing: 12) {
                 Text(name.prefix(1).localizedUppercase)
@@ -47,7 +48,7 @@ struct SplitSharePage: View {
                         .lineLimit(3)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(acceptance.split.currencyString(share.amount))
+                    Text(split.currencyString(share.amount))
                         .monospacedDigit()
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)

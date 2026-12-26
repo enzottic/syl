@@ -77,9 +77,20 @@ final class AcceptSplitTests: XCTestCase {
     }
 
     func testAnotherCurrencyAsksForTheAmount() throws {
-        app.open(try link(currencyCode: "EUR", people: ["Sam"]))
+        app.open(try link(currencyCode: "EUR", people: ["Sam", "Alex"]))
+        XCTAssertTrue(share("Sam").waitForExistence(timeout: 10))
+        share("Sam").tap()
+        next.tap()
         let amount = app.descendants(matching: .any)["expense-amount-field"].firstMatch
-        XCTAssertTrue(amount.waitForExistence(timeout: 10))
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
+        app.buttons["5"].firstMatch.tap()
+        XCTAssertTrue(next.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+
+        app.buttons["expense-back-button"].tap()
+        XCTAssertTrue(share("Alex").wait(for: \.isHittable, toEqual: true, timeout: 5))
+        share("Alex").tap()
+        next.tap()
+        XCTAssertTrue(amount.waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '€28.50'")).firstMatch.exists)
         XCTAssertFalse(next.isEnabled)
         for digit in ["3", "1", "0", "0"] { app.buttons[digit].firstMatch.tap() }

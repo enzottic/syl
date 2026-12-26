@@ -9,10 +9,10 @@ struct AcceptSplitView: View {
     let split: ExpenseSplit
 
     var body: some View {
-        AcceptSplitForm(acceptance: SplitAcceptance(
+        AcceptSplitForm(
             split: split, ledgerCurrencyCode: config.ledgerCurrencyCode,
-            store: ExpenseStore(modelContainer: modelContext.container)
-        ))
+            draft: ExpenseEntryDraft(split: split, store: ExpenseStore(modelContainer: modelContext.container))
+        )
         // Start over if another device changes the currency, so an entered amount is never read in the new one.
         .id(config.ledgerCurrencyCode)
     }
@@ -25,38 +25,59 @@ private struct AcceptSplitForm: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \ExpenseTag.name) private var allTags: [ExpenseTag]
 
-    @State private var acceptance: SplitAcceptance
+    let split: ExpenseSplit
+    let ledgerCurrencyCode: String
+
+    @State private var draft: ExpenseEntryDraft
+    @State private var share: ExpenseSplit.Share?
     @State private var amountText = ""
     @State private var isFinished = false
     @State private var errorMessage: String?
     @State private var aiSuggestedTagID: UUID?
     @State private var showDiscardConfirmation = false
 
-    init(acceptance: SplitAcceptance) {
-        _acceptance = State(initialValue: acceptance)
+    init(split: ExpenseSplit, ledgerCurrencyCode: String, draft: ExpenseEntryDraft) {
+        self.split = split
+        self.ledgerCurrencyCode = ledgerCurrencyCode
+        _draft = State(initialValue: draft)
+        _share = State(initialValue: split.shares.count == 1 ? split.shares.first : nil)
     }
 
-    private var canSave: Bool { acceptance.share != nil && acceptance.isAmountValid && !isFinished }
+    private var ledgerAmount: Double? {
+        share.flatMap { split.ledgerAmount(of: $0, ledgerCurrencyCode: ledgerCurrencyCode) }
+    }
+
+    private var needsAmount: Bool { share != nil && ledgerAmount == nil }
+
+    private var isAmountValid: Bool {
+        MonetaryAmount.isValid(draft.amount ?? 0, currencyCode: ledgerCurrencyCode, requiresPositive: true)
+    }
+
+    private var hasChanges: Bool { draft.hasChosenCategoryOrTags || (needsAmount && draft.amount != nil) }
+
+    private var canSave: Bool { share != nil && isAmountValid && !isFinished }
 
     var body: some View {
         Form {
             Section {
-                if acceptance.split.shares.count > 1 { sharePicker }
-                LabeledContent("Name") { Text(acceptance.draft.name) }
-                LabeledContent("Date") { Text(acceptance.draft.date, format: .dateTime.year().month().day()) }
+                if split.shares.count > 1 { sharePicker }
+                LabeledContent("Name") { Text(draft.name) }
+                LabeledContent("Date") { Text(draft.date, format: .dateTime.year().month().day()) }
                 amountRow
-                Picker("Category", selection: $acceptance.draft.category) {
+                Picker("Category", selection: $draft.category) {
                     ForEach(ExpenseCategory.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
                 .pickerStyle(.segmented)
             } header: {
-                Text(acceptance.summary)
+                Text(split.summary)
             } footer: {
-                if acceptance.needsAmount { Text(acceptance.amountExplanation) }
+                if needsAmount, let share {
+                    Text(split.amountExplanation(for: share, ledgerCurrencyCode: ledgerCurrencyCode))
+                }
             }
 
             Section {
-                TagPicker(tags: allTags, selectedTags: $acceptance.draft.tags, aiSuggestedTagID: aiSuggestedTagID)
+                TagPicker(tags: allTags, selectedTags: $draft.tags, aiSuggestedTagID: aiSuggestedTagID)
             }
         }
         .formStyle(.grouped)
@@ -81,28 +102,31 @@ private struct AcceptSplitForm: View {
             Text("The details you've entered will be lost.")
         }
         .errorAlert("Expense", message: $errorMessage)
-        .onChange(of: acceptance.share) { amountText = "" }
-        .onChange(of: amountText) { _, text in
-            if acceptance.needsAmount { acceptance.draft.amount = AmountInput.parse(text) }
+        .onChange(of: share, initial: true) {
+            amountText = ""
+            draft.amount = ledgerAmount
         }
-        .onChange(of: allTags.map(\.id), initial: true) { acceptance.draft.dropDeletedTags(keeping: allTags) }
-        .onChange(of: acceptance.draft.tags) { _, tags in
+        .onChange(of: amountText) { _, text in
+            if needsAmount { draft.amount = AmountInput.parse(text) }
+        }
+        .onChange(of: allTags.map(\.id), initial: true) { draft.dropDeletedTags(keeping: allTags) }
+        .onChange(of: draft.tags) { _, tags in
             if !tags.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
         }
         .task {
             guard let suggestion = await TagSuggestionService().suggestTag(
-                forExpenseNamed: acceptance.draft.name, tags: allTags, in: modelContext, mode: config.smartTaggingMode
-            ), !Task.isCancelled, acceptance.draft.acceptsTagSuggestion else { return }
-            acceptance.draft.applySuggestedTag(suggestion.tag)
+                forExpenseNamed: draft.name, tags: allTags, in: modelContext, mode: config.smartTaggingMode
+            ), !Task.isCancelled, draft.acceptsTagSuggestion else { return }
+            draft.applySuggestedTag(suggestion.tag)
             aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
     }
 
     private var sharePicker: some View {
-        Picker("Which share is yours?", selection: $acceptance.share) {
+        Picker("Which share is yours?", selection: $share) {
             Text("Choose").tag(ExpenseSplit.Share?.none)
-            ForEach(acceptance.split.shares) { share in
-                Text(verbatim: "\(share.name.plainText) – \(acceptance.split.currencyString(share.amount))")
+            ForEach(split.shares) { share in
+                Text(verbatim: "\(share.name.plainText) – \(split.currencyString(share.amount))")
                     .tag(ExpenseSplit.Share?.some(share))
             }
         }
@@ -110,31 +134,33 @@ private struct AcceptSplitForm: View {
     }
 
     @ViewBuilder private var amountRow: some View {
-        if acceptance.needsAmount {
-            TextField("Amount (\(acceptance.ledgerCurrencyCode))", text: $amountText, prompt: Text(verbatim: "0.00"))
+        if needsAmount {
+            TextField("Amount (\(ledgerCurrencyCode))", text: $amountText, prompt: Text(verbatim: "0.00"))
                 .monospacedDigit()
                 .accessibilityIdentifier("expense-amount-field")
-            if !amountText.isEmpty, !acceptance.isAmountValid {
+            if !amountText.isEmpty, !isAmountValid {
                 Text(MonetaryAmount.validationMessage)
                     .font(.caption)
                     .foregroundStyle(.red)
             }
-        } else if let amount = acceptance.draft.amount {
+        } else if let amount = draft.amount {
             LabeledContent("Amount") {
-                Text(amount.currencyString(code: acceptance.ledgerCurrencyCode)).monospacedDigit()
+                Text(amount.currencyString(code: ledgerCurrencyCode)).monospacedDigit()
             }
         }
     }
 
     private func requestDismissal() {
         guard !isFinished else { return }
-        if acceptance.hasChanges { showDiscardConfirmation = true } else { dismiss() }
+        if hasChanges { showDiscardConfirmation = true } else { dismiss() }
     }
 
     private func save() {
+        guard let share else { return }
         do {
             // Not donated to Siri, which could suggest it again and add a second copy.
-            try acceptance.save(in: ExpenseStore(modelContainer: modelContext.container))
+            try ExpenseStore(modelContainer: modelContext.container)
+                .save(draft, id: share.id, currencyCode: ledgerCurrencyCode)
             finish("Expense saved")
         } catch ExpenseStore.WriteError.expenseAlreadyAdded {
             finish("Already added")

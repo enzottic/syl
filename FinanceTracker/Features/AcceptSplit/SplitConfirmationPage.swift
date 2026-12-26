@@ -3,7 +3,9 @@ import SwiftUI
 
 struct SplitConfirmationPage: View {
     @ScaledMetric(relativeTo: .largeTitle) private var amountFontSize: CGFloat = 48
-    @Binding var acceptance: SplitAcceptance
+    @Environment(AppConfiguration.self) private var config
+    @Binding var draft: ExpenseEntryDraft
+    let shareDescription: String
     let allTags: [ExpenseTag]
     let aiSuggestedTagID: UUID?
 
@@ -15,26 +17,26 @@ struct SplitConfirmationPage: View {
                     .font(.headline)
                     .foregroundStyle(DashboardCardStyle.label)
                     .accessibilityAddTraits(.isHeader)
-                ExpenseCategoryTiles(category: $acceptance.draft.category)
+                ExpenseCategoryTiles(category: $draft.category)
             }
-            TagPicker(tags: allTags, selectedTags: $acceptance.draft.tags, aiSuggestedTagID: aiSuggestedTagID)
+            TagPicker(tags: allTags, selectedTags: $draft.tags, aiSuggestedTagID: aiSuggestedTagID)
         }
-        .sensoryFeedback(.selection, trigger: acceptance.draft.category)
-        .sensoryFeedback(.selection, trigger: acceptance.draft.tags.map(\.id))
+        .sensoryFeedback(.selection, trigger: draft.category)
+        .sensoryFeedback(.selection, trigger: draft.tags.map(\.id))
     }
 
     private var summary: some View {
         VStack(spacing: 4) {
             Text("Add your share")
                 .font(.headline)
-            Text((acceptance.draft.amount ?? 0).currencyString(code: acceptance.ledgerCurrencyCode))
+            Text((draft.amount ?? 0).currencyString(code: config.ledgerCurrencyCode))
                 .font(.system(size: amountFontSize, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.3)
-            Text(acceptance.draft.name)
+            Text(draft.name)
                 .font(.title3.bold())
-            Text(acceptance.shareDescription)
+            Text(shareDescription)
                 .font(.subheadline)
                 .foregroundStyle(DashboardCardStyle.secondary)
         }

@@ -42,6 +42,14 @@ public struct ExpenseEntryDraft {
                   tags: rule.tags ?? [], note: rule.note, frequency: rule.frequency)
     }
 
+    /// Everything but the amount, which depends on the share someone picks.
+    public init(split: ExpenseSplit, store: ExpenseStore, calendar: Calendar = .current) {
+        let name = split.name.plainText
+        let category = try? store.inferredCategory(forName: name, tagID: nil)
+        self.init(name: name, amount: nil, category: category ?? .needs, date: split.day.date(in: calendar),
+                  tags: [], note: "", frequency: nil)
+    }
+
     private init(name: String, amount: Double?, category: ExpenseCategory, date: Date,
                  tags: [ExpenseTag], note: String, frequency: RecurrenceFrequency?) {
         self.name = name
@@ -81,7 +89,10 @@ public struct ExpenseEntryDraft {
     /// Removing a suggested tag is an answer, until the name changes.
     public var acceptsTagSuggestion: Bool { tags.isEmpty && name != declinedSuggestionName }
 
-    public var hasOnlySuggestedTag: Bool { suggestedTagID != nil && tags.map(\.id) == [suggestedTagID] }
+    /// False while the category and tags are only suggestions.
+    public var hasChosenCategoryOrTags: Bool {
+        category != baseline.category || !(tags.isEmpty || tags.map(\.id) == [suggestedTagID])
+    }
 
     public mutating func applySuggestedTag(_ tag: ExpenseTag) {
         tags = [tag]

@@ -89,7 +89,7 @@ private struct RootPresentation<Entry: View>: ViewModifier {
             guard appRouter.editSheet == nil else { return }
             let entry = pendingEntries.removeFirst()
             if let split = entry.split,
-               SplitAcceptance.isAlreadyAdded(split, in: ExpenseStore(modelContainer: modelContext.container)) {
+               (try? ExpenseStore(modelContainer: modelContext.container).containsEveryShare(of: split)) == true {
                 appRouter.showToast(SageToast(message: "Already added", kind: .success))
                 openPendingRequests()
             } else {
