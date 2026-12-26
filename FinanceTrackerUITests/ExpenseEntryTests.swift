@@ -369,6 +369,60 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertEqual(type.value as? String, "Refund")
     }
 
+    func testSplittingASavedExpenseLeavesYourShare() {
+        let name = "Tacos \(UUID().uuidString.prefix(6))"
+        startEntry(name: name)
+        for digit in ["9", "0", "0", "0"] { app.buttons[digit].firstMatch.tap() }
+        for _ in 0..<3 { next() }
+        let saveNew = app.buttons["save-expense-button"]
+        XCTAssertTrue(saveNew.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        saveNew.tap()
+        XCTAssertTrue(saveNew.waitForNonExistence(timeout: 5))
+        app.selectTab("Expenses")
+        let row = app.descendants(matching: .any)["expense-row-\(name)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+
+        let split = app.buttons["split-expense-button"].firstMatch
+        XCTAssertTrue(split.waitForExistence(timeout: 5))
+        let needs = app.buttons["expense-category-needs"]
+        app.buttons["expense-category-wants"].tap()
+        XCTAssertFalse(split.isEnabled)
+        needs.tap()
+        XCTAssertTrue(split.isEnabled)
+        split.tap()
+
+        let share = app.buttons["save-split-button"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        XCTAssertFalse(share.isEnabled)
+        let person = app.textFields["split-person-field"]
+        person.tap()
+        person.typeText("Sam\nAlex\n")
+        XCTAssertTrue(share.isEnabled)
+        share.tap()
+
+        let done = app.buttons["split-done-button"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["share-split-link-button"].firstMatch.isHittable)
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        let amount = app.textFields["expense-amount-field"]
+        XCTAssertEqual((amount.value as? String)?.filter(\.isNumber), "3000")
+        let note = app.descendants(matching: .any)["expense-note-field"].firstMatch
+        XCTAssertTrue((note.value as? String)?.contains("Sam and Alex") == true)
+        XCTAssertTrue(split.isEnabled)
+
+        app.buttons["expense-category-wants"].tap()
+        app.buttons["save-expense-changes-button"].tap()
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Wants"))
+        XCTAssertTrue(row.label.dropFirst(name.count).filter(\.isNumber).hasPrefix("3000"))
+        row.swipeLeft()
+        app.buttons["delete-expense-action"].firstMatch.tap()
+        app.alerts["Delete Expense?"].buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+    }
+
     func testIPadTabsStayAboveTheDashboardOnRotation() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "iPad tab bar")
         app.launch()
