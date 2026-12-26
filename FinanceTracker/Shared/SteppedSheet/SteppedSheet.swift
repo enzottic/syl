@@ -1,8 +1,8 @@
 import SwiftUI
 
-struct ExpenseEntrySheetLayout<Content: View, Footer: View>: View {
+struct SteppedSheet<Content: View, Footer: View>: View {
     let step: Int
-    let expandsForOverlay: Bool
+    var expandsForOverlay = false
     let onDismissAttempt: () -> Void
     @ViewBuilder var content: Content
     @ViewBuilder var footer: Footer
@@ -19,7 +19,7 @@ struct ExpenseEntrySheetLayout<Content: View, Footer: View>: View {
                 .padding(.vertical, 12)
         }
         .ignoresSafeArea()
-        .presentationSizing(ExpenseEntryPresentationSizing())
+        .presentationSizing(SteppedSheetPresentationSizing())
         .presentationDragIndicator(.hidden)
         .presentationContentInteraction(.scrolls)
     }
@@ -101,7 +101,7 @@ private struct SheetPresentation<Page: View, Footer: View>: UIViewControllerRepr
         private var installedHeight: CGFloat = 0
         private var installedExpanded = false
         private var appeared = false
-        private let identifier = UISheetPresentationController.Detent.Identifier("expense-entry-content")
+        private let identifier = UISheetPresentationController.Detent.Identifier("stepped-sheet-content")
 
         override func viewDidLoad() {
             super.viewDidLoad()

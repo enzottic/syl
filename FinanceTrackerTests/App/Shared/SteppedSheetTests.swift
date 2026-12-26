@@ -2,11 +2,11 @@ import SwiftUI
 import XCTest
 
 @MainActor
-final class ExpenseEntrySheetLayoutTests: XCTestCase {
+final class SteppedSheetTests: XCTestCase {
     func testFooterStaysAtTheBottomWhileTheSheetShrinks() async {
         let button = ButtonMarker()
         let ready = expectation(description: "Page measured")
-        let sheet = ExpenseEntrySheetLayout(step: 0, expandsForOverlay: false, onDismissAttempt: {}) {
+        let sheet = SteppedSheet(step: 0, onDismissAttempt: {}) {
             Text("Short page")
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in ready.fulfill() }
         } footer: {
