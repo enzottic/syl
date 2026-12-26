@@ -122,4 +122,22 @@ final class AcceptSplitTests: XCTestCase {
         XCTAssertTrue(summary.waitForExistence(timeout: 5))
         XCTAssertTrue(summary.label.contains(expenseName))
     }
+
+    func testLinkWaitsForOnboarding() throws {
+        let link = try link(people: ["Sam"])
+        app.resetOnboarding()
+        XCTAssertTrue(app.buttons["onboarding-get-started-button"].waitForExistence(timeout: 5))
+        app.open(link)
+        app.startOnboarding()
+        openWhileRunning(link)
+        XCTAssertFalse(summary.waitForExistence(timeout: 3))
+        app.finishOnboarding()
+
+        XCTAssertTrue(summary.waitForExistence(timeout: 10))
+        XCTAssertTrue(summary.label.contains(expenseName))
+        app.buttons["expense-category-needs"].tap()
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(toast("Already added").waitForExistence(timeout: 3), "The link opened twice")
+    }
 }

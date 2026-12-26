@@ -10,6 +10,7 @@ struct AppRoot<Main: View>: View {
     @AppStorage("hasOpenedAppOnce") private var hasOpenedAppOnce = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isFinishing = false
+    @State private var heldSplitLinks: [URL] = []
     #if os(macOS)
     @State private var isMainHidden = false
     #endif
@@ -37,6 +38,7 @@ struct AppRoot<Main: View>: View {
             // Lay out the dashboard under the rising panel, keeping it inert until the fade ends.
             if hasOpenedAppOnce {
                 main
+                    .environment(\.heldSplitLinks, isFinishing ? .constant([]) : $heldSplitLinks)
                     .allowsHitTesting(!isFinishing)
                     .accessibilityHidden(isFinishing)
                     #if os(macOS)
@@ -47,6 +49,9 @@ struct AppRoot<Main: View>: View {
             }
             if !hasOpenedAppOnce || isFinishing {
                 OnboardingView(isFinishing: isFinishing, onFinish: finishOnboarding)
+                    .onOpenLink { url in
+                        if ExpenseSplit.isLink(url) { heldSplitLinks.append(url) }
+                    }
                     .animation(.easeInOut(duration: liftDuration), value: isFinishing)
                     #if os(iOS)
                     .opacity(isFinishing ? 0 : 1)

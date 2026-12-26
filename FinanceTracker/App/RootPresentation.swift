@@ -7,12 +7,27 @@ extension View {
     func rootPresentation<Entry: View>(@ViewBuilder entry: @escaping (ExpenseEntryRequest) -> Entry) -> some View {
         modifier(RootPresentation(entrySheet: entry))
     }
+
+    /// Also takes web links that arrive as a browsing activity, which `onOpenURL` ignores: universal links on the Mac
+    /// and Handoff.
+    func onOpenLink(perform action: @escaping (URL) -> Void) -> some View {
+        onOpenURL(perform: action)
+            .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+                if let url = activity.webpageURL { action(url) }
+            }
+    }
+}
+
+extension EnvironmentValues {
+    /// Split links opened before setup was done, for the main interface to take and open.
+    @Entry var heldSplitLinks: Binding<[URL]> = .constant([])
 }
 
 private struct RootPresentation<Entry: View>: ViewModifier {
     @Environment(AppRouter.self) private var appRouter
     @Environment(LedgerUpdates.self) private var ledgerUpdates: LedgerUpdates?
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.heldSplitLinks) private var heldSplitLinks
 
     @ViewBuilder let entrySheet: (ExpenseEntryRequest) -> Entry
 
@@ -36,7 +51,12 @@ private struct RootPresentation<Entry: View>: ViewModifier {
                 .presentationSizing(.fitted)
                 .presentationDragIndicator(.visible)
             }
-            .onOpenURL(perform: openURL)
+            .onOpenLink(perform: openURL)
+            .onChange(of: heldSplitLinks.wrappedValue, initial: true) { _, links in
+                guard !links.isEmpty else { return }
+                heldSplitLinks.wrappedValue = []
+                links.forEach(openURL)
+            }
             .task {
                 if !notifications.dashboardRequested, expenseOpenRequest.expenseID == nil,
                    appRouter.entry == nil, pendingEntries.isEmpty {
