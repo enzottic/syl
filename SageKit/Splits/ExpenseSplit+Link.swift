@@ -1,6 +1,7 @@
 import Foundation
 
-/// Version 1 of the split link: `https://getsyl.app/split#` followed by unpadded base64url JSON.
+/// Version 1 of the split link: `https://getsyl.app/split#` followed by unpadded base64url JSON, with a period between groups.
+/// Messages cuts off a link at `#` when more than 300 letters and numbers follow without a break.
 /// The details stay in the fragment, which browsers never send to the server.
 extension ExpenseSplit {
     public static let maximumLinkLength = 8_000
@@ -36,6 +37,7 @@ extension ExpenseSplit {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         let payload = try encoder.encode(LinkPayload(self))
             .base64EncodedString(options: [.base64URLAlphabet, .omitPaddingCharacter])
+            .matches(of: /.{1,64}/).map(\.output).joined(separator: ".")
         guard let url = URL(string: "https://getsyl.app/split#\(payload)") else { throw LinkError.invalid }
         guard url.absoluteString.utf8.count <= Self.maximumLinkLength else { throw LinkError.tooLong }
         return url
@@ -54,8 +56,8 @@ extension ExpenseSplit {
     }
 
     private static func base64URLDecoded(_ text: String) -> Data? {
-        guard text.wholeMatch(of: /[A-Za-z0-9_-]+/) != nil else { return nil }
-        let base64 = text.replacing("-", with: "+").replacing("_", with: "/")
+        guard text.wholeMatch(of: /[A-Za-z0-9_.-]+/) != nil else { return nil }
+        let base64 = text.replacing(".", with: "").replacing("-", with: "+").replacing("_", with: "/")
         return Data(base64Encoded: base64 + String(repeating: "=", count: (4 - base64.count % 4) % 4))
     }
 
