@@ -9,6 +9,7 @@ struct ExpenseInfoForm: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Query(sort: \ExpenseTag.name) private var expenseTags: [ExpenseTag]
     @Binding var draft: ExpenseEntryDraft
+    var onSplit: (() -> Void)?
     @FocusState private var focusedField: Field?
     @State private var suggestionName: String?
     @State private var aiSuggestedTagID: UUID?
@@ -51,13 +52,16 @@ struct ExpenseInfoForm: View {
             aiSuggestedTagID = suggestion.source == .ai ? suggestion.tag.id : nil
         }
         .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(focusedField == .name ? "Next" : "Done") {
-                    if focusedField == .name { focusedField = .amount } else { dismissKeyboard() }
+            // Otherwise it also covers the keyboard in sheets opened from this form.
+            if focusedField != nil {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button(focusedField == .name ? "Next" : "Done") {
+                        if focusedField == .name { focusedField = .amount } else { dismissKeyboard() }
+                    }
+                    .fontWeight(.semibold)
+                    .accessibilityIdentifier("expense-keyboard-continue-button")
                 }
-                .fontWeight(.semibold)
-                .accessibilityIdentifier("expense-keyboard-continue-button")
             }
         }
     }
@@ -171,10 +175,48 @@ struct ExpenseInfoForm: View {
             .padding(.vertical, 14)
             .contentShape(.rect)
             .onTapGesture { focusedField = .note }
+
+            if let onSplit, draft.canSplit(currencyCode: config.ledgerCurrencyCode) {
+                Divider().padding(.leading, 52)
+                splitRow(action: onSplit)
+            }
         }
         .background(.cardBackground)
         .clipShape(.rect(cornerRadius: DashboardCardStyle.cornerRadius))
         .padding(.horizontal)
+    }
+
+    private func splitRow(action: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Button {
+                dismissKeyboard()
+                action()
+            } label: {
+                HStack(spacing: 12) {
+                    rowIcon("person.2")
+                    Text("Split with others")
+                        .font(DashboardCardStyle.row)
+                        .foregroundStyle(Color.sageTint)
+                    Spacer()
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(DashboardCardStyle.secondary)
+                }
+                .contentShape(.rect.inset(by: -14))
+            }
+            .buttonStyle(.plain)
+            .disabled(draft.hasChanges)
+            .accessibilityIdentifier("split-expense-button")
+            // Outside the button, so it isn't dimmed too.
+            if draft.hasChanges {
+                Text("Save your changes first")
+                    .font(.footnote)
+                    .foregroundStyle(DashboardCardStyle.secondary)
+                    .padding(.leading, 36)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
     }
 
     private func rowIcon(_ systemName: String) -> some View {

@@ -22,6 +22,7 @@ struct EditExpenseView: View {
     @State private var showingRecurringRuleConfirmation = false
     @State private var showDiscardConfirmation = false
     @State private var destinationAfterDiscard: AppRouter.Destination?
+    @State private var split: SplitDraft?
 
     init(expense: Expense, presentation: Presentation) {
         self.expense = expense
@@ -31,7 +32,7 @@ struct EditExpenseView: View {
 
     var body: some View {
         ScrollView {
-            ExpenseInfoForm(draft: $draft)
+            ExpenseInfoForm(draft: $draft, onSplit: startSplit)
                 .frame(maxWidth: 520)
                 .padding(.top, presentation == .sheet ? 4 : 16)
                 .padding(.bottom, 20)
@@ -100,6 +101,7 @@ struct EditExpenseView: View {
         } message: {
             Text("Your unsaved expense changes will be lost.")
         }
+        .sheet(item: $split) { SplitExpenseSheet(draft: $0, save: saveSplit) }
         .onChange(of: appRouter.pendingNavigation, initial: true) { _, destination in
             guard let destination else { return }
             if case .pushed(let tab) = presentation, destination.tab != tab { return }
@@ -136,6 +138,25 @@ struct EditExpenseView: View {
         } else {
             dismiss()
         }
+    }
+
+    /// Splitting needs a form without unsaved changes, so replacing the draft loses nothing.
+    private func startSplit() {
+        do {
+            guard try modelContext.stillContains(expense) else { throw ExpenseStore.WriteError.expenseNotFound }
+            draft = ExpenseEntryDraft(expense: expense)
+            split = SplitDraft(expenseName: expense.name, amount: expense.amount, date: expense.date,
+                               currencyCode: config.ledgerCurrencyCode)
+        } catch {
+            saveErrorMessage = ExpenseEntryDraft.saveErrorMessage(for: error)
+        }
+    }
+
+    private func saveSplit(_ split: SplitDraft) throws -> SharedSplit {
+        guard try modelContext.stillContains(expense) else { throw ExpenseStore.WriteError.expenseNotFound }
+        let shared = try ExpenseStore(modelContainer: modelContext.container).saveSplit(split, ofExpenseWithID: expense.id)
+        draft = ExpenseEntryDraft(expense: expense)
+        return shared
     }
 
     private func saveItem(updateRecurringRule: Bool? = nil) {

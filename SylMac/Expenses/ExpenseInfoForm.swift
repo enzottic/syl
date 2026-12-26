@@ -10,6 +10,7 @@ struct ExpenseInfoForm: View {
 
     @Binding var draft: ExpenseEntryDraft
     var isNewExpense = false
+    var onSplit: (() -> Void)?
 
     @State private var amountText = ""
     @State private var pastExpenses: [Expense] = []
@@ -57,6 +58,20 @@ struct ExpenseInfoForm: View {
                     .lineLimit(1...4)
                     .focused($focusedField, equals: .note)
                     .accessibilityIdentifier("expense-note-field")
+            }
+
+            if let onSplit, draft.canSplit(currencyCode: config.ledgerCurrencyCode) {
+                Section {
+                    LabeledContent {
+                        Button("Split…", action: onSplit)
+                            .disabled(draft.hasChanges)
+                            .accessibilityLabel("Split with others")
+                            .accessibilityIdentifier("split-expense-button")
+                    } label: {
+                        Text("Split with others")
+                        if draft.hasChanges { Text("Save your changes first") }
+                    }
+                }
             }
 
             if isNewExpense {
