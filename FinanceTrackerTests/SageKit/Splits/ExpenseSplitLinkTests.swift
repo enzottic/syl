@@ -59,14 +59,14 @@ struct ExpenseSplitLinkTests {
     @Test func createdLinksHoldTheSameFieldsAsTheReferenceLinks() throws {
         func fields(_ link: String) throws -> NSDictionary {
             let payload = try String(#require(link.split(separator: "#").last))
-                .replacing("-", with: "+").replacing("_", with: "/")
+                .replacing(".", with: "").replacing("-", with: "+").replacing("_", with: "/")
             let padded = payload + String(repeating: "=", count: (4 - payload.count % 4) % 4)
             let data = try #require(Data(base64Encoded: padded))
             return try #require(JSONSerialization.jsonObject(with: data) as? NSDictionary)
         }
         for (reference, split) in try references() {
             let link = try split.link().absoluteString
-            #expect(link.wholeMatch(of: /https:\/\/getsyl\.app\/split#[A-Za-z0-9_-]+/) != nil)
+            #expect(link.wholeMatch(of: /https:\/\/getsyl\.app\/split#[A-Za-z0-9_.-]+/) != nil)
             #expect(try fields(link) == fields(reference))
         }
     }
@@ -78,6 +78,21 @@ struct ExpenseSplitLinkTests {
             total: #require(Decimal(string: total)), shares: [.init(name: "Zoë", amount: #require(Decimal(string: amount)))]
         )
         #expect(try ExpenseSplit(link: split.link()) == split)
+    }
+
+    /// Messages finds links with the same detector.
+    @Test(arguments: [1, 2, 3, ExpenseSplit.maximumShares])
+    func messagesKeepsTheWholeLink(people: Int) throws {
+        let split = try ExpenseSplit(
+            name: "Dinner", day: #require(ExpenseSplit.Day("2026-12-26")), currencyCode: "USD", total: 850,
+            shares: (1...people).map { .init(name: "Person \($0)", amount: 28.5) }
+        )
+        let link = try split.link()
+        let text = "Dinner: \(link.absoluteString) thanks"
+        let detector = try NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
+        let found = detector.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.url)
+        #expect(found == [link])
+        #expect(try ExpenseSplit(link: link) == split)
     }
 
     @Test(arguments: [
