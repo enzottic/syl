@@ -130,18 +130,11 @@ final class OnboardingTests: XCTestCase {
         // A launch argument overriding hasOpenedAppOnce would also mask the write on Finish.
         app.launch()
         if app.descendants(matching: .any)["main-tab-view"].firstMatch.waitForExistence(timeout: 5) {
-            app.selectTab("Settings")
-            let reset = app.buttons["Reset Onboarding"].firstMatch
-            for _ in 0..<3 where !reset.isHittable { app.swipeUp(velocity: .fast) }
-            reset.tap()
+            app.resetOnboarding()
         }
         app.startOnboarding()
-        app.enterIncome("5000")
-        for step in ["budget", "allocation", "sync", "tags", "reminders"] {
-            app.buttons["onboarding-\(step)-continue-button"].tap()
-        }
+        app.finishOnboarding()
         let finish = app.buttons["onboarding-start-tracking-button"]
-        finish.tap()
 
         let add = app.buttons["add-expense-button"].firstMatch
         XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
@@ -160,11 +153,26 @@ extension XCUIApplication {
         startOnboarding()
     }
 
+    func resetOnboarding() {
+        selectTab("Settings")
+        let reset = buttons["Reset Onboarding"].firstMatch
+        for _ in 0..<3 where !reset.isHittable { swipeUp(velocity: .fast) }
+        reset.tap()
+    }
+
     func startOnboarding() {
         let start = buttons["onboarding-get-started-button"]
         XCTAssertTrue(start.wait(for: \.isHittable, toEqual: true, timeout: 15))
         start.tap()
         XCTAssertTrue(staticTexts["onboarding-income-field"].waitForExistence(timeout: 5))
+    }
+
+    func finishOnboarding() {
+        enterIncome("5000")
+        for step in ["budget", "allocation", "sync", "tags", "reminders"] {
+            buttons["onboarding-\(step)-continue-button"].tap()
+        }
+        buttons["onboarding-start-tracking-button"].tap()
     }
 
     func enterIncome(_ digits: String) {
