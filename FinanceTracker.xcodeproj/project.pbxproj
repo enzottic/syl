@@ -341,6 +341,7 @@
 				Features/Settings/Privacy/PrivacyWebView.swift,
 				Features/Settings/SettingsView.swift,
 				Features/Splits/SplitLinkFooter.swift,
+				Features/Splits/SplitRowButton.swift,
 				Features/Tags/EmojiKeyboardField.swift,
 				Info.plist,
 				"Resources/Launch Screen.storyboard",

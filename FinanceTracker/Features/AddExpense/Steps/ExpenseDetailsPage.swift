@@ -7,6 +7,8 @@ struct ExpenseDetailsPage: View {
     @Binding var note: String
     var isNoteFocused: FocusState<Bool>.Binding
     let aiSuggestedTagID: UUID?
+    /// Nil when the expense can't be split.
+    let onSplit: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -37,6 +39,12 @@ struct ExpenseDetailsPage: View {
             }
             .padding(16)
             .background(.cardBackground, in: .rect(cornerRadius: 16))
+
+            if let onSplit {
+                SplitRowButton(action: onSplit)
+                    .padding(16)
+                    .background(.cardBackground, in: .rect(cornerRadius: 16))
+            }
         }
         .sensoryFeedback(.selection, trigger: tags.map(\.id))
     }

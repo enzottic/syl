@@ -12,6 +12,16 @@ struct SharedSplit {
 }
 
 extension ExpenseStore {
+    /// Saves a new expense at the payer's share. Creates the link first, so a split that can't be sent saves nothing.
+    func save(_ draft: ExpenseEntryDraft, splitting split: SplitDraft) throws -> (expense: ExpenseEntryDraft, shared: SharedSplit) {
+        let shared = try SharedSplit(split)
+        var expense = draft
+        expense.amount = shared.split.payerShare.doubleValue
+        expense.note = shared.split.note(addedTo: draft.note)
+        try save(expense, currencyCode: split.currencyCode)
+        return (expense, shared)
+    }
+
     /// Creates the link before saving, so a split that can't be sent never changes the expense.
     func saveSplit(_ draft: SplitDraft, ofExpenseWithID id: UUID) throws -> SharedSplit {
         let shared = try SharedSplit(draft)

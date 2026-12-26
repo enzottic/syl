@@ -2,6 +2,7 @@ import Foundation
 import SageKit
 import SwiftData
 import Testing
+import UIKit
 
 @Suite("Split draft")
 @MainActor
@@ -97,6 +98,80 @@ struct SplitDraftTests {
     @Test(arguments: [-90, 0, 90.005, .nan])
     func refundsAndInvalidAmountsCannotBeSplit(amount: Double) {
         #expect(SplitDraft(expenseName: "Taco night", amount: amount, date: .now, currencyCode: "USD") == nil)
+    }
+
+    @Test
+    func changingTheExpenseKeepsPeopleAndCustomAmounts() throws {
+        func updated(_ previous: SplitDraft, amount: Double) throws -> SplitDraft {
+            try #require(SplitDraft(expenseName: "Tacos", amount: amount, date: .now, currencyCode: "USD",
+                                    locale: Locale(identifier: "en_US"), keepingPeopleFrom: previous))
+        }
+        var equal = try draft()
+        equal.newPersonName = "Jo"
+        var changed = try updated(equal, amount: 120)
+        #expect(changed.expenseName == "Tacos" && changed.newPersonName == "Jo")
+        #expect(changed.people.map(\.name) == ["Sam", "Alex"])
+        #expect(changed.payerShare == 40)
+
+        changed.newPersonName = ""
+        changed.mode = .custom
+        changed.people[0].amountText = "55"
+        let raised = try updated(changed, amount: 150)
+        #expect(raised.mode == .custom && raised.people.map(\.amountText) == ["55", "40.00"])
+        #expect(raised.payerShare == 55)
+        #expect(try updated(changed, amount: 95).problem
+            == ExpenseSplitError.nothingLeftForPayer(currencyCode: "USD").localizedDescription)
+    }
+
+    private func newExpense(tags: [ExpenseTag] = []) -> ExpenseEntryDraft {
+        var entry = ExpenseEntryDraft()
+        entry.name = "Taco night"
+        entry.amount = 90
+        entry.category = .wants
+        entry.date = Date(timeIntervalSince1970: 1_800_000_000)
+        entry.tags = tags
+        entry.note = "Patio"
+        return entry
+    }
+
+    @Test
+    func aNewExpenseIsSavedOnceAtThePayersShare() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let tag = ExpenseTag(name: "Dining", uiColor: .systemOrange, emoji: "🌮")
+        container.mainContext.insert(tag)
+        try container.mainContext.save()
+        let entry = newExpense(tags: [tag])
+
+        let (expense, shared) = try ExpenseStore(modelContainer: container).save(entry, splitting: draft())
+
+        let saved = try ModelContext(container).fetch(FetchDescriptor<Expense>())
+        let only = try #require(saved.first)
+        #expect(saved.count == 1)
+        #expect(only.amount == 30 && expense.amount == 30)
+        #expect(only.note == "Patio\n" + shared.split.note() && expense.note == only.note)
+        #expect(only.name == "Taco night" && only.category == .wants && only.date == entry.date)
+        #expect(only.tags?.map(\.id) == [tag.id])
+        #expect(try ExpenseSplit(link: shared.link) == shared.split)
+        #expect(shared.split.total == 90)
+    }
+
+    @Test
+    func aNewExpenseIsNotSavedWithoutALinkAndCanBeRetried() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let store = ExpenseStore(modelContainer: container)
+        let count = { try ModelContext(container).fetchCount(FetchDescriptor<Expense>()) }
+        let tooLong = try draft(people: (0..<20).map { _ in String(repeating: "🧑‍🍳", count: 200) })
+        #expect(throws: ExpenseSplit.LinkError.tooLong) { try store.save(newExpense(), splitting: tooLong) }
+        #expect(try count() == 0)
+
+        let deletedTag = ExpenseTag(name: "Dining", uiColor: .systemOrange, emoji: "🌮")
+        #expect(throws: ExpenseStore.WriteError.missingTag(deletedTag.id)) {
+            try store.save(newExpense(tags: [deletedTag]), splitting: draft())
+        }
+        #expect(try count() == 0)
+
+        _ = try store.save(newExpense(), splitting: draft())
+        #expect(try count() == 1)
     }
 
     @Test
