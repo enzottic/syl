@@ -331,6 +331,7 @@
 				Features/AddExpense/Steps/ExpenseDatePage.swift,
 				Features/AddExpense/Steps/ExpenseDetailsPage.swift,
 				Features/AddExpense/Steps/ExpenseNamePage.swift,
+				Features/Expenses/ExpenseCategoryTiles.swift,
 				Features/Expenses/ExpenseInfoForm.swift,
 				Features/Settings/Privacy/PrivacyPolicyNavigation.swift,
 				Features/Settings/Privacy/PrivacyWebView.swift,
