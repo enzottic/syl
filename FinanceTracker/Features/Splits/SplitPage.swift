@@ -103,11 +103,7 @@ struct SplitPage: View {
 
     private var newPersonRow: some View {
         HStack(spacing: 12) {
-            Image(systemName: "plus")
-                .foregroundStyle(Color.sageTint)
-                .frame(width: DashboardCardStyle.tileSize)
-                .accessibilityHidden(true)
-            TextField("Add person", text: $draft.newPersonName)
+            TextField("Name", text: $draft.newPersonName)
                 .font(.body)
                 .focused(focus, equals: .newPerson)
                 .submitLabel(.done)
