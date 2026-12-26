@@ -267,6 +267,8 @@ final class ExpenseEntryTests: XCTestCase {
         XCTAssertTrue(app.buttons["expense-frequency-picker"].firstMatch.waitForExistence(timeout: 5))
         next()
         let save = app.buttons["save-expense-button"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["split-expense-button"].exists)
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 5))
 
@@ -416,6 +418,52 @@ final class ExpenseEntryTests: XCTestCase {
         app.buttons["save-expense-changes-button"].tap()
         XCTAssertTrue(amount.waitForNonExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("Wants"))
+        XCTAssertTrue(row.label.dropFirst(name.count).filter(\.isNumber).hasPrefix("3000"))
+        row.swipeLeft()
+        app.buttons["delete-expense-action"].firstMatch.tap()
+        app.alerts["Delete Expense?"].buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+    }
+
+    func testSplittingWhileAddingSavesYourShareOnce() {
+        let name = "Tacos \(UUID().uuidString.prefix(6))"
+        startEntry(name: name)
+        for digit in ["9", "0", "0", "0"] { app.buttons[digit].firstMatch.tap() }
+        for _ in 0..<3 { next() }
+        let split = app.buttons["split-expense-button"].firstMatch
+        let back = app.buttons["expense-back-button"]
+        XCTAssertTrue(split.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        split.tap()
+
+        let share = app.buttons["save-split-button"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        XCTAssertFalse(share.isEnabled)
+        let person = app.textFields["split-person-field"]
+        person.tap()
+        for name in ["Sam", "Alex"] {
+            person.typeText("\(name)\n")
+            XCTAssertTrue(app.buttons["split-remove-\(name)"].waitForExistence(timeout: 5))
+        }
+        back.tap()
+        XCTAssertTrue(split.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        split.tap()
+        XCTAssertTrue(app.buttons["split-remove-Alex"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["split-message"].label, "This will save as $30.00, not $90.00.")
+        XCTAssertTrue(share.isEnabled)
+        share.doubleTap()
+
+        let done = app.buttons["split-done-button"]
+        XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(back.exists)
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["discard-expense-button"].exists)
+
+        app.selectTab("Expenses")
+        let rows = app.descendants(matching: .any).matching(identifier: "expense-row-\(name)")
+        let row = rows.firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertEqual(rows.count, 1)
         XCTAssertTrue(row.label.dropFirst(name.count).filter(\.isNumber).hasPrefix("3000"))
         row.swipeLeft()
         app.buttons["delete-expense-action"].firstMatch.tap()
