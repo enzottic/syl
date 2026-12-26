@@ -3,9 +3,11 @@ import SwiftData
 
 extension ExpenseStore {
     /// A recurring entry and its first occurrence are one transaction.
+    /// Reusing an `id` throws `WriteError.expenseAlreadyAdded`, so accepting the same share twice saves it once.
     @discardableResult
     public func save(
         _ draft: ExpenseEntryDraft,
+        id: UUID? = nil,
         currencyCode: String,
         save: (ModelContext) throws -> Void = { try $0.save() }
     ) throws -> UUID {
@@ -13,6 +15,9 @@ extension ExpenseStore {
         // Accepting a keyboard suggestion adds a trailing space.
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         return try isolatedWrite(save: save) { context in
+            if let id, try context.fetchCount(FetchDescriptor<Expense>(predicate: #Predicate { $0.id == id })) > 0 {
+                throw WriteError.expenseAlreadyAdded
+            }
             let tags = try Self.tags(withIDs: draft.tags.map(\.id), in: context)
             let expense: Expense
             if draft.isRecurring {
@@ -26,8 +31,30 @@ extension ExpenseStore {
                 expense = Expense(name: name, amount: amount, category: draft.category,
                                   date: draft.date, tags: tags, note: draft.note)
             }
+            if let id { expense.id = id }
             context.insert(expense)
             return expense.id
+        }
+    }
+
+    /// Leaves only the payer's share on the expense. A recurring expense's rule keeps the full amount.
+    /// `originalAmount` is the amount the shares were computed from; if the expense no longer has it, nothing is saved.
+    public func saveSplit(
+        ofExpenseWithID id: UUID,
+        originalAmount: Double,
+        share: Double,
+        note: String,
+        currencyCode: String,
+        save: (ModelContext) throws -> Void = { try $0.save() }
+    ) throws {
+        guard share < originalAmount,
+              MonetaryAmount.isValid(share, currencyCode: currencyCode, requiresPositive: true) else {
+            throw ExpenseEntryDraft.ValidationError.invalidAmount
+        }
+        _ = try updateExpenseAndSave(id: id, save: save) { expense, _ in
+            guard expense.amount == originalAmount else { throw WriteError.expenseAmountChanged }
+            expense.amount = share
+            expense.note = note
         }
     }
 

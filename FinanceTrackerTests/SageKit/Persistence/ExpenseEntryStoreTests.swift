@@ -300,6 +300,148 @@ struct ExpenseEntryStoreTests {
         #expect(try retryReader.fetchCount(FetchDescriptor<RecurringExpenseRule>()) == 1)
     }
 
+    @Test(arguments: [false, true])
+    func savingWithAnExistingIDReportsItAndSavesNothing(isRecurring: Bool) throws {
+        let container = try SageModelContainer.make(for: .test)
+        let store = ExpenseStore(modelContainer: container)
+        let shareID = UUID()
+        var draft = validDraft()
+        draft.isRecurring = isRecurring
+        #expect(try store.save(draft, id: shareID, currencyCode: "USD") == shareID)
+
+        draft.name = "Second tap"
+        #expect(throws: ExpenseStore.WriteError.expenseAlreadyAdded) {
+            try store.save(draft, id: shareID, currencyCode: "USD") { _ in
+                Issue.record("A duplicate must fail before commit")
+            }
+        }
+
+        let reader = ModelContext(container)
+        let expenses = try reader.fetch(FetchDescriptor<Expense>())
+        #expect(expenses.map(\.id) == [shareID])
+        #expect(expenses.first?.name == "Lunch")
+        let rules = try reader.fetch(FetchDescriptor<RecurringExpenseRule>())
+        #expect(rules.count == (isRecurring ? 1 : 0))
+        #expect(expenses.first?.recurringExpenseId == rules.first?.id)
+    }
+
+    @Test
+    func failedSaveWithAnIDCanBeRetriedWithTheSameID() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let store = ExpenseStore(modelContainer: container)
+        let shareID = UUID()
+        #expect(throws: SaveFailure.expected) {
+            try store.save(validDraft(), id: shareID, currencyCode: "USD") { _ in throw SaveFailure.expected }
+        }
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<Expense>()) == 0)
+        try store.save(validDraft(), id: shareID, currencyCode: "USD")
+        #expect(try ModelContext(container).fetch(FetchDescriptor<Expense>()).map(\.id) == [shareID])
+    }
+
+    @Test
+    func splittingChangesOnlyTheAmountAndNote() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let tag = ExpenseTag.dining
+        let account = ExpenseAccount(id: UUID(), name: "Card", type: .creditCard)
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let expense = Expense(name: "Taco night", amount: 90, category: .needs, date: date,
+                              tags: [tag], note: "Patio", account: account)
+        let other = Expense(name: "Groceries", amount: 90, note: "Weekly")
+        container.mainContext.insert(expense)
+        container.mainContext.insert(other)
+        try container.mainContext.save()
+
+        try ExpenseStore(modelContainer: container).saveSplit(
+            ofExpenseWithID: expense.id, originalAmount: 90, share: 30, note: "Patio\nSplit $90.00", currencyCode: "USD"
+        )
+
+        let expenses = try ModelContext(container).fetch(FetchDescriptor<Expense>())
+        let saved = try #require(expenses.first { $0.id == expense.id })
+        #expect(expenses.count == 2)
+        #expect(saved.amount == 30 && saved.note == "Patio\nSplit $90.00")
+        #expect(saved.userEditedAt != nil)
+        #expect(saved.name == "Taco night" && saved.category == .needs && saved.date == date)
+        #expect(saved.tags?.map(\.id) == [tag.id] && saved.account?.id == account.id)
+        let untouched = try #require(expenses.first { $0.id == other.id })
+        #expect(untouched.amount == 90 && untouched.note == "Weekly" && untouched.userEditedAt == nil)
+    }
+
+    @Test
+    func splittingARecurringOccurrenceSurvivesRepairAndGeneration() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let context = container.mainContext
+        let date = Date(timeIntervalSince1970: 1_800_000_000)
+        let rule = RecurringExpenseRule(name: "Internet", amount: 90, note: "Fiber", category: .needs, frequency: .monthly, startDate: date)
+        let expense = rule.expense(on: date)
+        context.insert(rule)
+        context.insert(expense)
+        try context.save()
+        let key = try #require(expense.recurringOccurrenceKey)
+
+        try ExpenseStore(modelContainer: container).saveSplit(
+            ofExpenseWithID: expense.id, originalAmount: 90, share: 45, note: "Split $90.00", currencyCode: "USD"
+        )
+        // Another device generated the same occurrence, and repair keeps the lower ID.
+        let copy = rule.expense(on: date)
+        copy.id = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        context.insert(copy)
+        try context.save()
+        let maintenance = try RecurringExpenseService(modelContext: ModelContext(container)).generateAllExpenses(through: date)
+
+        #expect(maintenance.generatedCount == 0 && maintenance.repair.removedCount == 1)
+        let reader = ModelContext(container)
+        let expenses = try reader.fetch(FetchDescriptor<Expense>())
+        let saved = try #require(expenses.first)
+        #expect(expenses.count == 1)
+        #expect(saved.amount == 45 && saved.note == "Split $90.00")
+        #expect(saved.recurringExpenseId == rule.id && saved.recurringOccurrenceKey == key)
+        #expect(saved.recurringScheduledDate == RecurringExpenseOccurrence.scheduledDate(forKey: key, ruleID: rule.id))
+        let savedRule = try #require(reader.fetch(FetchDescriptor<RecurringExpenseRule>()).first)
+        #expect(savedRule.amount == 90 && savedRule.note == "Fiber")
+    }
+
+    @Test
+    func splittingRefusesADeletedOrChangedExpenseAndInvalidShares() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let store = ExpenseStore(modelContainer: container)
+        let expense = Expense(name: "Taco night", amount: 90, note: "Patio")
+        container.mainContext.insert(expense)
+        try container.mainContext.save()
+        let id = expense.id
+        func split(from original: Double, to share: Double) throws {
+            try store.saveSplit(ofExpenseWithID: id, originalAmount: original, share: share, note: "Split", currencyCode: "USD")
+        }
+
+        for share in [0, -30, 90, 120, 30.001, .nan] {
+            #expect(throws: ExpenseEntryDraft.ValidationError.invalidAmount) { try split(from: 90, to: share) }
+        }
+        _ = try store.updateExpenseAndSave(id: id) { expense, _ in expense.amount = 60 }
+        #expect(throws: ExpenseStore.WriteError.expenseAmountChanged) { try split(from: 90, to: 30) }
+        let saved = try #require(ModelContext(container).fetch(FetchDescriptor<Expense>()).first)
+        #expect(saved.amount == 60 && saved.note == "Patio")
+
+        try store.deleteExpenseAndSave(id: id)
+        #expect(throws: ExpenseStore.WriteError.expenseNotFound) { try split(from: 60, to: 30) }
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<Expense>()) == 0)
+    }
+
+    @Test
+    func failedSplitLeavesTheExpenseUnchanged() throws {
+        let container = try SageModelContainer.make(for: .test)
+        let expense = Expense(name: "Taco night", amount: 90, note: "Patio")
+        container.mainContext.insert(expense)
+        try container.mainContext.save()
+
+        #expect(throws: SaveFailure.expected) {
+            try ExpenseStore(modelContainer: container).saveSplit(
+                ofExpenseWithID: expense.id, originalAmount: 90, share: 30, note: "Split", currencyCode: "USD"
+            ) { _ in throw SaveFailure.expected }
+        }
+
+        let saved = try #require(ModelContext(container).fetch(FetchDescriptor<Expense>()).first)
+        #expect(saved.amount == 90 && saved.note == "Patio" && saved.userEditedAt == nil)
+    }
+
     private func validDraft() -> ExpenseEntryDraft {
         var draft = ExpenseEntryDraft(now: Date(timeIntervalSince1970: 1_800_000_000.1234))
         draft.name = "  Lunch  "
