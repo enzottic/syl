@@ -57,7 +57,11 @@ struct RootTabView: View {
         }
         .toastOverlay()
         .rootPresentation { request in
-            AddExpenseSheet(expense: request.expense, receiptData: request.receiptData)
+            if let split = request.split {
+                AcceptSplitSheet(split: split)
+            } else {
+                AddExpenseSheet(expense: request.expense, receiptData: request.receiptData)
+            }
         }
         .environment(appRouter)
         .background(.background)

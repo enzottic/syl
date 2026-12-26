@@ -62,24 +62,25 @@ private struct SheetPresentation<Page: View, Footer: View>: UIViewControllerRepr
         if state.step != step { controller.scrollView.setContentOffset(.zero, animated: false) }
         withTransaction(context.transaction) {
             state.step = step
-            state.content = measured(page, context: context) { [weak controller, step] height in
+            state.content = measured(page.environment(\.self, context.environment)) { [weak controller, step] height in
                 // Both pages can report heights during the transition.
                 guard let controller, controller.pageHost.rootView.state.step == step else { return }
                 controller.pageHeight.constant = height
                 controller.view.setNeedsLayout()
             }
         }
-        controller.footerHost.rootView = measured(footer, context: context) { [weak controller] height in
+        // Copying the whole environment here, as the page does, leaves a button's `.disabled` out of date.
+        let footer = footer.disabled(!context.environment.isEnabled)
+        controller.footerHost.rootView = measured(footer) { [weak controller] height in
             controller?.footerHeight.constant = height
             controller?.view.setNeedsLayout()
         }
         controller.view.setNeedsLayout()
     }
 
-    private func measured(_ content: some View, context: Context, onHeight: @escaping (CGFloat) -> Void) -> AnyView {
+    private func measured(_ content: some View, onHeight: @escaping (CGFloat) -> Void) -> AnyView {
         AnyView(
             content
-                .environment(\.self, context.environment)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight($0) }
         )

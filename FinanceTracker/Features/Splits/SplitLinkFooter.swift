@@ -24,5 +24,7 @@ struct SplitLinkFooter: View {
             .tint(.sage)
         }
         .buttonBorderShape(.roundedRectangle(radius: 22))
+        .fontDesign(.rounded)
+        .tint(.sageTint)
     }
 }

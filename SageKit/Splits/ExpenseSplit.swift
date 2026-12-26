@@ -2,7 +2,7 @@ import Foundation
 
 /// One expense shared by the person who paid and everyone in `shares`. It can't be created in a state that can't be sent.
 public struct ExpenseSplit: Equatable, Sendable {
-    public struct Share: Equatable, Identifiable, Sendable {
+    public struct Share: Hashable, Identifiable, Sendable {
         public let id: UUID
         public var name: String
         /// Zero until someone enters an amount.

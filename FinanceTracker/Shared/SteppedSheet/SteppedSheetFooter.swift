@@ -1,6 +1,7 @@
 import SageKit
 import SwiftUI
 
+/// Sets its own font and tint because `SteppedSheet` doesn't pass the app's environment to the footer.
 struct SteppedSheetFooter: View {
     let primaryTitle: LocalizedStringKey
     let primaryIdentifier: String
@@ -33,5 +34,7 @@ struct SteppedSheetFooter: View {
             .disabled(isPrimaryDisabled)
             .accessibilityIdentifier(primaryIdentifier)
         }
+        .fontDesign(.rounded)
+        .tint(.sageTint)
     }
 }

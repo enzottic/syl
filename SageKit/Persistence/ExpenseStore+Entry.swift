@@ -37,6 +37,11 @@ extension ExpenseStore {
         }
     }
 
+    public func containsEveryShare(of split: ExpenseSplit) throws -> Bool {
+        let shareIDs = Set(split.shares.map(\.id))
+        return try Set(fetchExpenses(with: Array(shareIDs)).map(\.id)) == shareIDs
+    }
+
     /// Leaves only the payer's share on the expense. A recurring expense's rule keeps the full amount.
     /// `originalAmount` is the amount the shares were computed from; if the expense no longer has it, nothing is saved.
     public func saveSplit(

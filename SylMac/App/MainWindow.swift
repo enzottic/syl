@@ -28,7 +28,13 @@ struct MainWindow: View {
             }
             .toastOverlay()
         }
-        .rootPresentation { AddExpenseView(request: $0) }
+        .rootPresentation { request in
+            if let split = request.split {
+                AcceptSplitView(split: split)
+            } else {
+                AddExpenseView(request: request)
+            }
+        }
         .tint(.sageTint)
     }
 
