@@ -33,9 +33,9 @@ extension ExpenseEntryDraft {
         Task { _ = try? await IntentDonationManager.shared.donate(intent: intent) }
     }
 
-    /// Refunds can't be split.
+    /// Refunds and repeating expenses can't be split.
     func canSplit(currencyCode: String) -> Bool {
-        MonetaryAmount.isValid(amount ?? 0, currencyCode: currencyCode, requiresPositive: true)
+        !isRecurring && MonetaryAmount.isValid(amount ?? 0, currencyCode: currencyCode, requiresPositive: true)
     }
 
     static func saveErrorMessage(for error: any Error) -> String {

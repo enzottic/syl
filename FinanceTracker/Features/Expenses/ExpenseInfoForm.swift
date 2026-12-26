@@ -189,25 +189,11 @@ struct ExpenseInfoForm: View {
 
     private func splitRow(action: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Button {
+            SplitRowButton {
                 dismissKeyboard()
                 action()
-            } label: {
-                HStack(spacing: 12) {
-                    rowIcon("person.2")
-                    Text("Split with others")
-                        .font(DashboardCardStyle.row)
-                        .foregroundStyle(Color.sageTint)
-                    Spacer()
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(DashboardCardStyle.secondary)
-                }
-                .contentShape(.rect.inset(by: -14))
             }
-            .buttonStyle(.plain)
             .disabled(draft.hasChanges)
-            .accessibilityIdentifier("split-expense-button")
             // Outside the button, so it isn't dimmed too.
             if draft.hasChanges {
                 Text("Save your changes first")
