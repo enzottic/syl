@@ -31,7 +31,11 @@ struct SplitDraft: Identifiable {
     }
 
     /// Nil when the expense can't be split, such as a refund.
-    init?(expenseName: String, amount: Double, date: Date, currencyCode: String, locale: Locale = .current) {
+    /// Custom amounts from `previous` stay as typed, so a new total changes only the payer's share.
+    init?(
+        expenseName: String, amount: Double, date: Date, currencyCode: String, locale: Locale = .current,
+        keepingPeopleFrom previous: SplitDraft? = nil
+    ) {
         guard let total = MonetaryAmount.decimalValue(amount, currencyCode: currencyCode), total > 0,
               let day = ExpenseSplit.Day(containing: date) else { return nil }
         self.expenseName = expenseName
@@ -40,6 +44,10 @@ struct SplitDraft: Identifiable {
         self.currencyCode = currencyCode
         self.day = day
         self.locale = locale
+        guard let previous else { return }
+        people = previous.people
+        newPersonName = previous.newPersonName
+        mode = previous.mode
     }
 
     var isUntouched: Bool { people.isEmpty && trimmedNewName.isEmpty }

@@ -6,7 +6,7 @@ import PhotosUI
 
 struct AddExpenseSheet: View {
     enum AddExpenseStep: Int {
-        case name, amount, category, date, details
+        case name, amount, category, date, details, split, shareLink
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -29,8 +29,11 @@ struct AddExpenseSheet: View {
     @State private var recentSuggestions: [Expense] = []
     @State private var aiSuggestedTagID: UUID?
     @State private var showDiscardConfirmation = false
+    @State private var split: SplitDraft?
+    @State private var shared: SharedSplit?
     @FocusState private var isNameFocused: Bool
     @FocusState private var isNoteFocused: Bool
+    @FocusState private var splitFocus: SplitPage.Field?
 
     private var isBusy: Bool { isSaving || receipt != nil }
 
@@ -53,13 +56,24 @@ struct AddExpenseSheet: View {
                     .accessibilityHidden(true)
             }
         } footer: {
-            SteppedSheetFooter(
-                primaryTitle: isSaving ? "Saving…" : currentStep == .details ? "Save Expense" : "Next",
-                primaryIdentifier: currentStep == .details ? "save-expense-button" : "expense-next-button",
-                onPrimary: advanceStep,
-                backIdentifier: "expense-back-button",
-                onBack: currentStep == .name ? nil : { previousStep() }
-            )
+            if let shared {
+                SplitLinkFooter(shared: shared, onDone: requestDismissal)
+            } else {
+                SteppedSheetFooter(
+                    primaryTitle: primaryButton.title,
+                    primaryIdentifier: primaryButton.identifier,
+                    isPrimaryDisabled: currentStep == .split && split?.problem != nil,
+                    onPrimary: advanceStep,
+                    backIdentifier: "expense-back-button",
+                    onBack: currentStep == .name ? nil : { previousStep() }
+                )
+            }
+        }
+        .background {
+            // The keyboard can make the split pages full height, where the system background is as white as the cards.
+            if currentStep == .split || currentStep == .shareLink {
+                Color.sageBackground.ignoresSafeArea()
+            }
         }
         .disabled(isBusy)
         .allowsHitTesting(!attachment.isPresented && !isChangingStep)
@@ -78,7 +92,7 @@ struct AddExpenseSheet: View {
         .onChange(of: attachment.isPresented) { _, presented in
             if presented { AccessibilityNotification.ScreenChanged().post() }
         }
-        .interactiveDismissDisabled(attachment.isPresented || !isUntouched)
+        .interactiveDismissDisabled(attachment.isPresented || needsDiscardConfirmation)
         .confirmationDialog("Discard expense?", isPresented: $showDiscardConfirmation, titleVisibility: .visible) {
             Button("Discard Expense", role: .destructive) { dismiss() }
                 .accessibilityIdentifier("discard-expense-button")
@@ -136,7 +150,18 @@ struct AddExpenseSheet: View {
         .onChange(of: draft.tags) { _, tags in
             if !tags.contains(where: { $0.id == aiSuggestedTagID }) { aiSuggestedTagID = nil }
         }
-        .onDisappear { attachment.cameraSession.stop() }
+        .onDisappear {
+            attachment.cameraSession.stop()
+            if shared != nil { showSavedToast() }
+        }
+    }
+
+    private var primaryButton: (title: LocalizedStringKey, identifier: String) {
+        switch currentStep {
+        case .details: (isSaving ? "Saving…" : "Save Expense", "save-expense-button")
+        case .split: ("Save & Share", "save-split-button")
+        default: ("Next", "expense-next-button")
+        }
     }
 
     private var pageAnimation: Animation? { reduceMotion ? nil : .smooth(duration: 0.3) }
@@ -158,7 +183,19 @@ struct AddExpenseSheet: View {
                             frequency: $draft.recurrenceFrequency, allowsRecurrence: (draft.amount ?? 0) > 0)
         case .details:
             ExpenseDetailsPage(allTags: allTags, tags: $draft.tags, note: $draft.note,
-                               isNoteFocused: $isNoteFocused, aiSuggestedTagID: aiSuggestedTagID)
+                               isNoteFocused: $isNoteFocused, aiSuggestedTagID: aiSuggestedTagID,
+                               onSplit: draft.canSplit(currencyCode: config.ledgerCurrencyCode) ? { startSplit() } : nil)
+        case .split:
+            if let split = Binding($split) {
+                let current = split.wrappedValue
+                SplitPage(
+                    draft: split,
+                    outcome: "This will save as \(current.currencyString(current.payerShare)), not \(current.currencyString(current.total)).",
+                    focus: $splitFocus
+                )
+            }
+        case .shareLink:
+            if let shared { SplitLinkPage(split: shared.split) }
         }
     }
 
@@ -180,16 +217,20 @@ struct AddExpenseSheet: View {
     }
 
     private var suggestionName: String? {
-        currentStep == .name || currentStep == .details ? nil : draft.name
+        switch currentStep {
+        case .amount, .category, .date: draft.name
+        case .name, .details, .split, .shareLink: nil
+        }
     }
 
     private func clearFocus() {
         isNameFocused = false
         isNoteFocused = false
+        splitFocus = nil
     }
 
     private func advanceStep() {
-        guard !isBusy, !isChangingStep, !attachment.isPresented else { return }
+        guard !isBusy, shared == nil, !isChangingStep, !attachment.isPresented else { return }
         if currentStep == .name {
             guard !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 errorMessage = "Please enter an expense name"
@@ -202,22 +243,35 @@ struct AddExpenseSheet: View {
                 return
             }
         }
-        if let next = AddExpenseStep(rawValue: currentStep.rawValue + 1) {
-            changeStep(to: next)
-        } else {
+        switch currentStep {
+        case .details, .split:
             clearFocus()
             saveExpense()
+        default:
+            guard let next = AddExpenseStep(rawValue: currentStep.rawValue + 1) else { return }
+            changeStep(to: next)
         }
+    }
+
+    private func startSplit() {
+        guard !isBusy, !isChangingStep, !attachment.isPresented, let amount = draft.amount,
+              let split = SplitDraft(expenseName: draft.name, amount: amount, date: draft.date,
+                                     currencyCode: config.ledgerCurrencyCode, keepingPeopleFrom: split) else { return }
+        self.split = split
+        changeStep(to: .split)
+        AccessibilityNotification.ScreenChanged().post()
     }
 
     private var isUntouched: Bool {
         currentStep == .name && draft.name.isEmpty && !draft.hasChanges
     }
 
+    private var needsDiscardConfirmation: Bool { shared == nil && !isUntouched }
+
     private func requestDismissal() {
         guard !isSaving, !attachment.isPresented else { return }
         clearFocus()
-        if isUntouched { dismiss() } else { showDiscardConfirmation = true }
+        if needsDiscardConfirmation { showDiscardConfirmation = true } else { dismiss() }
     }
 
     private func previousStep() {
@@ -228,6 +282,8 @@ struct AddExpenseSheet: View {
 
     private func changeStep(to step: AddExpenseStep) {
         clearFocus()
+        // Focus clears after this update, too late to keep the sheet from scrolling the next page to the old field.
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         isChangingStep = true
         withAnimation(pageAnimation) {
             currentStep = step
@@ -239,14 +295,28 @@ struct AddExpenseSheet: View {
     private func saveExpense() {
         do {
             isSaving = true
-            try ExpenseStore(modelContainer: modelContext.container).save(draft, currencyCode: config.ledgerCurrencyCode)
-            draft.donateIntent(currencyCode: config.ledgerCurrencyCode)
-            dismiss()
-            appRouter.showToast(SageToast(message: "Expense saved", kind: .success))
+            let store = ExpenseStore(modelContainer: modelContext.container)
+            if currentStep == .split, let split {
+                let saved = try store.save(draft, splitting: split)
+                saved.expense.donateIntent(currencyCode: split.currencyCode)
+                shared = saved.shared
+                isSaving = false
+                changeStep(to: .shareLink)
+                AccessibilityNotification.ScreenChanged().post()
+            } else {
+                try store.save(draft, currencyCode: config.ledgerCurrencyCode)
+                draft.donateIntent(currencyCode: config.ledgerCurrencyCode)
+                dismiss()
+                showSavedToast()
+            }
         } catch {
             isSaving = false
             errorMessage = ExpenseEntryDraft.saveErrorMessage(for: error)
         }
+    }
+
+    private func showSavedToast() {
+        appRouter.showToast(SageToast(message: "Expense saved", kind: .success))
     }
 }
 
