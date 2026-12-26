@@ -30,21 +30,9 @@ public struct ExpenseSplit: Equatable, Sendable {
 
     public init(
         id: UUID = UUID(), name: String, day: Day, currencyCode: String, total: Decimal, shares: [Share]
-    ) throws(Problem) {
-        try self.init(id: id, name: name, day: day, currencyCode: currencyCode, total: total, shares: shares,
-                      requiresLedgerPrecision: true)
-    }
-
-    /// A link can come from a device that gives the currency more digits than this one does.
-    init(
-        id: UUID, name: String, day: Day, currencyCode: String, total: Decimal, shares: [Share],
-        requiresLedgerPrecision: Bool
-    ) throws(Problem) {
-        func isValid(_ amount: Decimal) -> Bool {
-            !requiresLedgerPrecision || MonetaryAmount.ledgerValue(amount, currencyCode: currencyCode) != nil
-        }
+    ) throws(ExpenseSplitError) {
         guard LedgerCurrency.validatedCode(currencyCode) != nil, total > 0,
-              total <= Decimal(MonetaryAmount.maximumMagnitude), isValid(total) else { throw .invalidAmount }
+              total <= Decimal(MonetaryAmount.maximumMagnitude) else { throw .invalidAmount }
         guard !shares.isEmpty else { throw .nobodyAdded }
         guard shares.count <= Self.maximumShares else { throw .tooManyPeople }
         guard Set(shares.map(\.id)).count == shares.count else { throw .repeatedShare }
@@ -52,19 +40,18 @@ public struct ExpenseSplit: Equatable, Sendable {
             throw .nothingLeftForPayer(currencyCode: currencyCode)
         }
         guard shares.allSatisfy({ $0.amount > 0 }) else { throw .missingAmount }
-        guard shares.allSatisfy({ isValid($0.amount) }) else { throw .invalidAmount }
 
         self.id = id
         self.name = try Self.validated(name)
         self.day = day
         self.currencyCode = currencyCode
         self.total = total
-        self.shares = try shares.map { share throws(Problem) in
+        self.shares = try shares.map { share throws(ExpenseSplitError) in
             Share(id: share.id, name: try Self.validated(share.name), amount: share.amount)
         }
     }
 
-    private static func validated(_ name: String) throws(Problem) -> String {
+    private static func validated(_ name: String) throws(ExpenseSplitError) -> String {
         guard name.count <= maximumNameLength else { throw .nameTooLong }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw .missingName }
@@ -74,7 +61,7 @@ public struct ExpenseSplit: Equatable, Sendable {
     /// What each other person owes in an equal split. The payer keeps the leftover minor units.
     public static func equalShare(
         of total: Decimal, withOthers count: Int, currencyCode: String
-    ) throws(Problem) -> Decimal {
+    ) throws(ExpenseSplitError) -> Decimal {
         guard count > 0 else { throw .nobodyAdded }
         var exact = total / Decimal(count + 1)
         var share = Decimal.zero
@@ -110,32 +97,5 @@ public struct ExpenseSplit: Equatable, Sendable {
         let people = shares.map(\.name).formatted(.list(type: .and))
         let line = "Split \(currencyString(total)) with \(people)"
         return existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? line : "\(existing)\n\(line)"
-    }
-
-    public enum Problem: LocalizedError, Equatable {
-        case invalidAmount
-        case nobodyAdded
-        case tooManyPeople
-        case repeatedShare
-        case missingName
-        case nameTooLong
-        case missingAmount
-        case nothingLeftForPayer(currencyCode: String)
-        case tooSmall
-
-        public var errorDescription: String? {
-            switch self {
-            case .invalidAmount: MonetaryAmount.validationMessage
-            case .nobodyAdded: "Add someone to split with."
-            case .tooManyPeople: "You can split with up to \(maximumShares) people."
-            case .repeatedShare: "Each person can only have one share."
-            case .missingName: "Enter a name for the expense and each person."
-            case .nameTooLong: "Names can have up to \(maximumNameLength) characters."
-            case .missingAmount: "Enter an amount for each person."
-            case .nothingLeftForPayer(let currencyCode):
-                "Leave more than \(0.0.currencyString(code: currencyCode)) for your share."
-            case .tooSmall: "This amount is too small to split with this many people."
-            }
-        }
     }
 }
