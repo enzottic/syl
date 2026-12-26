@@ -40,9 +40,9 @@ struct AddExpenseSheet: View {
     }
 
     var body: some View {
-        ExpenseEntrySheetLayout(step: currentStep.rawValue,
-                                expandsForOverlay: attachment.mode.isExpanded,
-                                onDismissAttempt: requestDismissal) {
+        SteppedSheet(step: currentStep.rawValue,
+                     expandsForOverlay: attachment.mode.isExpanded,
+                     onDismissAttempt: requestDismissal) {
             VStack(spacing: 20) {
                 pageContent
             }
@@ -53,28 +53,13 @@ struct AddExpenseSheet: View {
                     .accessibilityHidden(true)
             }
         } footer: {
-            HStack(spacing: 12) {
-                if currentStep != .name {
-                    Button(action: previousStep) {
-                        Text("Back")
-                            .font(.headline)
-                            .frame(minWidth: 52, minHeight: 48)
-                    }
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.roundedRectangle(radius: 22))
-                    .accessibilityIdentifier("expense-back-button")
-                }
-                Button(action: advanceStep) {
-                    Text(isSaving ? "Saving…" : currentStep == .details ? "Save Expense" : "Next")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .foregroundStyle(.onSage)
-                }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.roundedRectangle(radius: 22))
-                .tint(.sage)
-                .accessibilityIdentifier(currentStep == .details ? "save-expense-button" : "expense-next-button")
-            }
+            SteppedSheetFooter(
+                primaryTitle: isSaving ? "Saving…" : currentStep == .details ? "Save Expense" : "Next",
+                primaryIdentifier: currentStep == .details ? "save-expense-button" : "expense-next-button",
+                onPrimary: advanceStep,
+                backIdentifier: "expense-back-button",
+                onBack: currentStep == .name ? nil : { previousStep() }
+            )
         }
         .disabled(isBusy)
         .allowsHitTesting(!attachment.isPresented && !isChangingStep)

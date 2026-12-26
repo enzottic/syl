@@ -219,12 +219,12 @@
 				Core/WatchSync/WatchSnapshotBuilder.swift,
 				Core/WatchSync/WatchSnapshotSender.swift,
 				DesignSystem/FlowLayout.swift,
-				Features/AddExpense/Sheet/DismissAttemptForwarder.swift,
-				Features/AddExpense/Sheet/ExpenseEntryPresentationSizing.swift,
-				Features/AddExpense/Sheet/ExpenseEntrySheetLayout.swift,
 				Features/Settings/Privacy/PrivacyPolicyNavigation.swift,
 				PreviewSupport/MockDataSeeder.swift,
 				"PreviewSupport/SageModelContainer+Preview.swift",
+				Shared/SteppedSheet/DismissAttemptForwarder.swift,
+				Shared/SteppedSheet/SteppedSheet.swift,
+				Shared/SteppedSheet/SteppedSheetPresentationSizing.swift,
 			);
 			target = C62400062FFF002400000006 /* FinanceTrackerTests */;
 		};
@@ -324,9 +324,6 @@
 				Features/AddExpense/ReceiptAttachment/ReceiptPhotoGrid.swift,
 				Features/AddExpense/ReceiptAttachment/ReceiptPhotoLibrary.swift,
 				Features/AddExpense/ReceiptAttachment/ReceiptPhotoLibraryObserver.swift,
-				Features/AddExpense/Sheet/DismissAttemptForwarder.swift,
-				Features/AddExpense/Sheet/ExpenseEntryPresentationSizing.swift,
-				Features/AddExpense/Sheet/ExpenseEntrySheetLayout.swift,
 				Features/AddExpense/Steps/ExpenseAmountPage.swift,
 				Features/AddExpense/Steps/ExpenseCategoryPage.swift,
 				Features/AddExpense/Steps/ExpenseDatePage.swift,
@@ -339,6 +336,10 @@
 				Features/Tags/EmojiKeyboardField.swift,
 				Info.plist,
 				"Resources/Launch Screen.storyboard",
+				Shared/SteppedSheet/DismissAttemptForwarder.swift,
+				Shared/SteppedSheet/SteppedSheet.swift,
+				Shared/SteppedSheet/SteppedSheetFooter.swift,
+				Shared/SteppedSheet/SteppedSheetPresentationSizing.swift,
 			);
 			target = C6B1D6200000000000000003 /* SylMac */;
 		};
