@@ -81,6 +81,8 @@ public struct ExpenseEntryDraft {
     /// Removing a suggested tag is an answer, until the name changes.
     public var acceptsTagSuggestion: Bool { tags.isEmpty && name != declinedSuggestionName }
 
+    public var hasOnlySuggestedTag: Bool { suggestedTagID != nil && tags.map(\.id) == [suggestedTagID] }
+
     public mutating func applySuggestedTag(_ tag: ExpenseTag) {
         tags = [tag]
         suggestedTagID = tag.id

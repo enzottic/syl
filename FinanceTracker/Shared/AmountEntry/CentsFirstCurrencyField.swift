@@ -10,6 +10,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
     var focus: FocusState<Field?>.Binding
     var focusValue: Field
     let layout: Layout
+    let allowsRefund: Bool
 
     @ScaledMetric private var amountFontSize: CGFloat
     @State private var digits = ""
@@ -21,12 +22,14 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
         amount: Binding<Double?>,
         focus: FocusState<Field?>.Binding,
         focusValue: Field,
-        layout: Layout
+        layout: Layout,
+        allowsRefund: Bool = true
     ) {
         self._amount = amount
         self.focus = focus
         self.focusValue = focusValue
         self.layout = layout
+        self.allowsRefund = allowsRefund
         _amountFontSize = ScaledMetric(wrappedValue: layout == .header ? 52 : 48, relativeTo: .largeTitle)
         // Recreating the page must preserve the refund sign before the first keystroke.
         self._isRefund = State(initialValue: (amount.wrappedValue ?? 0) < 0)
@@ -128,7 +131,7 @@ struct CentsFirstCurrencyField<Field: Hashable>: View {
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(DaylightBackground.secondaryLabel)
                     .accessibilityHidden(true)
-            } else {
+            } else if allowsRefund {
                 HStack {
                     Text("Transaction type")
                         .font(.subheadline)

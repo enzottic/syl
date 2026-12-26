@@ -68,6 +68,14 @@ private struct RootPresentation<Entry: View>: ViewModifier {
             } catch {
                 appRouter.showToast(SageToast(message: "Syl could not open that receipt image.", kind: .error))
             }
+        } else if ExpenseSplit.isLink(url) {
+            do {
+                let split = try ExpenseSplit(link: url)
+                let isWaiting = pendingEntries.contains { $0.split == split } || appRouter.entry?.split == split
+                if !isWaiting { pendingEntries.append(ExpenseEntryRequest(split: split)) }
+            } catch {
+                appRouter.showToast(SageToast(message: error.localizedDescription, kind: .error))
+            }
         } else if (url.scheme == "sage" || url.scheme == "sage-dev"), url.host == "add-expense",
                   appRouter.entry == nil, pendingEntries.isEmpty {
             pendingEntries.append(ExpenseEntryRequest())
@@ -79,7 +87,14 @@ private struct RootPresentation<Entry: View>: ViewModifier {
         guard appRouter.entry == nil, whatsNewRelease == nil else { return }
         if !pendingEntries.isEmpty {
             guard appRouter.editSheet == nil else { return }
-            appRouter.entry = pendingEntries.removeFirst()
+            let entry = pendingEntries.removeFirst()
+            if let split = entry.split,
+               SplitAcceptance.isAlreadyAdded(split, in: ExpenseStore(modelContainer: modelContext.container)) {
+                appRouter.showToast(SageToast(message: "Already added", kind: .success))
+                openPendingRequests()
+            } else {
+                appRouter.entry = entry
+            }
             return
         }
         if notifications.dashboardRequested {

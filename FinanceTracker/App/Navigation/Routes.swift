@@ -19,6 +19,7 @@ struct ExpenseEntryRequest: Identifiable {
     let id = UUID()
     var expense: Expense?
     var receiptData: Data?
+    var split: ExpenseSplit?
 }
 
 struct SageToast: Equatable {
