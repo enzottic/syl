@@ -92,8 +92,7 @@ extension ExpenseSplit {
             guard let day = Day(d) else { throw LinkError.invalid }
             return try ExpenseSplit(
                 id: id, name: n, day: day, currencyCode: c, total: Self.amount(t),
-                shares: s.map { .init(id: $0.id, name: $0.n, amount: try Self.amount($0.a)) },
-                requiresLedgerPrecision: false
+                shares: s.map { .init(id: $0.id, name: $0.n, amount: try Self.amount($0.a)) }
             )
         }
 

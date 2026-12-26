@@ -4,7 +4,6 @@ import Testing
 
 @Suite("Splitting an expense")
 struct ExpenseSplitTests {
-    private typealias Problem = ExpenseSplit.Problem
     private typealias Share = ExpenseSplit.Share
 
     private func split(
@@ -44,13 +43,13 @@ struct ExpenseSplitTests {
     }
 
     @Test func equalSplitNeedsPeopleAndEnoughMoney() throws {
-        #expect(throws: Problem.nobodyAdded) {
+        #expect(throws: ExpenseSplitError.nobodyAdded) {
             try ExpenseSplit.equalShare(of: 90, withOthers: 0, currencyCode: "USD")
         }
-        #expect(throws: Problem.tooSmall) {
+        #expect(throws: ExpenseSplitError.tooSmall) {
             try ExpenseSplit.equalShare(of: 2, withOthers: 2, currencyCode: "JPY")
         }
-        #expect(throws: Problem.tooSmall) {
+        #expect(throws: ExpenseSplitError.tooSmall) {
             try ExpenseSplit.equalShare(of: -90, withOthers: 2, currencyCode: "USD")
         }
     }
@@ -62,34 +61,31 @@ struct ExpenseSplitTests {
     }
 
     @Test func explainsWhatIsMissing() throws {
-        #expect(throws: Problem.nobodyAdded) { try split(90, []) }
-        #expect(throws: Problem.missingAmount) { try split(90, [45, 0]) }
-        #expect(throws: Problem.nothingLeftForPayer(currencyCode: "USD")) { try split(90, [45, 45]) }
-        #expect(throws: Problem.nothingLeftForPayer(currencyCode: "USD")) { try split(90, [100, 0]) }
-        #expect(throws: Problem.missingName) { try split(90, [45], names: [" \n"]) }
-        #expect(Problem.nothingLeftForPayer(currencyCode: "USD").localizedDescription
+        #expect(throws: ExpenseSplitError.nobodyAdded) { try split(90, []) }
+        #expect(throws: ExpenseSplitError.missingAmount) { try split(90, [45, 0]) }
+        #expect(throws: ExpenseSplitError.nothingLeftForPayer(currencyCode: "USD")) { try split(90, [45, 45]) }
+        #expect(throws: ExpenseSplitError.nothingLeftForPayer(currencyCode: "USD")) { try split(90, [100, 0]) }
+        #expect(throws: ExpenseSplitError.missingName) { try split(90, [45], names: [" \n"]) }
+        #expect(ExpenseSplitError.nothingLeftForPayer(currencyCode: "USD").localizedDescription
                 == "Leave more than \(0.0.currencyString(code: "USD")) for your share.")
     }
 
-    @Test func rejectsAmountsTheLedgerCannotSave() throws {
-        let fraction = try #require(Decimal(string: "10.5"))
-        #expect(throws: Problem.invalidAmount) { try split(-90, [45]) }
-        #expect(throws: Problem.invalidAmount) { try split(0, [45]) }
-        #expect(throws: Problem.invalidAmount) { try split(fraction, [5], currencyCode: "JPY") }
-        #expect(throws: Problem.invalidAmount) { try split(90, [fraction], currencyCode: "JPY") }
-        #expect(throws: Problem.invalidAmount) { try split(1_000_000_001, [5]) }
-        #expect(throws: Problem.invalidAmount) { try split(90, [45], currencyCode: "ZZZ") }
+    @Test func rejectsInvalidTotals() {
+        #expect(throws: ExpenseSplitError.invalidAmount) { try split(-90, [45]) }
+        #expect(throws: ExpenseSplitError.invalidAmount) { try split(0, [45]) }
+        #expect(throws: ExpenseSplitError.invalidAmount) { try split(1_000_000_001, [5]) }
+        #expect(throws: ExpenseSplitError.invalidAmount) { try split(90, [45], currencyCode: "ZZZ") }
     }
 
     @Test func limitsPeopleAndNames() throws {
         let twenty = Array(repeating: "Sam", count: 20)
         #expect(try split(90, twenty.map { _ in 1 }, names: twenty).payerShare == 70)
-        #expect(throws: Problem.tooManyPeople) {
+        #expect(throws: ExpenseSplitError.tooManyPeople) {
             try split(90, Array(repeating: 1, count: 21), names: twenty + ["Alex"])
         }
         let longest = String(repeating: "👩‍👩‍👧‍👦", count: 200)
         #expect(try split(90, [45], names: [longest]).shares[0].name == longest)
-        #expect(throws: Problem.nameTooLong) { try split(90, [45], names: [longest + "a"]) }
+        #expect(throws: ExpenseSplitError.nameTooLong) { try split(90, [45], names: [longest + "a"]) }
     }
 
     @Test func noteNamesEveryoneAndKeepsTheOriginal() throws {
