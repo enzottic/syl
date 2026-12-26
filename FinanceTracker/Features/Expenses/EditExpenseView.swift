@@ -23,8 +23,6 @@ struct EditExpenseView: View {
     @State private var showDiscardConfirmation = false
     @State private var destinationAfterDiscard: AppRouter.Destination?
     @State private var split: SplitDraft?
-    @State private var destinationDuringSplit: AppRouter.Destination?
-    @State private var destinationAfterSplit: AppRouter.Destination?
 
     init(expense: Expense, presentation: Presentation) {
         self.expense = expense
@@ -103,15 +101,12 @@ struct EditExpenseView: View {
         } message: {
             Text("Your unsaved expense changes will be lost.")
         }
-        .sheet(item: $split, onDismiss: finishSplit) { split in
-            SplitExpenseSheet(draft: split, requestedDestination: $destinationDuringSplit,
-                              onLeave: { destinationAfterSplit = $0 }, save: saveSplit)
-        }
+        .sheet(item: $split) { SplitExpenseSheet(draft: $0, save: saveSplit) }
         .onChange(of: appRouter.pendingNavigation, initial: true) { _, destination in
             guard let destination else { return }
             if case .pushed(let tab) = presentation, destination.tab != tab { return }
             appRouter.pendingNavigation = nil
-            if split == nil { requestDismissal(to: destination) } else { destinationDuringSplit = destination }
+            requestDismissal(to: destination)
         }
     }
 
@@ -162,12 +157,6 @@ struct EditExpenseView: View {
         let shared = try ExpenseStore(modelContainer: modelContext.container).saveSplit(split, ofExpenseWithID: expense.id)
         draft = ExpenseEntryDraft(expense: expense)
         return shared
-    }
-
-    private func finishSplit() {
-        guard let destination = destinationAfterSplit else { return }
-        destinationAfterSplit = nil
-        close(to: destination)
     }
 
     private func saveItem(updateRecurringRule: Bool? = nil) {
