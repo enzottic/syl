@@ -1,6 +1,6 @@
 # Syl Privacy Policy
 
-Last updated: November 5, 2026
+Last updated: December 25, 2026
 
 Syl stores your financial data on your devices and automatically syncs it with
 your private iCloud storage when available. Your expenses are never sent to the developer. Syl does not
@@ -70,6 +70,18 @@ Syl can import files you select and export JSON backups or CSV files to a
 location you choose. Exported files contain readable expense data and are not
 encrypted by Syl. Files saved or shared outside Syl, including original import
 files, must be deleted separately. Deleting data in Syl cannot recall those copies.
+
+## Split links
+
+When you split an expense, Syl creates a link that contains the expense's name,
+date, currency, and total, along with the name and share of each person you split
+it with. The details are stored in the link itself. They are not encrypted, so
+anyone who has the link can read them.
+
+You choose who to send the link to. They receive these details, and so does the
+messaging app or service you use to send it. Opening the link in a browser shows
+the details on Syl's website, but they stay in the browser and are not sent to the
+developer or the website's server. Syl cannot recall a link after you share it.
 
 ## Permissions
 

@@ -6,6 +6,8 @@ On iPhone, tap **+** at the right end of the tab bar to add an expense without l
 
 Tap an expense to edit it. On iPad, the editor opens in a sheet over the current list. Tap the amount to change it, or use the menu below it to switch between **Expense** and **Refund**. Tap **Save** to keep your changes.
 
+To share the cost, tap **Split with others** in the editor and send everyone the same link. Your expense drops to your share, and each person can open the link in Syl to add theirs.
+
 **Settings > Recurring Expenses** lists active schedules in order of their next expense. Tap a row to edit the schedule. When a schedule ends, it leaves this list without removing past expenses.
 
 On **Home**, tap the monthly total to switch between spent and remaining. Syl remembers your choice. Tap the comparison below it to open **Spending Breakdown**. **By tag** shows the three biggest changes first. Tap **Show all** for the rest, including unchanged tags. **By category** always shows Needs, Wants, and Savings. Tap a row to compare both months' amounts.
